@@ -39,7 +39,7 @@ class GreetingAiService {
                     return@withContext cleanMessage(generated)
                 }
             } catch (e: Exception) {
-                Log.w("GreetingAiService", "Gemini API call failed, falling back to curated AI messages", e)
+                Log.w("GreetingAiService", "Gemini request failed (${e.javaClass.simpleName}); using curated messages")
             }
         }
 
@@ -79,9 +79,10 @@ class GreetingAiService {
             })
         }
 
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
         val request = Request.Builder()
             .url(url)
+            .header("x-goog-api-key", apiKey)
             .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
