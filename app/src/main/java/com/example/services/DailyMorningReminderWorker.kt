@@ -38,6 +38,15 @@ class DailyMorningReminderWorker(
             }
 
             val today = LocalDate.now()
+            val schedulerPrefs = applicationContext.getSharedPreferences(
+                DailyMorningReminderScheduler.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val todayKey = today.toString()
+            if (schedulerPrefs.getString(KEY_LAST_POSTED_MORNING_DATE, null) == todayKey) {
+                return@withContext ListenableWorker.Result.success()
+            }
+
             val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
             val scheduler = LocalNotificationScheduler(applicationContext)
             scheduler.showMorningPanchangNotification(
@@ -45,6 +54,7 @@ class DailyMorningReminderWorker(
                 language = prefs.language,
                 rasi = prefs.selectedRasi
             )
+            schedulerPrefs.edit().putString(KEY_LAST_POSTED_MORNING_DATE, todayKey).apply()
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to post daily morning Panchangam & Horoscope notification", e)
@@ -59,6 +69,7 @@ class DailyMorningReminderWorker(
     companion object {
         private const val TAG = "DailyMorningWorker"
         private const val MAX_RETRY_ATTEMPTS = 3
+        private const val KEY_LAST_POSTED_MORNING_DATE = "last_posted_morning_date"
     }
 }
 
@@ -71,7 +82,7 @@ object DailyMorningReminderScheduler {
     const val WORK_TAG = "daily_morning_reminder"
 
     private const val TAG = "DailyMorningScheduler"
-    private const val PREFS_NAME = "shubhodaya_work_scheduler"
+    internal const val PREFS_NAME = "shubhodaya_work_scheduler"
     private const val KEY_LAST_SCHEDULED_TIME = "last_scheduled_morning_time"
     private val DEFAULT_TIME: LocalTime = LocalTime.of(6, 30)
     private val DISPLAY_FORMAT: DateTimeFormatter =

@@ -51,6 +51,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +95,7 @@ fun RadioScreen(
     onSelectStation: (RadioBrowserStation) -> Unit,
     onTogglePlay: () -> Unit,
     onStop: () -> Unit = {},
+    onClearError: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -276,6 +279,56 @@ fun RadioScreen(
                             fontFamily = RobotoFontFamily,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 9.5.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        val playbackError = playerState.errorMessage
+        if (!playbackError.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ShubhodayaSpacing.screenHorizontal, vertical = 4.dp)
+                    .testTag("radio_error_banner"),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = playbackError,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (currentStation != null) {
+                        TextButton(
+                            onClick = {
+                                onClearError()
+                                onSelectStation(currentStation)
+                            },
+                            modifier = Modifier.testTag("radio_retry_btn")
+                        ) {
+                            Text(
+                                text = if (isTelugu) "మళ్లీ" else "Retry",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    IconButton(onClick = onClearError) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss error",
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -742,6 +795,7 @@ private fun RadioStationRowCard(
                 shape = CircleShape,
                 color = if (isCurrent && isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(36.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onTogglePlay)
@@ -766,8 +820,7 @@ private fun RadioStationRowCard(
             }
 
             IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.size(36.dp)
+                onClick = onToggleFavorite
             ) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

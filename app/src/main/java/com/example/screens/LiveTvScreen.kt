@@ -550,8 +550,7 @@ private fun ChannelListRowCard(
             AvailabilityTag(availability = availability, fallbackLive = channel.youtubeChannelId.isNotBlank())
 
             IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.size(40.dp)
+                onClick = onToggleFavorite
             ) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,

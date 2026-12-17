@@ -4,7 +4,10 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.data.invitation.Invitation
 import com.example.data.invitation.Occasion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -17,25 +20,35 @@ import java.util.concurrent.TimeUnit
 sealed interface InvitationAiResult {
     data class Success(val text: String) : InvitationAiResult
     data object NotConfigured : InvitationAiResult
+    data object RateLimited : InvitationAiResult
     data object Failed : InvitationAiResult
 }
 
 /** Asks Gemini for a short, traditional invitation paragraph built only from the user's details. */
-class InvitationAiService {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .build()
+class InvitationAiService(
+    private val client: OkHttpClient = defaultClient,
+    private val apiKeyProvider: () -> String = { BuildConfig.GEMINI_API_KEY },
+    private val baseUrl: String = DEFAULT_ENDPOINT
+) {
+    private val requestMutex = Mutex()
 
     suspend fun write(invitation: Invitation, telugu: Boolean): InvitationAiResult = withContext(Dispatchers.IO) {
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isBlank() || apiKey == "MY_GEMINI_API_KEY") return@withContext InvitationAiResult.NotConfigured
-        try {
-            val text = limitWords(callGemini(apiKey, prompt(invitation, telugu)), MAX_WORDS)
-            if (text.isBlank()) InvitationAiResult.Failed else InvitationAiResult.Success(text)
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini invitation request failed (${e.javaClass.simpleName})")
-            InvitationAiResult.Failed
+        val apiKey = apiKeyProvider().trim()
+        if (apiKey.isBlank() || apiKey == PLACEHOLDER_KEY) return@withContext InvitationAiResult.NotConfigured
+
+        requestMutex.withLock {
+            try {
+                val text = limitWords(callGemini(apiKey, prompt(invitation, telugu)), MAX_WORDS)
+                if (text.isBlank()) InvitationAiResult.Failed else InvitationAiResult.Success(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: GeminiRateLimitException) {
+                Log.w(TAG, "Gemini invitation request rate-limited (HTTP 429)")
+                InvitationAiResult.RateLimited
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini invitation request failed (${e.javaClass.simpleName})")
+                InvitationAiResult.Failed
+            }
         }
     }
 
@@ -67,11 +80,12 @@ class InvitationAiService {
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("temperature", 0.7))
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+            .url(baseUrl)
             .header("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
             if (!response.isSuccessful) throw RuntimeException("Gemini HTTP ${response.code}")
             return JSONObject(response.body?.string().orEmpty())
                 .getJSONArray("candidates").getJSONObject(0)
@@ -83,7 +97,17 @@ class InvitationAiService {
     companion object {
         private const val TAG = "InvitationAiService"
         private const val MODEL = "gemini-2.5-flash"
+        private const val DEFAULT_ENDPOINT =
+            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
+        private const val PLACEHOLDER_KEY = "MY_GEMINI_API_KEY"
         const val MAX_WORDS = 60
+
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .build()
+        }
 
         /** Trims quotes and markdown and cuts to [max] words. */
         internal fun limitWords(text: String, max: Int): String {

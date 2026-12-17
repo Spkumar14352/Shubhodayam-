@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,6 +131,7 @@ fun MoreScreen(
     onSelectRadioStation: (com.example.data.model.RadioBrowserStation) -> Unit,
     onToggleRadioPlay: () -> Unit,
     onStopRadio: () -> Unit = {},
+    onClearRadioError: () -> Unit = {},
     onSendPanditMessage: (String) -> Unit,
     savedGreetingName: String = "",
     savedCreations: List<com.example.data.model.SavedGreeting> = emptyList(),
@@ -161,6 +163,7 @@ fun MoreScreen(
             onSelectStation = onSelectRadioStation,
             onTogglePlay = onToggleRadioPlay,
             onStop = onStopRadio,
+            onClearError = onClearRadioError,
             onBack = onBack
         )
         MoreDestination.CRICKET -> CricketSubScreen(
@@ -637,6 +640,12 @@ private fun MoreHubContent(
                                 onOpenLiveTv()
                             }
                         }
+                    )
+                }
+
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    com.example.ads.ShubhodayaAdaptiveBannerAd(
+                        testTag = "more_ad_banner"
                     )
                 }
             }

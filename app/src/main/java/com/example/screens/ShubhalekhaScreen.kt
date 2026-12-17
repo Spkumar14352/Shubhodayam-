@@ -886,6 +886,7 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
                 when (val result = InvitationAiService().write(invitation, telugu)) {
                     is InvitationAiResult.Success -> onChange(invitation.copy(invitationText = result.text))
                     InvitationAiResult.NotConfigured -> aiMessage = if (isTelugu) "AI ఇంకా అందుబాటులో లేదు." else "AI writing isn't available yet."
+                    InvitationAiResult.RateLimited -> aiMessage = if (isTelugu) "అధిక అభ్యర్థనలు — దయచేసి కాసేపు ఆగి మళ్లీ ప్రయత్నించండి." else "Rate limit reached. Please try again shortly."
                     InvitationAiResult.Failed -> aiMessage = if (isTelugu) "AI వాక్యం రాయలేకపోయింది. మళ్లీ ప్రయత్నించండి." else "Couldn't write the text. Please try again."
                 }
                 aiBusy = false

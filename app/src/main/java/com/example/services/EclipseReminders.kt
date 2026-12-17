@@ -106,10 +106,14 @@ class EclipseReminderReceiver : BroadcastReceiver() {
             )
         }
 
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST, LocalNotificationScheduler.DEST_GRAHANAM)
+        }
         val openApp = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java),
+            104,
+            openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, EclipseReminders.CHANNEL_ID)

@@ -5,31 +5,45 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.data.AstronomyEngine
-import com.example.data.model.City
 import com.example.data.festivals.FestivalCalendar
+import com.example.data.model.City
 import com.example.data.model.Language
+import com.example.data.repository.UserPreferencesRepository
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Saves the Panchang shown by the home-screen widget and asks the widget to redraw. */
+/** Saves the Panchang shown by the home-screen widget and asks placed widgets to redraw. */
 object WidgetUpdater {
     const val PREFS_FILE = "CapacitorStorage"
     const val KEY_PANCHANG = "widget_panchang"
-
-    // Referenced by name so the app still builds before the widget files are copied in.
     private const val PROVIDER_CLASS = "com.example.widget.PanchangWidgetProvider"
 
     private val hourMinute = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+    private val displayDateFormat = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
 
-    fun saveAndRefresh(context: Context, language: Language, city: City) {
-        val json = buildJson(context, LocalDate.now(), language, city).toString()
+    fun saveAndRefresh(context: Context, language: Language, city: City, today: LocalDate = LocalDate.now()) {
+        val json = buildJson(context, today, language, city)
         context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_PANCHANG, json)
+            .putString(KEY_PANCHANG, json.toString())
             .apply()
         refresh(context)
+    }
+
+    /** Computes today's and tomorrow's Panchang directly from persisted user preferences without opening the app. */
+    fun computeAndSaveForCurrentPrefs(
+        context: Context,
+        today: LocalDate = LocalDate.now()
+    ): JSONObject {
+        val prefs = UserPreferencesRepository(context).userPreferences.value
+        val json = buildJson(context, today, prefs.language, prefs.selectedCity)
+        context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PANCHANG, json.toString())
+            .apply()
+        return json
     }
 
     /** Redraws every placed widget. Does nothing if the user hasn't added one. */
@@ -46,6 +60,12 @@ object WidgetUpdater {
         )
     }
 
+    fun hasPlacedWidgets(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context) ?: return false
+        val provider = ComponentName(context, PROVIDER_CLASS)
+        return manager.getAppWidgetIds(provider).isNotEmpty()
+    }
+
     internal fun buildJson(context: Context, today: LocalDate, language: Language, city: City): JSONObject =
         dayJson(context, today, language, city)
             .put("tomorrow", dayJson(context, today.plusDays(1), language, city))
@@ -58,7 +78,10 @@ object WidgetUpdater {
 
         return JSONObject()
             .put("date", date.toString())
+            .put("dateDisplay", date.format(displayDateFormat))
             .put("lang", language.code)
+            .put("cityId", city.id)
+            .put("cityName", if (isTelugu) city.nameTe else city.nameEn)
             .put("vaaram", if (isTelugu) panchang.vaaramTe else panchang.vaaramEn)
             .put("tithi", if (isTelugu) panchang.tithiTe else panchang.tithiEn)
             .put("tithiEnds", panchang.tithiEndDateTime.format(hourMinute))

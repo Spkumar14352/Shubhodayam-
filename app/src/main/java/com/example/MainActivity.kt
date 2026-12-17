@@ -80,7 +80,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestNotificationPermissionIfNeeded()
+        com.example.ads.AdsManager.initializeAndRequestConsent(this)
+        if (viewModel.uiState.value.userPreferences.hasCompletedOnboarding) {
+            requestNotificationPermissionIfNeeded()
+        }
         handleNotificationIntent(intent)
 
         setContent {
@@ -120,7 +123,10 @@ class MainActivity : ComponentActivity() {
                                 onCityChange = { viewModel.setCity(it) },
                                 onRasiChange = { viewModel.setRasi(it) },
                                 onStepChange = { viewModel.setOnboardingStep(it) },
-                                onComplete = { viewModel.completeOnboarding() }
+                                onComplete = {
+                                    viewModel.completeOnboarding()
+                                    requestNotificationPermissionIfNeeded()
+                                }
                             )
                         } else {
                             Scaffold(
@@ -228,6 +234,8 @@ class MainActivity : ComponentActivity() {
                                             articles = uiState.newsArticles,
                                             isLoading = uiState.isNewsLoading,
                                             lastUpdatedFormatted = uiState.newsLastUpdatedFormatted,
+                                            sourceType = uiState.newsSourceType,
+                                            errorMessage = uiState.newsErrorMessage,
                                             bookmarkedIds = uiState.userPreferences.bookmarkedNewsIds,
                                             onSelectCategory = { cat -> viewModel.selectNewsCategory(cat) },
                                             onRefresh = { viewModel.refreshCurrentNews() },
@@ -262,7 +270,13 @@ class MainActivity : ComponentActivity() {
                                             aiPanditMessages = uiState.aiPanditMessages,
                                             isPanditThinking = uiState.isPanditThinking,
                                             onNavigate = { dest -> viewModel.navigateToMoreDestination(dest) },
-                                            onBack = { viewModel.navigateBackFromMore() },
+                                            onBack = {
+                                                viewModel.navigateBackFromMore()
+                                                com.example.ads.AdsManager.recordActionAndMaybeShowInterstitial(
+                                                    activity = this@MainActivity,
+                                                    isRadioPlaying = uiState.radioPlayerState.isPlaying
+                                                )
+                                            },
                                             onLanguageChange = { viewModel.setLanguage(it) },
                                             onCityChange = { viewModel.setCity(it) },
                                             onRasiChange = { viewModel.setRasi(it) },
@@ -281,6 +295,7 @@ class MainActivity : ComponentActivity() {
                                             onSelectRadioStation = { viewModel.playRadioStation(it) },
                                             onToggleRadioPlay = { viewModel.toggleRadioPlay() },
                                             onStopRadio = { viewModel.stopRadio() },
+                                            onClearRadioError = { viewModel.clearRadioError() },
                                             onSendPanditMessage = { viewModel.askAiPandit(it) },
                                             savedGreetingName = uiState.userPreferences.lastGreetingName,
                                             savedCreations = uiState.userPreferences.savedCreations,

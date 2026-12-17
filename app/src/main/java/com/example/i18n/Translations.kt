@@ -35,8 +35,8 @@ object Translations {
         "onboard_step1_desc" to "యాప్ లోని పంచాంగం, వార్తలు మరియు వివరాలు ఈ భాషలో ప్రదర్శించబడతాయి.",
         "onboard_step2_title" to "మీ నగరాన్ని ఎంచుకోండి",
         "onboard_step2_desc" to "ఖచ్చితమైన సూర్యోదయ, సూర్యాస్తమయ మరియు తిథి సమయాల గణన కొరకు మీ ప్రాంతాన్ని ఎంచుకోండి.",
-        "onboard_step2_gps_btn" to "నా ప్రస్తుత లొకేషన్ ఉపయోగించు",
-        "onboard_step2_gps_success" to "మీ ప్రస్తుత నగరం గుర్తించబడింది",
+        "onboard_step2_gps_btn" to "ప్రధాన నగరం ఎంచుకోండి (హైదరాబాద్)",
+        "onboard_step2_gps_success" to "డిఫాల్ట్ నగరం ఎంచుకోబడింది",
         "onboard_step3_title" to "మీ రాశిని ఎంచుకోండి",
         "onboard_step3_desc" to "మీ నిత్య రాశిఫలాలు మరియు అనుకూల సమయాలను హోమ్ స్క్రీన్‌లో వీక్షించడానికి మీ రాశిని ఎంచుకోండి. (ఐచ్ఛికం)",
 
@@ -318,8 +318,8 @@ object Translations {
         "onboard_step1_desc" to "Panchang, horoscopes, news, and labels will be displayed in your preferred language.",
         "onboard_step2_title" to "Choose Your City",
         "onboard_step2_desc" to "Select your location for accurate sunrise, sunset, and tithi calculations.",
-        "onboard_step2_gps_btn" to "Use My Current Location",
-        "onboard_step2_gps_success" to "Location determined successfully",
+        "onboard_step2_gps_btn" to "Use Default City (Hyderabad)",
+        "onboard_step2_gps_success" to "Default city selected",
         "onboard_step3_title" to "Choose Your Zodiac Sign (Rasi)",
         "onboard_step3_desc" to "Get your personalized daily horoscope and lucky numbers on your dashboard. (Optional)",
 

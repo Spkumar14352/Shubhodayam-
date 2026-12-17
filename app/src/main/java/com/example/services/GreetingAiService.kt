@@ -5,7 +5,10 @@ import com.example.BuildConfig
 import com.example.data.model.GreetingCategory
 import com.example.data.model.GreetingTemplate
 import com.example.data.model.Language
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -15,31 +18,43 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class GreetingAiService {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+class GreetingAiService(
+    private val client: OkHttpClient = defaultClient,
+    private val apiKeyProvider: () -> String = {
+        runCatching { BuildConfig.GEMINI_API_KEY }.getOrDefault("")
+    },
+    private val baseUrl: String = DEFAULT_ENDPOINT
+) {
+    private val requestMutex = Mutex()
+    @Volatile
+    private var rateLimitedUntilMs: Long = 0L
 
     suspend fun generateGreetingMessage(
         template: GreetingTemplate,
         language: Language,
         userSenderName: String = ""
     ): String = withContext(Dispatchers.IO) {
-        val apiKey = try {
-            BuildConfig.GEMINI_API_KEY
-        } catch (e: Exception) {
-            ""
-        }
+        val apiKey = apiKeyProvider().trim()
 
-        if (apiKey.isNotBlank() && apiKey != "MY_GEMINI_API_KEY") {
-            try {
-                val generated = callGeminiApi(apiKey, template, language)
-                if (generated.isNotBlank()) {
-                    return@withContext cleanMessage(generated)
+        if (apiKey.isNotBlank() && apiKey != PLACEHOLDER_KEY && System.currentTimeMillis() >= rateLimitedUntilMs) {
+            requestMutex.withLock {
+                if (System.currentTimeMillis() < rateLimitedUntilMs) {
+                    return@withLock null
                 }
-            } catch (e: Exception) {
-                Log.w("GreetingAiService", "Gemini request failed (${e.javaClass.simpleName}); using curated messages")
+                try {
+                    val generated = callGeminiApi(apiKey, template, language)
+                    if (generated.isNotBlank()) {
+                        return@withContext cleanMessage(generated)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: GeminiRateLimitException) {
+                    rateLimitedUntilMs = System.currentTimeMillis() + 60_000L
+                    Log.w(TAG, "Gemini rate-limited (HTTP 429); backing off 60s and using curated message")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gemini request failed (${e.javaClass.simpleName}); using curated messages")
+                }
+                null
             }
         }
 
@@ -79,35 +94,35 @@ class GreetingAiService {
             })
         }
 
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
         val request = Request.Builder()
-            .url(url)
+            .url(baseUrl)
             .header("x-goog-api-key", apiKey)
             .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        val response = client.newCall(request).execute()
-        if (!response.isSuccessful) {
-            throw RuntimeException("Gemini HTTP error ${response.code}")
-        }
-
-        val respBody = response.body?.string() ?: throw RuntimeException("Empty response")
-        val jsonResp = JSONObject(respBody)
-        val candidates = jsonResp.optJSONArray("candidates")
-        if (candidates != null && candidates.length() > 0) {
-            val content = candidates.getJSONObject(0).optJSONObject("content")
-            val parts = content?.optJSONArray("parts")
-            if (parts != null && parts.length() > 0) {
-                return parts.getJSONObject(0).optString("text", "")
+        client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
+            if (!response.isSuccessful) {
+                throw RuntimeException("Gemini HTTP error ${response.code}")
             }
+
+            val respBody = response.body?.string() ?: throw RuntimeException("Empty response")
+            val jsonResp = JSONObject(respBody)
+            val candidates = jsonResp.optJSONArray("candidates")
+            if (candidates != null && candidates.length() > 0) {
+                val content = candidates.getJSONObject(0).optJSONObject("content")
+                val parts = content?.optJSONArray("parts")
+                if (parts != null && parts.length() > 0) {
+                    return parts.getJSONObject(0).optString("text", "")
+                }
+            }
+            return ""
         }
-        return ""
     }
 
     private fun cleanMessage(raw: String): String {
         var text = raw.trim().trim('"', '\'', '“', '”', '`', '*')
-        // Ensure max 25 words
-        val words = text.split("\\s+".toRegex())
+        val words = text.split("\\s+".toRegex()).filter { it.isNotEmpty() }
         if (words.size > 25) {
             text = words.take(25).joinToString(" ") + "..."
         }
@@ -189,5 +204,19 @@ class GreetingAiService {
 
         val list = if (language == Language.TELUGU) tePool else enPool
         return list.random()
+    }
+
+    companion object {
+        private const val TAG = "GreetingAiService"
+        private const val PLACEHOLDER_KEY = "MY_GEMINI_API_KEY"
+        private const val DEFAULT_ENDPOINT =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

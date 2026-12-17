@@ -9,13 +9,27 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
-fun localProperty(name: String): String {
-  val file = rootProject.file("local.properties")
-  if (!file.exists()) return ""
-  val properties = Properties()
-  file.inputStream().use { properties.load(it) }
-  return properties.getProperty(name).orEmpty().trim()
+fun envOrProperty(name: String): String {
+  val fromEnv = System.getenv(name)?.trim().orEmpty()
+  if (fromEnv.isNotEmpty()) return fromEnv
+  val fromGradle = providers.gradleProperty(name).orNull?.trim().orEmpty()
+  if (fromGradle.isNotEmpty()) return fromGradle
+  val envFile = rootProject.file(".env")
+  if (envFile.exists()) {
+    val props = Properties()
+    envFile.inputStream().use { props.load(it) }
+    val fromDotEnv = props.getProperty(name)?.trim().orEmpty()
+    if (fromDotEnv.isNotEmpty()) return fromDotEnv
+  }
+  return ""
 }
+
+val admobAppIdPattern = Regex("^ca-app-pub-[0-9]{16}~[0-9]{10}$")
+val googleTestAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val unconfiguredReleasePlaceholderAppId = "ca-app-pub-0000000000000000~0000000000"
+val configuredAdMobAppId = envOrProperty("ADMOB_APP_ID")
+  .takeIf { admobAppIdPattern.matches(it) && it != googleTestAdMobAppId }
+
 
 android {
   namespace = "com.example"
@@ -30,10 +44,10 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    // Optional: YOUTUBE_API_KEY=... in local.properties lets Live TV ask YouTube directly who is live.
+    // Optional: YOUTUBE_API_KEY=... lets Live TV ask YouTube directly who is live.
     // Blank means no API calls; channels still show with a "Watch on YouTube" button.
     // The LIVE_STATUS_URL server (in .env) is preferred when set, since it keeps the key off the device.
-    buildConfigField("String", "YOUTUBE_API_KEY", "\"${localProperty("YOUTUBE_API_KEY").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+    buildConfigField("String", "YOUTUBE_API_KEY", "\"${envOrProperty("YOUTUBE_API_KEY").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -59,11 +73,15 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      manifestPlaceholders["admobAppId"] = configuredAdMobAppId ?: unconfiguredReleasePlaceholderAppId
+      buildConfigField("boolean", "ADMOB_RELEASE_APP_CONFIGURED", (configuredAdMobAppId != null).toString())
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      manifestPlaceholders["admobAppId"] = configuredAdMobAppId ?: googleTestAdMobAppId
+      buildConfigField("boolean", "ADMOB_RELEASE_APP_CONFIGURED", "false")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       // Preserve AI Studio signing when supplied; otherwise use Android Gradle default debug signing.
@@ -136,12 +154,13 @@ androidComponents {
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  implementation(platform(libs.firebase.bom))
+  // Unused Firebase/Room/CameraX dependencies are commented out to shrink APK size and avoid unused SDK bloat.
+  // implementation(platform(libs.firebase.bom))
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.camera.camera2)
-  implementation(libs.androidx.camera.core)
-  implementation(libs.androidx.camera.lifecycle)
-  implementation(libs.androidx.camera.view)
+  // implementation(libs.androidx.camera.camera2)
+  // implementation(libs.androidx.camera.core)
+  // implementation(libs.androidx.camera.lifecycle)
+  // implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
@@ -157,11 +176,12 @@ dependencies {
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.exoplayer.hls)
   implementation(libs.androidx.media3.session)
-  implementation(libs.androidx.room.ktx)
-  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.work.runtime.ktx)
+  // implementation(libs.androidx.room.ktx)
+  // implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
+  // implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 
@@ -171,14 +191,16 @@ dependencies {
   // implementation(libs.androidx.credentials)
   // implementation(libs.androidx.credentials.play.services)
   // implementation(libs.googleid)
-  implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
+  // implementation(libs.firebase.appcheck.recaptcha)
+  // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.android.youtube.player)
+  implementation(libs.play.services.ads)
+  implementation(libs.user.messaging.platform)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   implementation(libs.astronomy)
@@ -186,6 +208,7 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
+  testImplementation(libs.androidx.work.testing)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)

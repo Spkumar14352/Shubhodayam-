@@ -35,6 +35,7 @@ class LocalNotificationScheduler(private val context: Context) {
         const val DEST_PANCHANG = "panchang"
         const val DEST_HOROSCOPE = "horoscope"
         const val DEST_FESTIVALS = "festivals"
+        const val DEST_GRAHANAM = "grahanam"
     }
 
     init {
@@ -75,7 +76,7 @@ class LocalNotificationScheduler(private val context: Context) {
 
     private fun openDestinationPendingIntent(destination: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_NOTIFICATION_DEST, destination)
         }
         return PendingIntent.getActivity(
@@ -181,8 +182,19 @@ class LocalNotificationScheduler(private val context: Context) {
         safeNotify(NOTIFICATION_RAHU_ID, notification)
     }
 
-    fun showUpcomingFestivalNotification(language: Language, city: City) {
-        val nextFestival = FestivalCalendar.nextMajor(context, LocalDate.now(), city.latitude, city.longitude) ?: return
+    fun showUpcomingFestivalNotification(
+        language: Language,
+        city: City,
+        onlyIfTomorrowMajor: Boolean = false,
+        today: LocalDate = LocalDate.now()
+    ): Boolean {
+        val nextFestival = if (onlyIfTomorrowMajor) {
+            FestivalCalendar.on(context, today.plusDays(1), city.latitude, city.longitude)
+                .firstOrNull { it.isMajor }
+        } else {
+            FestivalCalendar.nextMajor(context, today, city.latitude, city.longitude)
+        } ?: return false
+
         val isTelugu = language == Language.TELUGU
         val title = if (isTelugu) "రేపు విశేష పర్వదినం: ${nextFestival.nameTe}" else "Tomorrow's Festival: ${nextFestival.nameEn}"
         val text = if (isTelugu) {
@@ -204,13 +216,14 @@ class LocalNotificationScheduler(private val context: Context) {
             .build()
 
         safeNotify(NOTIFICATION_FESTIVAL_ID, notification)
+        return true
     }
 
     fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData) {
         when (type) {
             "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)
             "RAHU" -> showRahuKalamReminder(panchang, prefs.language)
-            "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity)
+            "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity, onlyIfTomorrowMajor = false)
         }
     }
 }

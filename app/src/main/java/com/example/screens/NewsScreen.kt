@@ -1,9 +1,15 @@
 package com.example.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,6 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +78,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.model.Language
 import com.example.data.model.RssArticle
+import com.example.data.repository.NewsRepository
+import com.example.data.repository.NewsSourceType
 import com.example.i18n.Translations
 import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.TempleTealDark
@@ -89,6 +99,8 @@ fun NewsScreen(
     articles: List<RssArticle>,
     isLoading: Boolean,
     lastUpdatedFormatted: String,
+    sourceType: NewsSourceType = NewsSourceType.LIVE,
+    errorMessage: String? = null,
     bookmarkedIds: Set<String>,
     onSelectCategory: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -172,18 +184,45 @@ fun NewsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "చివరి నవీకరణ: $lastUpdatedFormatted",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Last Updated: $lastUpdatedFormatted",
-                        fontFamily = RobotoFontFamily,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val badgeLabel = when (sourceType) {
+                            NewsSourceType.LIVE -> if (isTelugu) "లైవ్ RSS" else "LIVE"
+                            NewsSourceType.CACHED -> if (isTelugu) "ఆఫ్‌లైన్ క్యాష్" else "CACHED"
+                            NewsSourceType.SAMPLE_FALLBACK -> if (isTelugu) "నమూనా" else "SAMPLE"
+                        }
+                        val badgeBg = when (sourceType) {
+                            NewsSourceType.LIVE -> muhurtham.liveGreen.copy(alpha = 0.16f)
+                            NewsSourceType.CACHED -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            NewsSourceType.SAMPLE_FALLBACK -> muhurtham.goldSoftBg
+                        }
+                        val badgeFg = when (sourceType) {
+                            NewsSourceType.LIVE -> muhurtham.liveGreen
+                            NewsSourceType.CACHED -> MaterialTheme.colorScheme.primary
+                            NewsSourceType.SAMPLE_FALLBACK -> muhurtham.goldAccent
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = badgeBg,
+                            modifier = Modifier.testTag("news_source_badge")
+                        ) {
+                            Text(
+                                text = badgeLabel,
+                                fontFamily = RobotoFontFamily,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeFg,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isTelugu) "నవీకరణ: $lastUpdatedFormatted" else "Updated: $lastUpdatedFormatted",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Surface(
@@ -191,6 +230,7 @@ fun NewsScreen(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .size(38.dp)
                         .clip(CircleShape)
                         .clickable { onRefresh() }
@@ -211,6 +251,43 @@ fun NewsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("news_error_banner"),
+                shape = RoundedCornerShape(10.dp),
+                color = muhurtham.goldSoftBg,
+                border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = errorMessage,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.testTag("news_retry_button")
+                    ) {
+                        Text(
+                            text = if (isTelugu) "మళ్లీ ప్రయత్నించండి" else "Retry",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -341,8 +418,18 @@ fun NewsScreen(
                 article = article,
                 onDismiss = { browserUrlArticle = null },
                 onOpenExternal = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(article.link))
-                    context.startActivity(intent)
+                    val safeUrl = NewsRepository.sanitizeHttpUrl(article.link)
+                    if (safeUrl != null) {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)))
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                if (isTelugu) "బ్రాజర్ అందుబాటులో లేదు" else "No browser app available",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 }
             )
         }
@@ -418,26 +505,20 @@ private fun RssArticleCard(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = onShare,
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            IconButton(onClick = onShare) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
                                     contentDescription = "Share Article",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            IconButton(
-                                onClick = onToggleBookmark,
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            IconButton(onClick = onToggleBookmark) {
                                 Icon(
                                     imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                     contentDescription = "Bookmark Article",
                                     tint = if (isBookmarked) muhurtham.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -588,18 +669,42 @@ private fun InAppArticleBrowserDialog(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
+                        val initialUrl = com.example.data.repository.NewsRepository.sanitizeHttpUrl(article.link)
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.loadWithOverviewMode = true
                             settings.useWideViewPort = true
-                            webViewClient = WebViewClient()
-                            loadUrl(article.link)
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    val scheme = request?.url?.scheme?.lowercase().orEmpty()
+                                    return scheme != "https" && scheme != "http"
+                                }
+
+                                @RequiresApi(Build.VERSION_CODES.O)
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: RenderProcessGoneDetail
+                                ): Boolean {
+                                    onDismiss()
+                                    return true
+                                }
+                            }
+                            if (initialUrl != null) {
+                                loadUrl(initialUrl)
+                            }
                         }
                     },
                     update = { view ->
-                        if (view.url != article.link) {
-                            view.loadUrl(article.link)
+                        val safeUrl = com.example.data.repository.NewsRepository.sanitizeHttpUrl(article.link)
+                        if (safeUrl != null && view.url != safeUrl) {
+                            view.loadUrl(safeUrl)
                         }
                     }
                 )

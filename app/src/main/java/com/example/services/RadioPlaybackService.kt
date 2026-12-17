@@ -153,6 +153,7 @@ class RadioPlaybackService : MediaSessionService() {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
@@ -308,6 +309,19 @@ class RadioPlaybackService : MediaSessionService() {
             return
         }
 
+        val streamUrl = station.getStreamUrl().trim()
+        if (!streamUrl.startsWith("https://", ignoreCase = true)) {
+            Log.w(TAG, "Rejected non-HTTPS or empty stream for ${station.name}")
+            _servicePlayerState.value = RadioPlayerState(
+                currentStation = station,
+                isPlaying = false,
+                isLoading = false,
+                errorMessage = "Station unavailable (secure stream required)"
+            )
+            updateForegroundNotification()
+            return
+        }
+
         _servicePlayerState.value = RadioPlayerState(
             currentStation = station,
             isPlaying = false,
@@ -324,7 +338,7 @@ class RadioPlaybackService : MediaSessionService() {
                 .build()
 
             val mediaItem = MediaItem.Builder()
-                .setUri(station.getStreamUrl())
+                .setUri(streamUrl)
                 .setMediaMetadata(mediaMetadata)
                 .build()
 

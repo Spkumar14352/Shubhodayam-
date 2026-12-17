@@ -67,6 +67,8 @@ data class MainUiState(
     val newsArticles: List<com.example.data.model.RssArticle> = emptyList(),
     val isNewsLoading: Boolean = false,
     val newsLastUpdatedFormatted: String = "",
+    val newsSourceType: com.example.data.repository.NewsSourceType = com.example.data.repository.NewsSourceType.LIVE,
+    val newsErrorMessage: String? = null,
     val cricketMatches: List<com.example.data.model.LiveCricketMatch> = emptyList(),
     val isCricketLoading: Boolean = false,
     val cricketMinutesAgo: Long = 0,
@@ -105,6 +107,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         observeWidgetData()
         observeEclipses()
         observeMorningReminderSchedule()
+        observeRahuAndFestivalReminders()
 
         // Collect user preferences
         viewModelScope.launch {
@@ -206,6 +209,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeRahuAndFestivalReminders() {
+        viewModelScope.launch {
+            repository.userPreferences
+                .map { Triple(it.notificationsEnabled, it.rahuKalamReminderEnabled, it.selectedCity) }
+                .distinctUntilChanged()
+                .collectLatest { (notificationsEnabled, rahuEnabled, city) ->
+                    com.example.services.RahuKalamReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        rahuEnabled = rahuEnabled,
+                        city = city
+                    )
+                }
+        }
+
+        viewModelScope.launch {
+            repository.userPreferences
+                .map { it.notificationsEnabled to it.festivalReminderEnabled }
+                .distinctUntilChanged()
+                .collectLatest { (notificationsEnabled, festivalEnabled) ->
+                    com.example.services.FestivalReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        festivalEnabled = festivalEnabled
+                    )
+                }
+        }
+    }
+
     private fun initializeAiPandit() {
         val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI పండిట్‌ని. శుభ ముహూర్తాలు, పూజా విధానాలు, వ్రతాలు, తిథి నియమాలు లేదా మీ రాశిఫలాల గురించి ఏ సందేహం ఉన్నా నన్ను అడగవచ్చు. మీకు ఎలా సహాయపడగలను?"
         val initialMessageEn = "Namaste! I am your Shubhodaya AI Pandit. Feel free to ask about auspicious Muhurthams, puja procedures, fasting rules, or astrological insights. How may I assist you today?"
@@ -285,6 +317,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             com.example.services.LocalNotificationScheduler.DEST_FESTIVALS -> {
                 selectTab(TabItem.MORE)
                 navigateToMoreDestination(MoreDestination.FESTIVALS)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_GRAHANAM -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.GRAHANAM)
             }
         }
     }
@@ -383,18 +419,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadNews(category: String, forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isNewsLoading = true)
-            val articles = newsRepository.getNewsForCategory(category, forceRefresh = forceRefresh)
-            val lastUpdated = newsRepository.getLastUpdatedTime(category)
-            val formattedTime = if (lastUpdated > 0) {
-                java.text.SimpleDateFormat("hh:mm a, dd MMM", java.util.Locale.getDefault()).format(java.util.Date(lastUpdated))
-            } else {
-                "Just now"
+            _uiState.value = _uiState.value.copy(isNewsLoading = true, newsErrorMessage = null)
+            val result = newsRepository.loadNewsForCategory(category, forceRefresh = forceRefresh)
+            val formattedTime = when {
+                result.lastUpdatedMillis > 0L ->
+                    java.text.SimpleDateFormat("hh:mm a, dd MMM", java.util.Locale.getDefault())
+                        .format(java.util.Date(result.lastUpdatedMillis))
+                result.sourceType == com.example.data.repository.NewsSourceType.SAMPLE_FALLBACK ->
+                    "Sample Preview (Offline)"
+                else -> "Just now"
             }
             _uiState.value = _uiState.value.copy(
-                newsArticles = articles,
+                newsArticles = result.articles,
                 isNewsLoading = false,
-                newsLastUpdatedFormatted = formattedTime
+                newsLastUpdatedFormatted = formattedTime,
+                newsSourceType = result.sourceType,
+                newsErrorMessage = result.errorMessage
             )
         }
     }

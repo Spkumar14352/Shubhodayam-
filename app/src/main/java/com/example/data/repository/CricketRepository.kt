@@ -8,8 +8,12 @@ import com.example.data.model.CricketSampleData
 import com.example.data.model.CricScore
 import com.example.data.model.CricTeamInfo
 import com.example.data.model.LiveCricketMatch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -29,116 +33,154 @@ sealed class CricketResult {
 
     data class Error(
         val message: String,
-        val fallbackMatches: List<LiveCricketMatch>
+        val fallbackMatches: List<LiveCricketMatch>,
+        val isRateLimited: Boolean = false,
+        val isSampleDemo: Boolean = true
     ) : CricketResult()
 }
 
-class CricketRepository(context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences("shubhodaya_cricket_cache", Context.MODE_PRIVATE)
-
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .build()
-
+class CricketRepository(
+    context: Context,
+    private val client: OkHttpClient = defaultClient,
+    private val apiKeyProvider: () -> String = {
+        runCatching { BuildConfig.CRICKET_API_KEY }.getOrDefault("")
+    },
+    private val endpointBaseUrl: String = DEFAULT_ENDPOINT
+) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("shubhodaya_cricket_cache", Context.MODE_PRIVATE)
+    private val requestMutex = Mutex()
     private val cacheDurationMs = 5 * 60 * 1000L // 5 minutes cache to stay within free daily quota
 
     suspend fun getCurrentMatches(forceRefresh: Boolean = false): CricketResult = withContext(Dispatchers.IO) {
-        val rawKey = try {
-            BuildConfig.CRICKET_API_KEY
-        } catch (_: Exception) {
-            ""
-        }.trim()
-        val apiKey = if (rawKey == "MY_CRICKET_API_KEY" || rawKey.isEmpty()) "" else rawKey
+        requestMutex.withLock {
+            val rawKey = apiKeyProvider().trim()
+            val apiKey = if (rawKey == PLACEHOLDER_KEY || rawKey.isEmpty()) "" else rawKey
 
-        val cachedJson = prefs.getString("matches_json", null)
-        val lastFetchTime = prefs.getLong("last_fetch_time", 0L)
-        val now = System.currentTimeMillis()
-        val elapsed = now - lastFetchTime
-        val elapsedMinutes = (elapsed / 60000).coerceAtLeast(0)
+            val cachedJson = prefs.getString("matches_json", null)
+            val lastFetchTime = prefs.getLong("last_fetch_time", 0L)
+            val now = System.currentTimeMillis()
+            val elapsed = now - lastFetchTime
+            val elapsedMinutes = (elapsed / 60000).coerceAtLeast(0)
 
-        // 1. If cached response is still fresh (< 5 mins) and not forceRefresh, return cache
-        if (!forceRefresh && cachedJson != null && elapsed < cacheDurationMs) {
-            val cachedList = parseMatchesJson(cachedJson)
-            if (cachedList.isNotEmpty()) {
-                val ordered = orderMatches(cachedList)
-                return@withContext CricketResult.Success(
-                    matches = ordered,
-                    lastUpdatedMinutesAgo = elapsedMinutes,
-                    isCached = true
-                )
-            }
-        }
-
-        // 2. If API Key is missing or empty
-        if (apiKey.isBlank()) {
-            // Return cached or sample matches
-            if (cachedJson != null) {
+            // 1. If cached response is still fresh (< 5 mins) and not forceRefresh, return cache
+            if (!forceRefresh && cachedJson != null && elapsed < cacheDurationMs) {
                 val cachedList = parseMatchesJson(cachedJson)
                 if (cachedList.isNotEmpty()) {
-                    return@withContext CricketResult.Success(
-                        matches = orderMatches(cachedList),
+                    val ordered = orderMatches(cachedList)
+                    return@withLock CricketResult.Success(
+                        matches = ordered,
                         lastUpdatedMinutesAgo = elapsedMinutes,
                         isCached = true
                     )
                 }
             }
-            return@withContext CricketResult.MissingApiKey(
-                message = "CRICKET_API_KEY is not configured in .env or Secrets. Showing demo match scores."
-            )
-        }
 
-        // 3. Call CricketData.org endpoint
-        val url = "https://api.cricapi.com/v1/currentMatches?apikey=$apiKey&offset=0"
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "ShubhodayaAndroid/1.0")
-            .build()
-
-        try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    return@withContext handleApiError("API HTTP error: ${response.code}", cachedJson, elapsedMinutes)
+            // 2. If API Key is missing or empty
+            if (apiKey.isBlank()) {
+                if (cachedJson != null) {
+                    val cachedList = parseMatchesJson(cachedJson)
+                    if (cachedList.isNotEmpty()) {
+                        return@withLock CricketResult.Success(
+                            matches = orderMatches(cachedList),
+                            lastUpdatedMinutesAgo = elapsedMinutes,
+                            isCached = true
+                        )
+                    }
                 }
-                val bodyString = response.body?.string() ?: return@withContext handleApiError("Empty response", cachedJson, elapsedMinutes)
-                val json = JSONObject(bodyString)
-
-                if (json.optString("status") != "success") {
-                    val errMsg = "Cricket provider returned an unsuccessful status"
-                    return@withContext handleApiError(errMsg, cachedJson, elapsedMinutes)
-                }
-
-                val dataArray = json.optJSONArray("data")
-                if (dataArray == null || dataArray.length() == 0) {
-                    return@withContext handleApiError("No matches currently available", cachedJson, elapsedMinutes)
-                }
-
-                val matches = mutableListOf<LiveCricketMatch>()
-                for (i in 0 until dataArray.length()) {
-                    val mObj = dataArray.getJSONObject(i)
-                    matches.add(parseSingleMatch(mObj))
-                }
-
-                // Cache the fresh response
-                prefs.edit()
-                    .putString("matches_json", dataArray.toString())
-                    .putLong("last_fetch_time", now)
-                    .apply()
-
-                val ordered = orderMatches(matches)
-                return@withContext CricketResult.Success(
-                    matches = ordered,
-                    lastUpdatedMinutesAgo = 0,
-                    isCached = false
+                return@withLock CricketResult.MissingApiKey(
+                    message = "Live cricket scores require CRICKET_API_KEY. Showing sample match scores."
                 )
             }
-        } catch (e: Exception) {
-            Log.e("CricketRepository", "Cricket request failed (${e.javaClass.simpleName})")
-            return@withContext handleApiError("Network error", cachedJson, elapsedMinutes)
+
+            // 3. Call CricketData.org endpoint cleanly without leaking the key in logs
+            val baseHttpUrl = endpointBaseUrl.toHttpUrlOrNull()
+                ?: return@withLock handleApiError("Invalid cricket endpoint configuration", cachedJson, elapsedMinutes)
+            val url = baseHttpUrl.newBuilder()
+                .addQueryParameter("apikey", apiKey)
+                .addQueryParameter("offset", "0")
+                .build()
+
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "ShubhodayaAndroid/1.0")
+                .build()
+
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (response.code == 429) {
+                        return@withLock handleApiError(
+                            errorMsg = "Cricket score quota temporarily reached. Showing sample scores.",
+                            cachedJson = cachedJson,
+                            elapsedMinutes = elapsedMinutes,
+                            rateLimited = true
+                        )
+                    }
+                    if (!response.isSuccessful) {
+                        return@withLock handleApiError(
+                            errorMsg = "Cricket service returned HTTP ${response.code}. Showing sample scores.",
+                            cachedJson = cachedJson,
+                            elapsedMinutes = elapsedMinutes
+                        )
+                    }
+                    val bodyString = response.body?.string()
+                        ?: return@withLock handleApiError("Empty response from cricket service", cachedJson, elapsedMinutes)
+                    val json = JSONObject(bodyString)
+
+                    if (json.optString("status") != "success") {
+                        return@withLock handleApiError(
+                            errorMsg = "Cricket provider could not serve live matches right now.",
+                            cachedJson = cachedJson,
+                            elapsedMinutes = elapsedMinutes
+                        )
+                    }
+
+                    val dataArray = json.optJSONArray("data")
+                    if (dataArray == null || dataArray.length() == 0) {
+                        return@withLock handleApiError(
+                            errorMsg = "No live matches returned by provider.",
+                            cachedJson = cachedJson,
+                            elapsedMinutes = elapsedMinutes
+                        )
+                    }
+
+                    val matches = mutableListOf<LiveCricketMatch>()
+                    for (i in 0 until dataArray.length()) {
+                        val mObj = dataArray.getJSONObject(i)
+                        matches.add(parseSingleMatch(mObj))
+                    }
+
+                    prefs.edit()
+                        .putString("matches_json", dataArray.toString())
+                        .putLong("last_fetch_time", now)
+                        .apply()
+
+                    val ordered = orderMatches(matches)
+                    return@withLock CricketResult.Success(
+                        matches = ordered,
+                        lastUpdatedMinutesAgo = 0,
+                        isCached = false
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Cricket request failed (${e.javaClass.simpleName})")
+                return@withLock handleApiError(
+                    errorMsg = "Unable to reach live scores offline. Showing sample scores.",
+                    cachedJson = cachedJson,
+                    elapsedMinutes = elapsedMinutes
+                )
+            }
         }
     }
 
-    private fun handleApiError(errorMsg: String, cachedJson: String?, elapsedMinutes: Long): CricketResult {
+    private fun handleApiError(
+        errorMsg: String,
+        cachedJson: String?,
+        elapsedMinutes: Long,
+        rateLimited: Boolean = false
+    ): CricketResult {
         if (cachedJson != null) {
             val cachedList = parseMatchesJson(cachedJson)
             if (cachedList.isNotEmpty()) {
@@ -151,7 +193,9 @@ class CricketRepository(context: Context) {
         }
         return CricketResult.Error(
             message = errorMsg,
-            fallbackMatches = CricketSampleData.sampleMatches
+            fallbackMatches = CricketSampleData.sampleMatches,
+            isRateLimited = rateLimited,
+            isSampleDemo = true
         )
     }
 
@@ -175,7 +219,7 @@ class CricketRepository(context: Context) {
                 list.add(parseSingleMatch(obj))
             }
         } catch (e: Exception) {
-            Log.e("CricketRepository", "Error parsing cached cricket matches: ${e.message}")
+            Log.e(TAG, "Error parsing cached cricket matches (${e.javaClass.simpleName})")
         }
         return list
     }
@@ -245,5 +289,18 @@ class CricketRepository(context: Context) {
             matchEnded = matchEnded,
             tournament = matchType.uppercase()
         )
+    }
+
+    companion object {
+        private const val TAG = "CricketRepository"
+        private const val PLACEHOLDER_KEY = "MY_CRICKET_API_KEY"
+        private const val DEFAULT_ENDPOINT = "https://api.cricapi.com/v1/currentMatches"
+
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(12, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

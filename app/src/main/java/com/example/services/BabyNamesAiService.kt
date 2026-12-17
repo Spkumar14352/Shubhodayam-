@@ -4,7 +4,10 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.data.model.BabyGender
 import com.example.data.model.Language
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -19,32 +22,54 @@ data class AiBabyName(val name: String, val telugu: String, val meaning: String)
 sealed interface BabyNamesAiResult {
     data class Success(val names: List<AiBabyName>) : BabyNamesAiResult
     data object NotConfigured : BabyNamesAiResult
+    data object RateLimited : BabyNamesAiResult
     data object Failed : BabyNamesAiResult
 }
 
-class BabyNamesAiService {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .build()
+class GeminiRateLimitException : RuntimeException("Gemini HTTP 429 rate limited")
+
+class BabyNamesAiService(
+    private val client: OkHttpClient = defaultClient,
+    private val apiKeyProvider: () -> String = { BuildConfig.GEMINI_API_KEY },
+    private val baseUrl: String = DEFAULT_ENDPOINT
+) {
+    private val requestMutex = Mutex()
+    private val cache = mutableMapOf<String, List<AiBabyName>>()
 
     suspend fun suggestNames(
         syllable: String,
         gender: BabyGender?,
         language: Language
     ): BabyNamesAiResult = withContext(Dispatchers.IO) {
-        val apiKey = BuildConfig.GEMINI_API_KEY
+        val apiKey = apiKeyProvider().trim()
         if (apiKey.isBlank() || apiKey == PLACEHOLDER_KEY) {
             return@withContext BabyNamesAiResult.NotConfigured
         }
 
-        try {
-            val text = callGemini(apiKey, buildPrompt(syllable, gender, language))
-            val names = parseNames(text).filter { startsWithSyllableConsonant(it.name, syllable) }
-            if (names.isEmpty()) BabyNamesAiResult.Failed else BabyNamesAiResult.Success(names)
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini baby name request failed (${e.javaClass.simpleName})")
-            BabyNamesAiResult.Failed
+        val cacheKey = "${syllable.lowercase()}_${gender?.name ?: "ANY"}_${language.name}"
+        requestMutex.withLock {
+            cache[cacheKey]?.let { cached ->
+                if (cached.isNotEmpty()) return@withLock BabyNamesAiResult.Success(cached)
+            }
+
+            try {
+                val text = callGemini(apiKey, buildPrompt(syllable, gender, language))
+                val names = parseNames(text).filter { startsWithSyllableConsonant(it.name, syllable) }
+                if (names.isEmpty()) {
+                    BabyNamesAiResult.Failed
+                } else {
+                    cache[cacheKey] = names
+                    BabyNamesAiResult.Success(names)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: GeminiRateLimitException) {
+                Log.w(TAG, "Gemini baby name request rate-limited (HTTP 429)")
+                BabyNamesAiResult.RateLimited
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini baby name request failed (${e.javaClass.simpleName})")
+                BabyNamesAiResult.Failed
+            }
         }
     }
 
@@ -80,12 +105,13 @@ class BabyNamesAiService {
             )
 
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+            .url(baseUrl)
             .header("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
         client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
             if (!response.isSuccessful) throw RuntimeException("Gemini HTTP ${response.code}")
             val json = JSONObject(response.body?.string().orEmpty())
             return json.getJSONArray("candidates").getJSONObject(0)
@@ -98,10 +124,22 @@ class BabyNamesAiService {
     companion object {
         private const val TAG = "BabyNamesAiService"
         private const val MODEL = "gemini-2.5-flash"
+        private const val DEFAULT_ENDPOINT =
+            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
         private const val PLACEHOLDER_KEY = "MY_GEMINI_API_KEY"
 
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .build()
+        }
+
         internal fun parseNames(text: String): List<AiBabyName> {
-            val array = JSONArray(text.substring(text.indexOf('['), text.lastIndexOf(']') + 1))
+            val start = text.indexOf('[')
+            val end = text.lastIndexOf(']')
+            if (start < 0 || end <= start) return emptyList()
+            val array = JSONArray(text.substring(start, end + 1))
             return (0 until array.length())
                 .mapNotNull(array::optJSONObject)
                 .map {
@@ -117,6 +155,6 @@ class BabyNamesAiService {
 
         /** Spellings of the vowel vary (Keerthi/Ki), so only the opening consonant is checked. */
         internal fun startsWithSyllableConsonant(name: String, syllable: String): Boolean =
-            name.firstOrNull()?.equals(syllable.first(), ignoreCase = true) == true
+            syllable.isNotEmpty() && name.firstOrNull()?.equals(syllable.first(), ignoreCase = true) == true
     }
 }

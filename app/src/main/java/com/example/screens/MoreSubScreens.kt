@@ -1,6 +1,7 @@
 package com.example.screens
 
 import android.Manifest
+import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,6 +75,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -210,6 +213,7 @@ fun RadioSubScreen(
     onSelectStation: (com.example.data.model.RadioBrowserStation) -> Unit,
     onTogglePlay: () -> Unit,
     onStop: () -> Unit = {},
+    onClearError: () -> Unit = {},
     onBack: () -> Unit
 ) {
     RadioScreen(
@@ -222,6 +226,7 @@ fun RadioSubScreen(
         onSelectStation = onSelectStation,
         onTogglePlay = onTogglePlay,
         onStop = onStop,
+        onClearError = onClearError,
         onBack = onBack
     )
 }
@@ -338,10 +343,10 @@ fun CricketSubScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (minutesAgo == 0L) {
-                    "${Translations.tr("last_updated_at", language)} ${if (isTelugu) "ఇప్పుడే" else "Just now"}"
-                } else {
-                    "${Translations.tr("last_updated_at", language)} $minutesAgo ${Translations.tr("cricket_updated_mins", language)}"
+                text = when {
+                    infoMessage != null -> if (isTelugu) "నమూనా డేటా (ఆఫ్‌లైన్)" else "Demo Data (Live scores unavailable)"
+                    minutesAgo == 0L -> "${Translations.tr("last_updated_at", language)} ${if (isTelugu) "ఇప్పుడే" else "Just now"}"
+                    else -> "${Translations.tr("last_updated_at", language)} $minutesAgo ${Translations.tr("cricket_updated_mins", language)}"
                 },
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -351,6 +356,7 @@ fun CricketSubScreen(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onRefresh() }
                     .testTag("cricket_refresh_btn")
@@ -388,17 +394,36 @@ fun CricketSubScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("cricket_info_banner"),
                 shape = RoundedCornerShape(10.dp),
                 color = muhurtham.goldSoftBg,
                 border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.35f))
             ) {
-                Text(
-                    text = infoMessage,
-                    modifier = Modifier.padding(10.dp),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = infoMessage,
+                        modifier = Modifier.weight(1f),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TextButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.testTag("cricket_retry_btn")
+                    ) {
+                        Text(
+                            text = if (isTelugu) "మళ్లీ" else "Retry",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -1728,6 +1753,8 @@ fun SettingsSubScreen(
         }
     }
 
+    val adsState by com.example.ads.AdsManager.uiState.collectAsStateWithLifecycle()
+
     var showCityDialog by remember { mutableStateOf(false) }
     var showRasiDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -2130,11 +2157,15 @@ fun SettingsSubScreen(
                                 }
                                 Switch(
                                     checked = rahuReminderEnabled,
-                                    onCheckedChange = onRahuReminderToggle,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        onRahuReminderToggle(enabled)
+                                    },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                         checkedTrackColor = MaterialTheme.colorScheme.primary
-                                    )
+                                    ),
+                                    modifier = Modifier.testTag("setting_rahu_notif_switch")
                                 )
                             }
 
@@ -2161,11 +2192,15 @@ fun SettingsSubScreen(
                                 }
                                 Switch(
                                     checked = festivalReminderEnabled,
-                                    onCheckedChange = onFestivalReminderToggle,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        onFestivalReminderToggle(enabled)
+                                    },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                         checkedTrackColor = MaterialTheme.colorScheme.primary
-                                    )
+                                    ),
+                                    modifier = Modifier.testTag("setting_festival_notif_switch")
                                 )
                             }
 
@@ -2228,6 +2263,20 @@ fun SettingsSubScreen(
                             testTag = "setting_privacy_policy_btn",
                             onClick = { showPrivacyDialog = true }
                         )
+                        if (adsState.privacyOptionsRequired) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            SettingsLinkRow(
+                                icon = Icons.Default.Security,
+                                title = if (isTelugu) "ప్రకటనల సమ్మతి సెట్టింగ్స్" else "Ad Consent & Privacy Options",
+                                testTag = "setting_ad_privacy_btn",
+                                onClick = {
+                                    val act = context as? Activity
+                                    if (act != null) {
+                                        com.example.ads.AdsManager.showPrivacyOptionsForm(act)
+                                    }
+                                }
+                            )
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsLinkRow(
                             icon = Icons.Default.AutoAwesome,

@@ -6,7 +6,10 @@ import android.util.Log
 import com.example.data.model.NewsFeed
 import com.example.data.model.NewsFeedsData
 import com.example.data.model.RssArticle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,70 +19,134 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-class NewsRepository(context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences("shubhodaya_news_cache", Context.MODE_PRIVATE)
+enum class NewsSourceType {
+    LIVE,
+    CACHED,
+    SAMPLE_FALLBACK
+}
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+data class NewsLoadResult(
+    val articles: List<RssArticle>,
+    val sourceType: NewsSourceType,
+    val lastUpdatedMillis: Long,
+    val errorMessage: String? = null
+)
+
+class NewsRepository(
+    context: Context,
+    private val client: OkHttpClient = defaultClient,
+    private val rss2JsonEndpoint: String = DEFAULT_RSS2JSON_ENDPOINT
+) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("shubhodaya_news_cache", Context.MODE_PRIVATE)
+    private val categoryMutexes = ConcurrentHashMap<String, Mutex>()
+
+    suspend fun getNewsForCategory(category: String, forceRefresh: Boolean = false): List<RssArticle> =
+        loadNewsForCategory(category, forceRefresh).articles
 
     /**
-     * Get news for category: "Telugu", "India", "Sports", "Devotional"
-     * Checks cached results first, fetches fresh via rss2json endpoint, and saves to cache.
+     * Loads news for [category] ("Telugu", "India", "Sports", "Devotional"), deduplicating
+     * concurrent refreshes per category and returning explicit Live / Cached / Sample attribution.
      */
-    suspend fun getNewsForCategory(category: String, forceRefresh: Boolean = false): List<RssArticle> = withContext(Dispatchers.IO) {
-        val cacheKey = "cache_$category"
-        val cachedJson = prefs.getString(cacheKey, null)
-        val lastUpdated = prefs.getLong("time_$category", 0L)
+    suspend fun loadNewsForCategory(
+        category: String,
+        forceRefresh: Boolean = false
+    ): NewsLoadResult = withContext(Dispatchers.IO) {
+        val mutex = categoryMutexes.computeIfAbsent(category) { Mutex() }
+        mutex.withLock {
+            val cacheKey = "cache_$category"
+            val cachedJson = prefs.getString(cacheKey, null)
+            val lastUpdated = prefs.getLong("time_$category", 0L)
 
-        // If not forced and cached less than 15 minutes ago, return cached articles
-        val fifteenMinutes = 15 * 60 * 1000L
-        if (!forceRefresh && cachedJson != null && (System.currentTimeMillis() - lastUpdated) < fifteenMinutes) {
-            val cachedArticles = parseArticlesJson(cachedJson)
-            if (cachedArticles.isNotEmpty()) {
-                return@withContext cachedArticles
+            val fifteenMinutes = 15 * 60 * 1000L
+            if (!forceRefresh && cachedJson != null && (System.currentTimeMillis() - lastUpdated) < fifteenMinutes) {
+                val cachedArticles = parseArticlesJson(cachedJson)
+                if (cachedArticles.isNotEmpty()) {
+                    return@withLock NewsLoadResult(
+                        articles = cachedArticles,
+                        sourceType = NewsSourceType.CACHED,
+                        lastUpdatedMillis = lastUpdated
+                    )
+                }
             }
-        }
 
-        // Fetch from feeds matching the category
-        val feeds = NewsFeedsData.feeds.filter { it.category.equals(category, ignoreCase = true) }
-        val freshArticles = mutableListOf<RssArticle>()
+            val feeds = NewsFeedsData.feeds.filter { it.category.equals(category, ignoreCase = true) }
+            val freshArticles = mutableListOf<RssArticle>()
+            var rateLimited = false
+            var lastFailure: String? = null
 
-        for (feed in feeds) {
-            try {
-                val articles = fetchRssFeed(feed)
-                freshArticles.addAll(articles)
-            } catch (e: Exception) {
-                Log.w("NewsRepository", "Failed fetching feed ${feed.name}: ${e.message}")
+            for (feed in feeds) {
+                try {
+                    val outcome = fetchRssFeedOutcome(feed)
+                    freshArticles.addAll(outcome.articles)
+                    if (outcome.rateLimited) rateLimited = true
+                    if (outcome.error != null) lastFailure = outcome.error
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed fetching feed ${feed.name}: ${e.javaClass.simpleName}")
+                    lastFailure = "Network unavailable"
+                }
             }
-        }
 
-        if (freshArticles.isNotEmpty()) {
-            // Sort newest first
-            freshArticles.sortByDescending { it.timestamp }
-            // Save to cache
-            saveArticlesToCache(category, freshArticles)
-            return@withContext freshArticles
-        }
-
-        // If fetch failed or network offline, return cached if available
-        if (cachedJson != null) {
-            val cachedArticles = parseArticlesJson(cachedJson)
-            if (cachedArticles.isNotEmpty()) {
-                return@withContext cachedArticles
+            if (freshArticles.isNotEmpty()) {
+                freshArticles.sortByDescending { it.timestamp }
+                val updatedAt = System.currentTimeMillis()
+                saveArticlesToCache(category, freshArticles, updatedAt)
+                return@withLock NewsLoadResult(
+                    articles = freshArticles,
+                    sourceType = NewsSourceType.LIVE,
+                    lastUpdatedMillis = updatedAt
+                )
             }
-        }
 
-        // Fallback default sample articles if no network and no cache
-        return@withContext getCategoryFallbacks(category)
+            if (cachedJson != null) {
+                val cachedArticles = parseArticlesJson(cachedJson)
+                if (cachedArticles.isNotEmpty()) {
+                    val msg = if (rateLimited) {
+                        "News feed rate-limited. Showing saved articles."
+                    } else {
+                        "Unable to reach live feeds. Showing saved articles."
+                    }
+                    return@withLock NewsLoadResult(
+                        articles = cachedArticles,
+                        sourceType = NewsSourceType.CACHED,
+                        lastUpdatedMillis = lastUpdated,
+                        errorMessage = msg
+                    )
+                }
+            }
+
+            val fallbackMsg = when {
+                rateLimited -> "News feed rate limit reached. Showing sample preview."
+                lastFailure != null -> "Offline or feed unavailable. Showing sample preview."
+                else -> "Live news unavailable. Showing sample preview."
+            }
+            NewsLoadResult(
+                articles = getCategoryFallbacks(category),
+                sourceType = NewsSourceType.SAMPLE_FALLBACK,
+                lastUpdatedMillis = 0L,
+                errorMessage = fallbackMsg
+            )
+        }
     }
 
+    private data class FeedOutcome(
+        val articles: List<RssArticle>,
+        val rateLimited: Boolean = false,
+        val error: String? = null
+    )
+
     suspend fun fetchRssFeed(feed: NewsFeed): List<RssArticle> = withContext(Dispatchers.IO) {
+        fetchRssFeedOutcome(feed).articles
+    }
+
+    private fun fetchRssFeedOutcome(feed: NewsFeed): FeedOutcome {
         val encodedUrl = URLEncoder.encode(feed.feedUrl, StandardCharsets.UTF_8.toString())
-        val endpoint = "https://api.rss2json.com/v1/api.json?rss_url=$encodedUrl"
+        val endpoint = "$rss2JsonEndpoint?rss_url=$encodedUrl"
 
         val request = Request.Builder()
             .url(endpoint)
@@ -87,13 +154,22 @@ class NewsRepository(context: Context) {
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext emptyList()
-            val bodyString = response.body?.string() ?: return@withContext emptyList()
+            if (response.code == 429) {
+                Log.w(TAG, "News feed HTTP 429 rate-limited for ${feed.id}")
+                return FeedOutcome(emptyList(), rateLimited = true, error = "Rate limit exceeded")
+            }
+            if (!response.isSuccessful) {
+                return FeedOutcome(emptyList(), error = "HTTP ${response.code}")
+            }
+            val bodyString = response.body?.string()
+                ?: return FeedOutcome(emptyList(), error = "Empty response")
 
             val json = JSONObject(bodyString)
-            if (json.optString("status") != "ok") return@withContext emptyList()
+            if (json.optString("status") != "ok") {
+                return FeedOutcome(emptyList(), error = "Feed status error")
+            }
 
-            val itemsArray = json.optJSONArray("items") ?: return@withContext emptyList()
+            val itemsArray = json.optJSONArray("items") ?: return FeedOutcome(emptyList())
             val results = mutableListOf<RssArticle>()
 
             for (i in 0 until itemsArray.length()) {
@@ -101,18 +177,17 @@ class NewsRepository(context: Context) {
                 val title = item.optString("title").trim()
                 if (title.isBlank()) continue
 
-                val link = item.optString("link")
+                val link = sanitizeHttpUrl(item.optString("link")) ?: continue
                 val guid = item.optString("guid", link)
                 val pubDate = item.optString("pubDate")
                 val description = item.optString("description")
                 val content = item.optString("content")
                 val author = item.optString("author")
-                val thumbnail = item.optString("thumbnail").ifBlank {
-                    // check enclosure
+                val rawThumb = item.optString("thumbnail").ifBlank {
                     item.optJSONObject("enclosure")?.optString("link") ?: ""
                 }
+                val thumbnail = sanitizeHttpUrl(rawThumb).orEmpty()
 
-                // parse pubDate to timestamp if possible
                 val parsedTs = parseDateToTs(pubDate)
 
                 results.add(
@@ -132,7 +207,7 @@ class NewsRepository(context: Context) {
                     )
                 )
             }
-            results
+            return FeedOutcome(results)
         }
     }
 
@@ -140,7 +215,7 @@ class NewsRepository(context: Context) {
         return prefs.getLong("time_$category", 0L)
     }
 
-    private fun saveArticlesToCache(category: String, articles: List<RssArticle>) {
+    private fun saveArticlesToCache(category: String, articles: List<RssArticle>, timestampMs: Long) {
         try {
             val jsonArray = JSONArray()
             articles.take(50).forEach { a ->
@@ -162,10 +237,10 @@ class NewsRepository(context: Context) {
             }
             prefs.edit()
                 .putString("cache_$category", jsonArray.toString())
-                .putLong("time_$category", System.currentTimeMillis())
+                .putLong("time_$category", timestampMs)
                 .apply()
         } catch (e: Exception) {
-            Log.e("NewsRepository", "Error saving news cache: ${e.message}")
+            Log.e(TAG, "Error saving news cache (${e.javaClass.simpleName})")
         }
     }
 
@@ -175,17 +250,18 @@ class NewsRepository(context: Context) {
             val array = JSONArray(jsonString)
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
+                val link = sanitizeHttpUrl(obj.optString("link")) ?: continue
                 list.add(
                     RssArticle(
                         id = obj.optString("id"),
                         title = obj.optString("title"),
-                        link = obj.optString("link"),
+                        link = link,
                         guid = obj.optString("guid"),
                         pubDate = obj.optString("pubDate"),
                         description = obj.optString("description"),
                         content = obj.optString("content"),
                         author = obj.optString("author"),
-                        thumbnail = obj.optString("thumbnail"),
+                        thumbnail = sanitizeHttpUrl(obj.optString("thumbnail")).orEmpty(),
                         sourceName = obj.optString("sourceName"),
                         category = obj.optString("category"),
                         timestamp = obj.optLong("timestamp", System.currentTimeMillis())
@@ -193,7 +269,7 @@ class NewsRepository(context: Context) {
                 )
             }
         } catch (e: Exception) {
-            Log.e("NewsRepository", "Error parsing cached news: ${e.message}")
+            Log.e(TAG, "Error parsing cached news (${e.javaClass.simpleName})")
         }
         return list
     }
@@ -272,6 +348,30 @@ class NewsRepository(context: Context) {
                 )
             )
             else -> emptyList()
+        }
+    }
+
+    companion object {
+        private const val TAG = "NewsRepository"
+        private const val DEFAULT_RSS2JSON_ENDPOINT = "https://api.rss2json.com/v1/api.json"
+
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+        }
+
+        internal fun sanitizeHttpUrl(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            return if (trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("http://", ignoreCase = true)
+            ) {
+                trimmed
+            } else {
+                null
+            }
         }
     }
 }

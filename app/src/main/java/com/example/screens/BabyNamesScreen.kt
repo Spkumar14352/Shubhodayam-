@@ -532,6 +532,12 @@ private fun ResultsView(
                                 }
                                 BabyNamesAiResult.NotConfigured ->
                                     aiMessage = Translations.tr("baby_ai_not_set_up", language)
+                                BabyNamesAiResult.RateLimited ->
+                                    aiMessage = if (language == Language.TELUGU) {
+                                        "అధిక అభ్యర్థనలు — దయచేసి కాసేపు ఆగి మళ్లీ ప్రయత్నించండి."
+                                    } else {
+                                        "Rate limit reached. Please try again in a moment."
+                                    }
                                 BabyNamesAiResult.Failed ->
                                     aiMessage = Translations.tr("baby_ai_failed", language)
                             }

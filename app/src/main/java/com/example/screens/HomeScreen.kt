@@ -245,6 +245,13 @@ fun HomeScreen(
                 onOpen = { onNavigateMore(MoreDestination.BABY_NAMES) }
             )
         }
+
+        // 12. Consent-gated Adaptive Banner (collapses cleanly when disabled/unavailable)
+        item {
+            com.example.ads.ShubhodayaAdaptiveBannerAd(
+                testTag = "home_ad_banner"
+            )
+        }
     }
 }
 
