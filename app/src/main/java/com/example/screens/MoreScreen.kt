@@ -3,7 +3,6 @@ package com.example.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,27 +18,40 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,27 +60,34 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.AiPanditMessage
+import com.example.components.LiveStatusPill
+import com.example.components.TempleSunriseHeroArt
 import com.example.data.model.City
 import com.example.data.model.Language
 import com.example.data.model.MoreDestination
-import com.example.data.model.RadioStation
 import com.example.data.model.Rasi
 import com.example.data.model.ThemeMode
-import com.example.i18n.Translations
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.ShubhodayaSpacing
+import com.example.ui.theme.muhurthamColors
 
-data class MoreGridItem(
-    val destination: MoreDestination,
-    val translationKey: String,
+private data class MoreFeatureTile(
+    val id: String,
+    val destination: MoreDestination?, // null indicates external tab shortcut like Live TV
+    val titleTe: String,
+    val titleEn: String,
+    val keywords: String,
     val icon: ImageVector,
-    val color: Color,
-    val subtitleTe: String,
-    val subtitleEn: String,
+    val lightBg: Color,
+    val darkBg: Color,
+    val iconTintLight: Color,
+    val iconTintDark: Color,
+    val showLivePill: Boolean = false,
+    val isPremiumHighlight: Boolean = false,
     val testTag: String
 )
 
@@ -128,9 +147,9 @@ fun MoreScreen(
     onSelectNumerologyProfile: (String) -> Unit = {},
     onNumerologyCardShared: () -> Unit = {},
     eclipses: List<com.example.data.eclipses.Eclipse>? = null,
+    onOpenLiveTv: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // If a sub-destination is selected, show that screen
     when (currentDestination) {
         MoreDestination.RADIO -> RadioScreen(
             language = language,
@@ -249,249 +268,452 @@ fun MoreScreen(
             onBack = onBack
         )
         MoreDestination.NONE -> {
-            // Main 7-Item Grid
-            val menuItems = listOf(
-                MoreGridItem(
-                    destination = MoreDestination.RADIO,
-                    translationKey = "menu_radio",
-                    icon = Icons.Default.Radio,
-                    color = TempleSaffron,
-                    subtitleTe = "భక్తి సంకీర్తనలు & క్లాసిక్స్",
-                    subtitleEn = "Devotional Chants & Classics",
-                    testTag = "more_grid_radio"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.CRICKET,
-                    translationKey = "menu_cricket",
-                    icon = Icons.Default.SportsCricket,
-                    color = Color(0xFF1976D2),
-                    subtitleTe = "లైవ్ స్కోర్లు & వ్యాఖ్యానం",
-                    subtitleEn = "Live Scores & Updates",
-                    testTag = "more_grid_cricket"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.HOROSCOPE,
-                    translationKey = "menu_horoscope",
-                    icon = Icons.Default.Star,
-                    color = TempleGold,
-                    subtitleTe = "12 రాశుల నిత్య ఫలాలు",
-                    subtitleEn = "12 Zodiac Predictions",
-                    testTag = "more_grid_horoscope"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.AI_PANDIT,
-                    translationKey = "menu_ai_pandit",
-                    icon = Icons.Default.Psychology,
-                    color = TempleMaroon,
-                    subtitleTe = "ధర్మ సందేహాల నివృత్తి",
-                    subtitleEn = "Vedic Wisdom Assistant",
-                    testTag = "more_grid_ai_pandit"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.FESTIVALS,
-                    translationKey = "menu_festivals",
-                    icon = Icons.Default.Celebration,
-                    color = Color(0xFFE91E63),
-                    subtitleTe = "పండుగలు & ఏకాదశి వ్రతాలు",
-                    subtitleEn = "Telugu Festivals Calendar",
-                    testTag = "more_grid_festivals"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.GREETINGS,
-                    translationKey = "menu_greetings",
-                    icon = Icons.Default.Celebration,
-                    color = TempleSaffron,
-                    subtitleTe = "శుభాకాంక్షల కార్డులు & AI",
-                    subtitleEn = "Festive Greetings & AI",
-                    testTag = "more_grid_greetings"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.SHUBHALEKHA,
-                    translationKey = "menu_shubhalekha",
-                    icon = Icons.Default.AutoAwesome,
-                    color = TempleMaroon,
-                    subtitleTe = "శుభలేఖలు & ఆహ్వానాలు",
-                    subtitleEn = "Wedding & function invitations",
-                    testTag = "more_grid_shubhalekha"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.MUHURTHAMS,
-                    translationKey = "menu_muhurthams",
-                    icon = Icons.Default.CalendarMonth,
-                    color = TempleSaffron,
-                    subtitleTe = "వివాహం, గృహప్రవేశం, వాహనం",
-                    subtitleEn = "Marriage, Griha Pravesam, Vehicle",
-                    testTag = "more_grid_muhurthams"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.GRAHANAM,
-                    translationKey = "menu_grahanam",
-                    icon = Icons.Default.DarkMode,
-                    color = Color(0xFF455A64),
-                    subtitleTe = "సూర్య, చంద్ర గ్రహణ సమయాలు",
-                    subtitleEn = "Solar & lunar eclipse timings",
-                    testTag = "more_grid_grahanam"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.BABY_NAMES,
-                    translationKey = "menu_baby_names",
-                    icon = Icons.Default.ChildCare,
-                    color = Color(0xFF00897B),
-                    subtitleTe = "నక్షత్రం ప్రకారం పేర్లు",
-                    subtitleEn = "Names by Nakshatra",
-                    testTag = "more_grid_baby_names"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.NUMEROLOGY,
-                    translationKey = "menu_numerology",
-                    icon = Icons.Default.AutoAwesome,
-                    color = TempleSaffron,
-                    subtitleTe = "మూలాంకం, భాగ్యాంకం & పేరు సంఖ్య",
-                    subtitleEn = "Moolank, Bhagyank & Name Number",
-                    testTag = "more_grid_numerology"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.UTILITIES,
-                    translationKey = "menu_utilities",
-                    icon = Icons.Default.Calculate,
-                    color = Color(0xFF00897B),
-                    subtitleTe = "EMI, వడ్డీ, చిట్టీ, కొలతలు",
-                    subtitleEn = "EMI, vaddi, chit, converters",
-                    testTag = "more_grid_utilities"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.SETTINGS,
-                    translationKey = "menu_settings",
-                    icon = Icons.Default.Settings,
-                    color = Color(0xFF607D8B),
-                    subtitleTe = "భాష, థీమ్, స్థానం",
-                    subtitleEn = "Language, Theme, City",
-                    testTag = "more_grid_settings"
-                ),
-                MoreGridItem(
-                    destination = MoreDestination.PREMIUM,
-                    translationKey = "menu_premium",
-                    icon = Icons.Default.AutoAwesome,
-                    color = TempleGold,
-                    subtitleTe = "ప్రకటన రహిత గోల్డ్ విశేషాలు",
-                    subtitleEn = "Pure Ad-Free Experience",
-                    testTag = "more_grid_premium"
-                )
-            )
-
-            Column(
+            MoreHubContent(
+                language = language,
+                onNavigate = onNavigate,
+                onOpenLiveTv = onOpenLiveTv,
                 modifier = modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-                    .testTag("more_screen")
-            ) {
-                Text(
-                    text = Translations.tr("more_title", language),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoreHubContent(
+    language: Language,
+    onNavigate: (MoreDestination) -> Unit,
+    onOpenLiveTv: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+    var searchQuery by remember { mutableStateOf("") }
+
+    val allTiles = remember {
+        listOf(
+            MoreFeatureTile(
+                id = "radio",
+                destination = MoreDestination.RADIO,
+                titleTe = "తెలుగు రేడియో",
+                titleEn = "Live Telugu Radio",
+                keywords = "fm music devotional air akashvani songs",
+                icon = Icons.Default.Radio,
+                lightBg = Color(0xFFE7F6F2),
+                darkBg = Color(0xFF102A2B),
+                iconTintLight = Color(0xFF0F6B5D),
+                iconTintDark = Color(0xFF66E2CC),
+                showLivePill = true,
+                testTag = "more_grid_radio"
+            ),
+            MoreFeatureTile(
+                id = "livetv",
+                destination = null,
+                titleTe = "లైవ్ టీవీ",
+                titleEn = "Live TV",
+                keywords = "tv channels bhakthi svbc news youtube",
+                icon = Icons.Default.LiveTv,
+                lightBg = Color(0xFFFDF3E6),
+                darkBg = Color(0xFF1A252B),
+                iconTintLight = Color(0xFFC86D14),
+                iconTintDark = Color(0xFFF3B552),
+                testTag = "more_grid_livetv"
+            ),
+            MoreFeatureTile(
+                id = "festivals",
+                destination = MoreDestination.FESTIVALS,
+                titleTe = "పండుగల క్యాలెండర్",
+                titleEn = "Festival Calendar",
+                keywords = "pandugalu ekadashi ugadi sankranti calendar",
+                icon = Icons.Default.CalendarMonth,
+                lightBg = Color(0xFFFFF5E8),
+                darkBg = Color(0xFF1E2626),
+                iconTintLight = Color(0xFFD96B16),
+                iconTintDark = Color(0xFFF5A94C),
+                testTag = "more_grid_festivals"
+            ),
+            MoreFeatureTile(
+                id = "horoscope",
+                destination = MoreDestination.HOROSCOPE,
+                titleTe = "రాశి ఫలాలు",
+                titleEn = "Daily Horoscope",
+                keywords = "rasi phalalu zodiac mesha simha astrology",
+                icon = Icons.Default.Star,
+                lightBg = Color(0xFFF3ECFC),
+                darkBg = Color(0xFF1D1E32),
+                iconTintLight = Color(0xFF6D3FB8),
+                iconTintDark = Color(0xFFC09CFF),
+                testTag = "more_grid_horoscope"
+            ),
+            MoreFeatureTile(
+                id = "ai_pandit",
+                destination = MoreDestination.AI_PANDIT,
+                titleTe = "AI వేద పండితుడు",
+                titleEn = "AI Vedic Pandit",
+                keywords = "pandit ask dharma vedic puja vastu assistant",
+                icon = Icons.Default.Psychology,
+                lightBg = Color(0xFFEEEBFC),
+                darkBg = Color(0xFF1A1F33),
+                iconTintLight = Color(0xFF5E35B1),
+                iconTintDark = Color(0xFFA58BFF),
+                testTag = "more_grid_ai_pandit"
+            ),
+            MoreFeatureTile(
+                id = "shubhalekha",
+                destination = MoreDestination.SHUBHALEKHA,
+                titleTe = "శుభలేఖ",
+                titleEn = "Invitation Maker",
+                keywords = "wedding card invitation pelli gruhapravesam",
+                icon = Icons.Default.MailOutline,
+                lightBg = Color(0xFFFFF2E2),
+                darkBg = Color(0xFF232220),
+                iconTintLight = Color(0xFFD97706),
+                iconTintDark = Color(0xFFF5B841),
+                testTag = "more_grid_shubhalekha"
+            ),
+            MoreFeatureTile(
+                id = "greetings",
+                destination = MoreDestination.GREETINGS,
+                titleTe = "శుభాకాంక్షలు",
+                titleEn = "Greetings & Cards",
+                keywords = "wishes good morning birthday festival whatsapp card",
+                icon = Icons.Default.CardGiftcard,
+                lightBg = Color(0xFFFCECF3),
+                darkBg = Color(0xFF281C28),
+                iconTintLight = Color(0xFFC2185B),
+                iconTintDark = Color(0xFFF48FB1),
+                testTag = "more_grid_greetings"
+            ),
+            MoreFeatureTile(
+                id = "muhurthams",
+                destination = MoreDestination.MUHURTHAMS,
+                titleTe = "ముహూర్తాలు",
+                titleEn = "Muhurthams",
+                keywords = "marriage housewarming vehicle auspicious dates",
+                icon = Icons.Default.EventAvailable,
+                lightBg = Color(0xFFFDF3E6),
+                darkBg = Color(0xFF212420),
+                iconTintLight = Color(0xFF9E5A14),
+                iconTintDark = Color(0xFFE6B35C),
+                testTag = "more_grid_muhurthams"
+            ),
+            MoreFeatureTile(
+                id = "grahanam",
+                destination = MoreDestination.GRAHANAM,
+                titleTe = "గ్రహణాలు",
+                titleEn = "Grahanam (Eclipses)",
+                keywords = "surya chandra eclipse sutak timings",
+                icon = Icons.Default.DarkMode,
+                lightBg = Color(0xFFFFF4E3),
+                darkBg = Color(0xFF1F2229),
+                iconTintLight = Color(0xFFC9780F),
+                iconTintDark = Color(0xFFF6B94E),
+                testTag = "more_grid_grahanam"
+            ),
+            MoreFeatureTile(
+                id = "baby_names",
+                destination = MoreDestination.BABY_NAMES,
+                titleTe = "తెలుగు బేబీ పేర్లు",
+                titleEn = "Telugu Baby Names",
+                keywords = "boy girl nakshatra pada naming",
+                icon = Icons.Default.ChildCare,
+                lightBg = Color(0xFFE4F6F6),
+                darkBg = Color(0xFF11292C),
+                iconTintLight = Color(0xFF00796B),
+                iconTintDark = Color(0xFF64DFCE),
+                testTag = "more_grid_baby_names"
+            ),
+            MoreFeatureTile(
+                id = "numerology",
+                destination = MoreDestination.NUMEROLOGY,
+                titleTe = "సంఖ్యా శాస్త్రం",
+                titleEn = "Numerology",
+                keywords = "moolank bhagyank chaldean name number",
+                icon = Icons.Default.AutoAwesome,
+                lightBg = Color(0xFFF3ECFC),
+                darkBg = Color(0xFF1F1D2E),
+                iconTintLight = Color(0xFF6A1B9A),
+                iconTintDark = Color(0xFFE5C158),
+                testTag = "more_grid_numerology"
+            ),
+            MoreFeatureTile(
+                id = "cricket",
+                destination = MoreDestination.CRICKET,
+                titleTe = "లైవ్ క్రికెట్ స్కోర్లు",
+                titleEn = "Live Cricket Scores",
+                keywords = "ipl india match scorecard sports",
+                icon = Icons.Default.SportsCricket,
+                lightBg = Color(0xFFEDF6EA),
+                darkBg = Color(0xFF152924),
+                iconTintLight = Color(0xFF2E7D32),
+                iconTintDark = Color(0xFF7CE09B),
+                testTag = "more_grid_cricket"
+            ),
+            MoreFeatureTile(
+                id = "utilities",
+                destination = MoreDestination.UTILITIES,
+                titleTe = "కాలిక్యులేటర్లు",
+                titleEn = "Utilities & Calculators",
+                keywords = "emi gst bmi vaddi chit fund converter tools",
+                icon = Icons.Default.Calculate,
+                lightBg = Color(0xFFEBF6EB),
+                darkBg = Color(0xFF122B24),
+                iconTintLight = Color(0xFF1B7A43),
+                iconTintDark = Color(0xFFF0B94D),
+                testTag = "more_grid_utilities"
+            ),
+            MoreFeatureTile(
+                id = "settings",
+                destination = MoreDestination.SETTINGS,
+                titleTe = "సెట్టింగ్స్",
+                titleEn = "Settings",
+                keywords = "language theme city notifications preferences",
+                icon = Icons.Default.Settings,
+                lightBg = Color(0xFFEDF3F2),
+                darkBg = Color(0xFF152527),
+                iconTintLight = Color(0xFF0F5E59),
+                iconTintDark = Color(0xFF8CE6D5),
+                testTag = "more_grid_settings"
+            ),
+            MoreFeatureTile(
+                id = "premium",
+                destination = MoreDestination.PREMIUM,
+                titleTe = "ప్రీమియం",
+                titleEn = "Go Premium",
+                keywords = "ad free gold membership upgrade",
+                icon = Icons.Default.WorkspacePremium,
+                lightBg = Color(0xFFFFF3DC),
+                darkBg = Color(0xFF262116),
+                iconTintLight = Color(0xFFC47A0A),
+                iconTintDark = Color(0xFFF5C451),
+                isPremiumHighlight = true,
+                testTag = "more_grid_premium"
+            )
+        )
+    }
+
+    val filteredTiles = remember(searchQuery, allTiles) {
+        if (searchQuery.isBlank()) {
+            allTiles
+        } else {
+            val q = searchQuery.trim().lowercase()
+            allTiles.filter { tile ->
+                tile.titleTe.lowercase().contains(q) ||
+                    tile.titleEn.lowercase().contains(q) ||
+                    tile.keywords.contains(q)
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("more_screen")
+    ) {
+        // Header Row with golden grid icon, bilingual title, and miniature temple art
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ShubhodayaSpacing.screenHorizontal, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.GridView,
+                    contentDescription = null,
+                    tint = muhurtham.goldAccent,
+                    modifier = Modifier.size(28.dp)
                 )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = if (isTelugu) "మరిన్ని సేవలు" else "More Features",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = if (isTelugu) "More Features" else "మరిన్ని సేవలు",
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            TempleSunriseHeroArt(
+                isDark = muhurtham.isDark,
+                modifier = Modifier
+                    .size(width = 88.dp, height = 52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+        }
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp)
-                ) {
-                    items(menuItems) { item ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(130.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { onNavigate(item.destination) }
-                                .testTag(item.testTag),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            border = BorderStroke(
-                                1.dp,
-                                if (item.destination == MoreDestination.PREMIUM) TempleGold
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(item.color.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = null,
-                                            tint = item.color,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    if (item.destination == MoreDestination.RADIO) {
-                                        Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = Color(0xFF1B5E20).copy(alpha = 0.15f)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(6.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color(0xFF4CAF50))
-                                                )
-                                                Spacer(modifier = Modifier.width(3.dp))
-                                                Text(
-                                                    text = "LIVE",
-                                                    fontSize = 8.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF2E7D32)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Column {
-                                    Text(
-                                        text = Translations.tr(item.translationKey, language),
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (language == Language.TELUGU) item.subtitleTe else item.subtitleEn,
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+        // Search Bar
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ShubhodayaSpacing.screenHorizontal, vertical = 4.dp)
+                .testTag("more_search_input"),
+            placeholder = {
+                Column {
+                    Text(
+                        text = if (isTelugu) "సేవలు వెతకండి..." else "Search features...",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+            )
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (filteredTiles.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (isTelugu) "\"$searchQuery\" కోసం ఏ సేవ దొరకలేదు" else "No features match \"$searchQuery\"",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = ShubhodayaSpacing.screenHorizontal,
+                    end = ShubhodayaSpacing.screenHorizontal,
+                    top = 4.dp,
+                    bottom = 24.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(filteredTiles, key = { it.id }) { tile ->
+                    MoreHubFeatureCard(
+                        tile = tile,
+                        isTelugu = isTelugu,
+                        isDark = muhurtham.isDark,
+                        onClick = {
+                            if (tile.destination != null) {
+                                onNavigate(tile.destination)
+                            } else {
+                                onOpenLiveTv()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreHubFeatureCard(
+    tile: MoreFeatureTile,
+    isTelugu: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val containerColor = if (isDark) tile.darkBg else tile.lightBg
+    val iconTint = if (isDark) tile.iconTintDark else tile.iconTintLight
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(114.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag(tile.testTag),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(
+            width = if (tile.isPremiumHighlight) 1.2.dp else 0.8.dp,
+            color = when {
+                tile.isPremiumHighlight -> muhurtham.goldAccent.copy(alpha = 0.75f)
+                isDark -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = tile.icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(30.dp)
+                )
+
+                if (tile.showLivePill) {
+                    LiveStatusPill(isLive = true)
+                }
+            }
+
+            Column {
+                Text(
+                    text = if (isTelugu) tile.titleTe else tile.titleEn,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isTelugu) tile.titleEn else tile.titleTe,
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

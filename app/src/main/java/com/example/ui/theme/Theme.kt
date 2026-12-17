@@ -14,23 +14,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Light ("Morning temple"):
-// background #FFF7EC (cream), surface #FFFFFF, surfaceVariant #F7E9D7, primary #5B0E1E (maroon),
-// onPrimary #FFFFFF, secondary #F28C28 (saffron), tertiary #D4A537 (gold),
-// onBackground/onSurface #2B1A12, outline #E3CDB0.
+// Light Theme — Temple Teal & Gold ("Morning Sanctum")
 val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = LightOnPrimary,
-    primaryContainer = LightSurfaceVariant,
-    onPrimaryContainer = LightPrimary,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
     secondary = LightSecondary,
     onSecondary = LightOnSecondary,
-    secondaryContainer = Color(0xFFFFE0B2),
-    onSecondaryContainer = Color(0xFF6B3300),
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = LightOnSecondaryContainer,
     tertiary = LightTertiary,
     onTertiary = LightOnTertiary,
-    tertiaryContainer = Color(0xFFFFF3D0),
-    onTertiaryContainer = Color(0xFF5A4300),
+    tertiaryContainer = LightTertiaryContainer,
+    onTertiaryContainer = LightOnTertiaryContainer,
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,
@@ -45,23 +42,20 @@ val LightColorScheme = lightColorScheme(
     onErrorContainer = LightInauspiciousRed
 )
 
-// DARK ("Temple at dusk"):
-// background #1A0A0F, surface #2A1218, surfaceVariant #3A1A22, primary #F28C28,
-// onPrimary #1A0A0F, secondary #D4A537, tertiary #5B0E1E,
-// onBackground/onSurface #FBEFE3, outline #5A2E36.
+// Dark Theme — Temple Teal & Gold ("Sanctum at Night")
 val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
-    primaryContainer = DarkSurfaceVariant,
-    onPrimaryContainer = DarkSecondary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
     secondary = DarkSecondary,
     onSecondary = DarkOnSecondary,
-    secondaryContainer = Color(0xFF4A2A14),
-    onSecondaryContainer = DarkSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
     tertiary = DarkTertiary,
     onTertiary = DarkOnTertiary,
-    tertiaryContainer = Color(0xFF38121A),
-    onTertiaryContainer = DarkOnSurface,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
@@ -76,20 +70,42 @@ val DarkColorScheme = darkColorScheme(
     onErrorContainer = DarkInauspiciousRed
 )
 
-/** Muhurtham & Panchang status colors tailored for contrast in both themes. */
+/** Semantic status & devotional colors tailored for WCAG contrast in both Light and Dark themes. */
 data class MuhurthamColors(
     val auspiciousGreen: Color,
     val auspiciousGreenBg: Color,
+    val auspiciousGreenBorder: Color,
     val inauspiciousRed: Color,
-    val inauspiciousRedBg: Color
+    val inauspiciousRedBg: Color,
+    val inauspiciousRedBorder: Color,
+    val liveGreen: Color,
+    val liveGreenBg: Color,
+    val offlineGrey: Color,
+    val offlineGreyBg: Color,
+    val goldAccent: Color,
+    val goldSoftBg: Color,
+    val softMintBg: Color,
+    val softBlushBg: Color,
+    val isDark: Boolean
 )
 
 val LocalMuhurthamColors = staticCompositionLocalOf {
     MuhurthamColors(
         auspiciousGreen = LightAuspiciousGreen,
         auspiciousGreenBg = LightAuspiciousGreenBg,
+        auspiciousGreenBorder = LightAuspiciousGreenBorder,
         inauspiciousRed = LightInauspiciousRed,
-        inauspiciousRedBg = LightInauspiciousRedBg
+        inauspiciousRedBg = LightInauspiciousRedBg,
+        inauspiciousRedBorder = LightInauspiciousRedBorder,
+        liveGreen = LightLiveGreen,
+        liveGreenBg = LightLiveGreenBg,
+        offlineGrey = LightOfflineGrey,
+        offlineGreyBg = LightOfflineGreyBg,
+        goldAccent = LightSecondary,
+        goldSoftBg = Color(0xFFFFF7E6),
+        softMintBg = Color(0xFFE7F5F2),
+        softBlushBg = Color(0xFFFDF0E8),
+        isDark = false
     )
 }
 
@@ -103,21 +119,43 @@ fun ShubhodayaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    // Dynamic color explicitly disabled to preserve authentic brand temple colors
+    // Dynamic color intentionally disabled to preserve the Temple Teal & Gold brand palette
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val muhurthamColors = if (darkTheme) {
         MuhurthamColors(
             auspiciousGreen = DarkAuspiciousGreen,
             auspiciousGreenBg = DarkAuspiciousGreenBg,
+            auspiciousGreenBorder = DarkAuspiciousGreenBorder,
             inauspiciousRed = DarkInauspiciousRed,
-            inauspiciousRedBg = DarkInauspiciousRedBg
+            inauspiciousRedBg = DarkInauspiciousRedBg,
+            inauspiciousRedBorder = DarkInauspiciousRedBorder,
+            liveGreen = DarkLiveGreen,
+            liveGreenBg = DarkLiveGreenBg,
+            offlineGrey = DarkOfflineGrey,
+            offlineGreyBg = DarkOfflineGreyBg,
+            goldAccent = DarkSecondary,
+            goldSoftBg = Color(0xFF1F2B21),
+            softMintBg = Color(0xFF122C2A),
+            softBlushBg = Color(0xFF1F2427),
+            isDark = true
         )
     } else {
         MuhurthamColors(
             auspiciousGreen = LightAuspiciousGreen,
             auspiciousGreenBg = LightAuspiciousGreenBg,
+            auspiciousGreenBorder = LightAuspiciousGreenBorder,
             inauspiciousRed = LightInauspiciousRed,
-            inauspiciousRedBg = LightInauspiciousRedBg
+            inauspiciousRedBg = LightInauspiciousRedBg,
+            inauspiciousRedBorder = LightInauspiciousRedBorder,
+            liveGreen = LightLiveGreen,
+            liveGreenBg = LightLiveGreenBg,
+            offlineGrey = LightOfflineGrey,
+            offlineGreyBg = LightOfflineGreyBg,
+            goldAccent = LightSecondary,
+            goldSoftBg = Color(0xFFFFF7E6),
+            softMintBg = Color(0xFFE7F5F2),
+            softBlushBg = Color(0xFFFDF0E8),
+            isDark = false
         )
     }
 
@@ -127,7 +165,6 @@ fun ShubhodayaTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 val insetsController = WindowCompat.getInsetsController(window, view)
-                // Light status bars when light theme is active (dark icons), dark when dark theme
                 insetsController.isAppearanceLightStatusBars = !darkTheme
                 insetsController.isAppearanceLightNavigationBars = !darkTheme
             }
@@ -137,7 +174,8 @@ fun ShubhodayaTheme(
     CompositionLocalProvider(LocalMuhurthamColors provides muhurthamColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = ShubhodayaTypography,
+            shapes = ShubhodayaShapes,
             content = content
         )
     }

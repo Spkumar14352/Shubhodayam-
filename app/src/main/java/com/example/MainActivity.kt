@@ -21,12 +21,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.components.BottomNavBar
+import com.example.components.CityPickerDialog
 import com.example.components.TopHeaderBar
 import com.example.data.model.MoreDestination
 import com.example.data.model.TabItem
@@ -60,14 +63,30 @@ class MainActivity : ComponentActivity() {
         const val NOTIFICATION_PERMISSION_REQUEST = 41
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val dest = intent?.getStringExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST)
+        if (!dest.isNullOrBlank()) {
+            viewModel.handleNotificationDestination(dest)
+            intent.removeExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        handleNotificationIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
+            var showCityPicker by remember { mutableStateOf(false) }
 
             val isDarkTheme = when (uiState.userPreferences.themeMode) {
                 ThemeMode.LIGHT -> false
@@ -110,14 +129,15 @@ class MainActivity : ComponentActivity() {
                                         selectedCity = uiState.userPreferences.selectedCity,
                                         currentLanguage = uiState.userPreferences.language,
                                         onToggleLanguage = { viewModel.toggleLanguage() },
-                                        onCityClick = {
-                                            viewModel.selectTab(TabItem.MORE)
-                                            viewModel.navigateToMoreDestination(MoreDestination.SETTINGS)
-                                        },
+                                        onCityClick = { showCityPicker = true },
                                         isDarkTheme = isDarkTheme,
                                         onToggleTheme = {
                                             val nextMode = if (isDarkTheme) ThemeMode.LIGHT else ThemeMode.DARK
                                             viewModel.setThemeMode(nextMode)
+                                        },
+                                        onSettingsClick = {
+                                            viewModel.selectTab(TabItem.MORE)
+                                            viewModel.navigateToMoreDestination(MoreDestination.SETTINGS)
                                         }
                                     )
                                 },
@@ -178,7 +198,8 @@ class MainActivity : ComponentActivity() {
                                             onSharePanchang = {
                                                 viewModel.openSharePanchang(uiState.panchangDate)
                                             },
-                                            eclipses = uiState.eclipses.orEmpty()
+                                            eclipses = uiState.eclipses.orEmpty(),
+                                            liveNewsArticles = uiState.newsArticles
                                         )
 
                                         TabItem.PANCHANG -> PanchangScreen(
@@ -187,7 +208,8 @@ class MainActivity : ComponentActivity() {
                                             panchangData = uiState.panchangData,
                                             selectedDate = uiState.panchangDate,
                                             onSelectDate = { date -> viewModel.selectPanchangDate(date) },
-                                            onSharePanchang = { date -> viewModel.openSharePanchang(date) }
+                                            onSharePanchang = { date -> viewModel.openSharePanchang(date) },
+                                            onCityClick = { showCityPicker = true }
                                         )
 
                                         TabItem.LIVE_TV -> LiveTvScreen(
@@ -275,7 +297,8 @@ class MainActivity : ComponentActivity() {
                                             onDeleteNumerologyProfile = { viewModel.deleteNumerologyProfile(it) },
                                             onSelectNumerologyProfile = { viewModel.selectNumerologyProfile(it) },
                                             onNumerologyCardShared = { viewModel.onCardShared() },
-                                            eclipses = uiState.eclipses
+                                            eclipses = uiState.eclipses,
+                                            onOpenLiveTv = { viewModel.selectTab(TabItem.LIVE_TV) }
                                         )
                                     }
 
@@ -287,6 +310,15 @@ class MainActivity : ComponentActivity() {
                                             cardsSharedCount = uiState.userPreferences.cardsShared,
                                             onDismiss = { viewModel.closeSharePanchang() },
                                             onCardShared = { viewModel.onCardShared() }
+                                        )
+                                    }
+
+                                    if (showCityPicker) {
+                                        CityPickerDialog(
+                                            selectedCity = uiState.userPreferences.selectedCity,
+                                            language = uiState.userPreferences.language,
+                                            onSelectCity = { city -> viewModel.setCity(city) },
+                                            onDismiss = { showCityPicker = false }
                                         )
                                     }
                                 }

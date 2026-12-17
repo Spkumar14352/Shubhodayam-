@@ -34,9 +34,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -89,9 +93,7 @@ import com.example.i18n.Translations
 import com.example.services.AiBabyName
 import com.example.services.BabyNamesAiResult
 import com.example.services.BabyNamesAiService
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.muhurthamColors
 import com.example.utils.BabyNamesShareCardGenerator
 import com.example.utils.PanchangShareCardGenerator
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +121,7 @@ fun BabyNamesScreen(
 ) {
     var view by remember { mutableStateOf(BabyNamesView.FINDER) }
     var star by remember { mutableStateOf<BirthStar?>(null) }
+    val isTelugu = language == Language.TELUGU
 
     val leaveCurrentView = {
         when {
@@ -132,9 +135,15 @@ fun BabyNamesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("baby_names_screen")
     ) {
-        SubScreenHeader(title = Translations.tr("menu_baby_names", language), onBack = leaveCurrentView)
+        SubScreenHeader(
+            title = Translations.tr("menu_baby_names", language),
+            subtitle = if (isTelugu) "Telugu Baby Names" else "తెలుగు శిశు పేర్లు",
+            leadingIcon = Icons.Default.ChildCare,
+            onBack = leaveCurrentView
+        )
 
         when (view) {
             BabyNamesView.FINDER -> FinderView(
@@ -178,6 +187,7 @@ private fun FinderView(
     onOpenShortlist: () -> Unit
 ) {
     var useBirthDetails by remember { mutableStateOf(false) }
+    val muhurtham = MaterialTheme.muhurthamColors
 
     Column(
         modifier = Modifier
@@ -186,51 +196,74 @@ private fun FinderView(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = Translations.tr("baby_intro", language),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = muhurtham.goldSoftBg),
+            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f))
+        ) {
+            Text(
+                text = Translations.tr("baby_intro", language),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(14.dp)
+            )
+        }
 
         OutlinedButton(
             onClick = onOpenShortlist,
             modifier = Modifier
                 .fillMaxWidth()
+                .height(48.dp)
                 .testTag("baby_open_shortlist"),
-            border = BorderStroke(1.dp, TempleGold)
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.7f))
         ) {
-            Icon(Icons.Default.Favorite, contentDescription = null, tint = TempleSaffron)
+            Icon(Icons.Default.Favorite, contentDescription = null, tint = muhurtham.inauspiciousRed, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "${Translations.tr("baby_shortlist", language)} ($shortlistSize)",
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip(
-                label = Translations.tr("baby_mode_known", language),
-                selected = !useBirthDetails,
-                onClick = { useBirthDetails = false },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("baby_mode_known")
-            )
-            ChoiceChip(
-                label = Translations.tr("baby_mode_birth", language),
-                selected = useBirthDetails,
-                onClick = { useBirthDetails = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("baby_mode_birth")
-            )
-        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChoiceChip(
+                        label = Translations.tr("baby_mode_known", language),
+                        selected = !useBirthDetails,
+                        onClick = { useBirthDetails = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("baby_mode_known")
+                    )
+                    ChoiceChip(
+                        label = Translations.tr("baby_mode_birth", language),
+                        selected = useBirthDetails,
+                        onClick = { useBirthDetails = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("baby_mode_birth")
+                    )
+                }
 
-        if (useBirthDetails) {
-            BirthDetailsForm(language, defaultCity, onFound)
-        } else {
-            KnownNakshatraForm(language, onFound)
+                if (useBirthDetails) {
+                    BirthDetailsForm(language, defaultCity, onFound)
+                } else {
+                    KnownNakshatraForm(language, onFound)
+                }
+            }
         }
     }
 }
@@ -269,7 +302,8 @@ private fun KnownNakshatraForm(language: Language, onFound: (BirthStar) -> Unit)
             text = Translations.tr("baby_show_names", language),
             enabled = nakshatra != null,
             onClick = { nakshatra?.let { onFound(BirthStar(it, pada)) } },
-            testTag = "baby_show_names"
+            testTag = "baby_show_names",
+            showSearchIcon = true
         )
     }
 }
@@ -337,7 +371,8 @@ private fun BirthDetailsForm(
                 val birthTime = time ?: return@PrimaryAction
                 onFound(BabyNameSearch.birthStarAt(LocalDateTime.of(birthDate, birthTime)))
             },
-            testTag = "baby_find_nakshatra"
+            testTag = "baby_find_nakshatra",
+            showSearchIcon = true
         )
     }
 }
@@ -351,6 +386,7 @@ private fun ResultsView(
     onOpenShortlist: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
     val scope = rememberCoroutineScope()
     val aiService = remember { BabyNamesAiService() }
     val syllables = remember(star) { BabyNameSearch.syllablesFor(star) }
@@ -377,71 +413,92 @@ private fun ResultsView(
             .fillMaxSize()
             .testTag("baby_results"),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { StarSummary(language, star) }
 
         item {
             OutlinedButton(
                 onClick = onOpenShortlist,
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, TempleGold)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.7f))
             ) {
-                Icon(Icons.Default.Favorite, contentDescription = null, tint = TempleSaffron)
+                Icon(Icons.Default.Favorite, contentDescription = null, tint = muhurtham.inauspiciousRed, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "${Translations.tr("baby_shortlist", language)} (${shortlist.size})",
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
 
         item {
-            FilterGroup(Translations.tr("baby_filter_gender", language)) {
-                listOf(
-                    BabyGender.BOY to "baby_boy",
-                    BabyGender.GIRL to "baby_girl",
-                    BabyGender.UNISEX to "baby_unisex"
-                ).forEach { (option, key) ->
-                    ChoiceChip(
-                        label = Translations.tr(key, language),
-                        selected = gender == option,
-                        onClick = { gender = if (gender == option) null else option },
-                        modifier = Modifier.testTag("baby_filter_$key")
-                    )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilterGroup(Translations.tr("baby_filter_gender", language)) {
+                        listOf(
+                            BabyGender.BOY to "baby_boy",
+                            BabyGender.GIRL to "baby_girl",
+                            BabyGender.UNISEX to "baby_unisex"
+                        ).forEach { (option, key) ->
+                            ChoiceChip(
+                                label = Translations.tr(key, language),
+                                selected = gender == option,
+                                onClick = { gender = if (gender == option) null else option },
+                                modifier = Modifier.testTag("baby_filter_$key")
+                            )
+                        }
+                    }
+
+                    FilterGroup(Translations.tr("baby_filter_syllable", language)) {
+                        syllables.forEach { option ->
+                            ChoiceChip(
+                                label = if (isTelugu) "${option.te} (${option.en})" else option.en,
+                                selected = syllable == option.en,
+                                onClick = { syllable = if (syllable == option.en) null else option.en },
+                                modifier = Modifier.testTag("baby_syllable_${option.en}")
+                            )
+                        }
+                    }
+
+                    FilterGroup(Translations.tr("baby_filter_tags", language)) {
+                        BABY_NAME_TAGS.forEach { tag ->
+                            ChoiceChip(
+                                label = Translations.tr("baby_tag_${tag.lowercase()}", language),
+                                selected = tag in tags,
+                                onClick = { tags = if (tag in tags) tags - tag else tags + tag }
+                            )
+                        }
+                        ChoiceChip(
+                            label = Translations.tr("baby_short_names", language),
+                            selected = shortOnly,
+                            onClick = { shortOnly = !shortOnly },
+                            modifier = Modifier.testTag("baby_short_names")
+                        )
+                    }
                 }
             }
         }
 
         item {
-            FilterGroup(Translations.tr("baby_filter_syllable", language)) {
-                syllables.forEach { option ->
-                    ChoiceChip(
-                        label = if (isTelugu) "${option.te} (${option.en})" else option.en,
-                        selected = syllable == option.en,
-                        onClick = { syllable = if (syllable == option.en) null else option.en },
-                        modifier = Modifier.testTag("baby_syllable_${option.en}")
-                    )
-                }
-            }
-        }
-
-        item {
-            FilterGroup(Translations.tr("baby_filter_tags", language)) {
-                BABY_NAME_TAGS.forEach { tag ->
-                    ChoiceChip(
-                        label = Translations.tr("baby_tag_${tag.lowercase()}", language),
-                        selected = tag in tags,
-                        onClick = { tags = if (tag in tags) tags - tag else tags + tag }
-                    )
-                }
-                ChoiceChip(
-                    label = Translations.tr("baby_short_names", language),
-                    selected = shortOnly,
-                    onClick = { shortOnly = !shortOnly },
-                    modifier = Modifier.testTag("baby_short_names")
-                )
-            }
+            Text(
+                text = if (isTelugu) "పేర్ల ఫలితాలు (${names.size})" else "Name Results (${names.size})",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
         }
 
         if (names.isEmpty()) {
@@ -482,17 +539,25 @@ private fun ResultsView(
                         }
                     },
                     enabled = syllable != null && !aiLoading,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(50.dp)
                         .testTag("baby_ai_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     if (aiLoading) {
                         CircularProgressIndicator(
-                            color = TempleGold,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    } else {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                     Text(Translations.tr("baby_ai_button", language), fontWeight = FontWeight.Bold)
@@ -531,46 +596,58 @@ private fun StarSummary(language: Language, star: BirthStar) {
         modifier = Modifier
             .fillMaxWidth()
             .testTag("baby_star_summary"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = TempleMaroon)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = nakshatraName(star.nakshatraNumber, language),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = TempleGold
-            )
-            star.pada?.let {
-                SummaryLine("${Translations.tr("baby_pada", language)}: $it")
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF0A4A46), Color(0xFF146F69))
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = nakshatraName(star.nakshatraNumber, language),
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFF6C65B)
+                )
+                star.pada?.let {
+                    SummaryLine("${Translations.tr("baby_pada", language)}: $it")
+                }
+                star.rasi?.let {
+                    SummaryLine("${Translations.tr("baby_rasi", language)}: ${if (isTelugu) it.nameTe else it.nameEn}")
+                }
+                namakshara?.let {
+                    SummaryLine("${Translations.tr("baby_namakshara", language)}: ${if (isTelugu) "${it.te} (${it.en})" else it.en}")
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = Translations.tr("baby_verify_note", language),
+                    fontSize = 11.sp,
+                    color = Color(0xFFEAE2CF)
+                )
             }
-            star.rasi?.let {
-                SummaryLine("${Translations.tr("baby_rasi", language)}: ${if (isTelugu) it.nameTe else it.nameEn}")
-            }
-            namakshara?.let {
-                SummaryLine("${Translations.tr("baby_namakshara", language)}: ${if (isTelugu) "${it.te} (${it.en})" else it.en}")
-            }
-            Text(
-                text = Translations.tr("baby_verify_note", language),
-                fontSize = 11.sp,
-                color = Color(0xFFF2D37A)
-            )
         }
     }
 }
 
 @Composable
 private fun SummaryLine(text: String) {
-    Text(text = text, fontSize = 14.sp, color = Color(0xFFFFF7EC))
+    Text(text = text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFFFDFBF6))
 }
 
 @Composable
 private fun FilterGroup(title: String, chips: @Composable () -> Unit) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = title,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
@@ -585,51 +662,60 @@ private fun NameCard(
     onToggle: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
     val meaning = if (isTelugu) item.meaningTe.ifBlank { item.meaningEn } else item.meaningEn.ifBlank { item.meaningTe }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("baby_name_${item.name}"),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Golden Telugu / Primary accent pill on left
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = muhurtham.goldSoftBg,
+                border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.4f))
+            ) {
+                Text(
+                    text = if (isTelugu) item.telugu else item.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (isTelugu) item.telugu else item.name,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isTelugu) item.name else item.telugu,
-                        fontSize = 13.sp,
-                        color = TempleGold
-                    )
-                }
+                Text(
+                    text = if (isTelugu) item.name else item.telugu,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     text = meaning,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (item.isAiSuggested) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = TempleSaffron.copy(alpha = 0.15f)
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = Translations.tr("baby_ai_tag", language),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TempleSaffron,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -637,12 +723,14 @@ private fun NameCard(
             }
             IconButton(
                 onClick = onToggle,
-                modifier = Modifier.testTag("baby_heart_${item.name}")
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("baby_heart_${item.name}")
             ) {
                 Icon(
                     imageVector = if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = Translations.tr("baby_shortlist", language),
-                    tint = TempleSaffron
+                    tint = if (saved) muhurtham.inauspiciousRed else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -668,15 +756,22 @@ private fun ShortlistView(
     ) {
         if (shortlist.isEmpty()) {
             item {
-                Text(
-                    text = Translations.tr("baby_shortlist_empty", language),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp)
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Text(
+                        text = Translations.tr("baby_shortlist_empty", language),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp, horizontal = 16.dp)
+                    )
+                }
             }
         } else {
             item {
@@ -721,6 +816,7 @@ private fun ShortlistShareSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
 
@@ -749,12 +845,12 @@ private fun ShortlistShareSheet(
                     .fillMaxWidth(0.85f)
                     .aspectRatio(4f / 5f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(TempleMaroon),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 val preview = bitmap
                 if (preview == null) {
-                    CircularProgressIndicator(color = TempleGold)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 } else {
                     Image(
                         bitmap = preview.asImageBitmap(),
@@ -777,11 +873,15 @@ private fun ShortlistShareSheet(
                     onDismiss()
                 },
                 enabled = bitmap != null,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
                     .testTag("baby_share_confirm"),
-                colors = ButtonDefaults.buttonColors(containerColor = TempleSaffron, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Icon(Icons.Default.Share, contentDescription = null)
                 Spacer(modifier = Modifier.width(10.dp))
@@ -801,12 +901,13 @@ private fun ShortlistShareSheet(
                     onDismiss()
                 },
                 enabled = bitmap != null,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                border = BorderStroke(1.dp, TempleGold)
+                border = BorderStroke(1.dp, muhurtham.goldAccent)
             ) {
-                Icon(Icons.Default.Download, contentDescription = null, tint = TempleGold)
+                Icon(Icons.Default.Download, contentDescription = null, tint = muhurtham.goldAccent)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(Translations.tr("save_to_gallery", language), color = MaterialTheme.colorScheme.onSurface)
             }
@@ -826,11 +927,20 @@ private fun ChoiceChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
         modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = TempleMaroon,
-            selectedLabelColor = Color.White
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            labelColor = MaterialTheme.colorScheme.onSurface
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            selectedBorderColor = MaterialTheme.colorScheme.primary
         )
     )
 }
@@ -840,17 +950,26 @@ private fun PrimaryAction(
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    showSearchIcon: Boolean = false
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(50.dp)
             .testTag(testTag),
-        colors = ButtonDefaults.buttonColors(containerColor = TempleSaffron, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        )
     ) {
+        if (showSearchIcon) {
+            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Text(text, fontWeight = FontWeight.Bold)
     }
 }
@@ -867,14 +986,14 @@ private fun SelectableField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -891,7 +1010,7 @@ private fun SelectableField(
                 )
             }
             if (showArrow) {
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TempleGold)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
     }

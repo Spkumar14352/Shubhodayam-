@@ -7,18 +7,20 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.festivals.FestivalCalendar
 import com.example.data.model.City
 import com.example.data.model.Language
 import com.example.data.model.PanchangData
-import com.example.data.model.PanchangProvider
+import com.example.data.model.Rasi
 import com.example.data.repository.UserPreferences
 import java.time.LocalDate
 
 class LocalNotificationScheduler(private val context: Context) {
-    private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val notificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     companion object {
         const val CHANNEL_PANCHANG_ID = "shubhodaya_panchang_channel"
@@ -28,6 +30,11 @@ class LocalNotificationScheduler(private val context: Context) {
         const val NOTIFICATION_MORNING_ID = 1001
         const val NOTIFICATION_RAHU_ID = 1002
         const val NOTIFICATION_FESTIVAL_ID = 1003
+
+        const val EXTRA_NOTIFICATION_DEST = "extra_notification_destination"
+        const val DEST_PANCHANG = "panchang"
+        const val DEST_HOROSCOPE = "horoscope"
+        const val DEST_FESTIVALS = "festivals"
     }
 
     init {
@@ -38,10 +45,10 @@ class LocalNotificationScheduler(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val panchangChannel = NotificationChannel(
                 CHANNEL_PANCHANG_ID,
-                "Daily Panchang (ఉదయకాల పంచాంగం)",
+                "Daily Panchangam & Horoscope (పంచాంగం & రాశి ఫలాలు)",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Daily morning updates on Tithi, Nakshatra, and Rahu Kalam"
+                description = "Daily morning reminders to check today's Panchangam and Rasi Phalalu"
             }
 
             val rahuChannel = NotificationChannel(
@@ -66,54 +73,100 @@ class LocalNotificationScheduler(private val context: Context) {
         }
     }
 
-    fun showMorningPanchangNotification(panchang: PanchangData, language: Language) {
-        val isTelugu = language == Language.TELUGU
-        val title = if (isTelugu) "శుభోదయం! నేటి పంచాంగం" else "Shubhodaya! Today's Panchang"
-        val text = if (isTelugu) {
-            "తిథి: ${panchang.tithiTe} | నక్షత్రం: ${panchang.nakshatramTe} | రాహుకాలం: ${panchang.rahuKalam}"
-        } else {
-            "Tithi: ${panchang.tithiEn} | Nakshatra: ${panchang.nakshatramEn} | Rahu: ${panchang.rahuKalam}"
-        }
-
+    private fun openDestinationPendingIntent(destination: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_NOTIFICATION_DEST, destination)
         }
-        val pendingIntent = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             context,
-            0,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun safeNotify(notificationId: Int, notification: android.app.Notification) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        try {
+            notificationManager.notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // POST_NOTIFICATIONS permission was revoked or not granted on Android 13+.
+        }
+    }
+
+    fun showMorningPanchangNotification(
+        panchang: PanchangData,
+        language: Language,
+        rasi: Rasi? = null
+    ) {
+        val isTelugu = language == Language.TELUGU
+        val title = if (isTelugu) {
+            "శుభోదయం! నేటి పంచాంగం & రాశి ఫలాలు"
+        } else {
+            "Shubhodaya! Daily Panchangam & Horoscope"
+        }
+
+        val summary = if (isTelugu) {
+            "తిథి: ${panchang.tithiTe} • నక్షత్రం: ${panchang.nakshatramTe}"
+        } else {
+            "Tithi: ${panchang.tithiEn} • Nakshatra: ${panchang.nakshatramEn}"
+        }
+
+        val expandedText = buildString {
+            if (isTelugu) {
+                append("తిథి: ${panchang.tithiTe} | నక్షత్రం: ${panchang.nakshatramTe}\n")
+                append("రాహుకాలం: ${panchang.rahuKalam}")
+                if (rasi != null) {
+                    append("\n${rasi.symbol} ${rasi.nameTe} రాశి: ${rasi.todayPredictionTe}")
+                    append("\nఅదృష్ట సంఖ్య: ${rasi.luckyNumber} • రంగు: ${rasi.luckyColorTe}")
+                }
+            } else {
+                append("Tithi: ${panchang.tithiEn} | Nakshatra: ${panchang.nakshatramEn}\n")
+                append("Rahu Kalam: ${panchang.rahuKalam}")
+                if (rasi != null) {
+                    append("\n${rasi.symbol} ${rasi.nameEn}: ${rasi.todayPredictionEn}")
+                    append("\nLucky No: ${rasi.luckyNumber} • Color: ${rasi.luckyColorEn}")
+                }
+            }
+        }
+
+        val panchangIntent = openDestinationPendingIntent(DEST_PANCHANG, requestCode = 100)
+        val horoscopeIntent = openDestinationPendingIntent(DEST_HOROSCOPE, requestCode = 101)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_PANCHANG_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentText(summary)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(panchangIntent)
+            .addAction(
+                0,
+                if (isTelugu) "పంచాంగం" else "Panchangam",
+                panchangIntent
+            )
+            .addAction(
+                0,
+                if (isTelugu) "రాశి ఫలాలు" else "Horoscope",
+                horoscopeIntent
+            )
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(NOTIFICATION_MORNING_ID, notification)
+        safeNotify(NOTIFICATION_MORNING_ID, notification)
     }
 
     fun showRahuKalamReminder(panchang: PanchangData, language: Language) {
         val isTelugu = language == Language.TELUGU
-        val title = if (isTelugu) "⚠️ రాహుకాలం ప్రారంభ హెచ్చరిక" else "⚠️ Rahu Kalam Starts Soon"
+        val title = if (isTelugu) "రాహుకాలం ప్రారంభ హెచ్చరిక" else "Rahu Kalam Starts Soon"
         val text = if (isTelugu) {
             "మరో 15 నిమిషాల్లో రాహుకాలం (${panchang.rahuKalam}) ప్రారంభం కానుంది. ముఖ్యమైన పనులను వాయిదా వేసుకోండి."
         } else {
             "Rahu Kalam starts in 15 minutes (${panchang.rahuKalam}). Consider avoiding new ventures."
         }
 
-        val intent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            1,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = openDestinationPendingIntent(DEST_PANCHANG, requestCode = 102)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_RAHU_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -125,7 +178,7 @@ class LocalNotificationScheduler(private val context: Context) {
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(NOTIFICATION_RAHU_ID, notification)
+        safeNotify(NOTIFICATION_RAHU_ID, notification)
     }
 
     fun showUpcomingFestivalNotification(language: Language, city: City) {
@@ -138,13 +191,7 @@ class LocalNotificationScheduler(private val context: Context) {
             "${nextFestival.tithiEn} • ${nextFestival.descriptionEn.take(120)}..."
         }
 
-        val intent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            2,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = openDestinationPendingIntent(DEST_FESTIVALS, requestCode = 103)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_FESTIVALS_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -156,12 +203,12 @@ class LocalNotificationScheduler(private val context: Context) {
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(NOTIFICATION_FESTIVAL_ID, notification)
+        safeNotify(NOTIFICATION_FESTIVAL_ID, notification)
     }
 
     fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData) {
         when (type) {
-            "MORNING" -> showMorningPanchangNotification(panchang, prefs.language)
+            "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)
             "RAHU" -> showRahuKalamReminder(panchang, prefs.language)
             "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity)
         }

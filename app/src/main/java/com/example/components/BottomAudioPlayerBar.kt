@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.Language
 import com.example.i18n.Translations
 import com.example.services.RadioPlayerState
+import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.muhurthamColors
 
 @Composable
@@ -66,6 +67,7 @@ fun BottomAudioPlayerBar(
 ) {
     val station = playerState.currentStation
     val isVisible = station != null || playerState.errorMessage != null
+    val muhurtham = MaterialTheme.muhurthamColors
 
     AnimatedVisibility(
         visible = isVisible,
@@ -76,18 +78,19 @@ fun BottomAudioPlayerBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
                 .testTag("bottom_audio_player_bar")
         ) {
             // Error notice banner if stream fails
-            playerState.errorMessage?.let { errorMsg ->
+            playerState.errorMessage?.let {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.muhurthamColors.inauspiciousRedBg),
-                    border = BorderStroke(1.dp, MaterialTheme.muhurthamColors.inauspiciousRed)
+                        .padding(bottom = 6.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = muhurtham.inauspiciousRedBg),
+                    border = BorderStroke(1.dp, muhurtham.inauspiciousRedBorder)
                 ) {
                     Row(
                         modifier = Modifier
@@ -100,7 +103,7 @@ fun BottomAudioPlayerBar(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = MaterialTheme.muhurthamColors.inauspiciousRed,
+                                tint = muhurtham.inauspiciousRed,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -108,7 +111,7 @@ fun BottomAudioPlayerBar(
                                 text = Translations.tr("station_unavailable", language),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.muhurthamColors.inauspiciousRed,
+                                color = muhurtham.inauspiciousRed,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -121,7 +124,7 @@ fun BottomAudioPlayerBar(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Dismiss Error",
-                                tint = MaterialTheme.muhurthamColors.inauspiciousRed,
+                                tint = muhurtham.inauspiciousRed,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -129,103 +132,106 @@ fun BottomAudioPlayerBar(
                 }
             }
 
-            // Fixed Single Audio Player Bar
+            // Persistent Temple Teal & Gold Mini-Player Bar
             if (station != null) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { onOpenRadioScreen() },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Station Favicon / Badge & Name
+                        // Station Emblem + Bilingual Title
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                                modifier = Modifier.size(38.dp)
                             ) {
-                                Text(
-                                    text = station.getInitials(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = station.getInitials(),
+                                        fontFamily = RobotoFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.width(10.dp))
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = station.name,
+                                    text = if (language == Language.TELUGU && station.teluguName.isNotBlank()) {
+                                        station.teluguName
+                                    } else {
+                                        station.name
+                                    },
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = if (playerState.isPlaying) Color(0xFF1B5E20).copy(alpha = 0.15f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
-                                    ) {
-                                        Text(
-                                            text = if (playerState.isPlaying) "LIVE RADIO" else "RADIO",
-                                            color = if (playerState.isPlaying) Color(0xFF2E7D32) else MaterialTheme.colorScheme.secondary,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    if (playerState.isPlaying) {
-                                        MiniEqualizerBars()
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = if (station.teluguName.isNotBlank()) station.teluguName else "${station.bitrate} kbps",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = if (language == Language.TELUGU && station.teluguName.isNotBlank()) {
+                                        station.name
+                                    } else {
+                                        station.frequencyOrCity.ifBlank { "${station.bitrate} kbps" }
+                                    },
+                                    fontFamily = RobotoFontFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 
-                        // Player Controls: Play/Pause/Loading & Stop
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // LIVE Pill + Equalizer + Play/Pause + Stop Controls
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            LiveStatusPill(isLive = playerState.isPlaying || playerState.isLoading)
+
+                            if (playerState.isPlaying) {
+                                MiniEqualizerBars(barColor = muhurtham.auspiciousGreen)
+                            }
+
                             if (playerState.isLoading) {
                                 Box(
-                                    modifier = Modifier.size(44.dp),
+                                    modifier = Modifier.size(38.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(
                                         color = MaterialTheme.colorScheme.primary,
                                         strokeWidth = 2.dp,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             } else {
                                 IconButton(
                                     onClick = onTogglePlay,
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(38.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary)
                                         .testTag("fixed_player_play_pause_btn")
@@ -234,26 +240,30 @@ fun BottomAudioPlayerBar(
                                         imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = "Play/Pause",
                                         tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            // Stop button
-                            IconButton(
-                                onClick = onStop,
+                            // Compact Rounded Stop Button
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onStop() }
                                     .testTag("fixed_player_stop_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Stop Radio",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Stop,
+                                        contentDescription = "Stop Radio",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -264,35 +274,42 @@ fun BottomAudioPlayerBar(
 }
 
 @Composable
-private fun MiniEqualizerBars() {
+private fun MiniEqualizerBars(barColor: androidx.compose.ui.graphics.Color) {
     val infiniteTransition = rememberInfiniteTransition(label = "mini_eq")
 
     val h1 by infiniteTransition.animateFloat(
-        initialValue = 3f,
-        targetValue = 10f,
+        initialValue = 4f,
+        targetValue = 14f,
         animationSpec = infiniteRepeatable(animation = tween(350), repeatMode = RepeatMode.Reverse),
         label = "h1"
     )
     val h2 by infiniteTransition.animateFloat(
-        initialValue = 8f,
-        targetValue = 3f,
+        initialValue = 12f,
+        targetValue = 4f,
         animationSpec = infiniteRepeatable(animation = tween(280), repeatMode = RepeatMode.Reverse),
         label = "h2"
     )
     val h3 by infiniteTransition.animateFloat(
-        initialValue = 4f,
-        targetValue = 11f,
+        initialValue = 6f,
+        targetValue = 16f,
         animationSpec = infiniteRepeatable(animation = tween(420), repeatMode = RepeatMode.Reverse),
         label = "h3"
     )
+    val h4 by infiniteTransition.animateFloat(
+        initialValue = 10f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(animation = tween(320), repeatMode = RepeatMode.Reverse),
+        label = "h4"
+    )
 
     Row(
-        modifier = Modifier.height(12.dp),
+        modifier = Modifier.height(16.dp),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Box(modifier = Modifier.width(2.dp).height(h1.dp).background(Color(0xFF2E7D32), RoundedCornerShape(1.dp)))
-        Box(modifier = Modifier.width(2.dp).height(h2.dp).background(Color(0xFF4CAF50), RoundedCornerShape(1.dp)))
-        Box(modifier = Modifier.width(2.dp).height(h3.dp).background(Color(0xFF2E7D32), RoundedCornerShape(1.dp)))
+        Box(modifier = Modifier.width(2.5.dp).height(h1.dp).background(barColor, RoundedCornerShape(1.dp)))
+        Box(modifier = Modifier.width(2.5.dp).height(h2.dp).background(barColor.copy(alpha = 0.8f), RoundedCornerShape(1.dp)))
+        Box(modifier = Modifier.width(2.5.dp).height(h3.dp).background(barColor, RoundedCornerShape(1.dp)))
+        Box(modifier = Modifier.width(2.5.dp).height(h4.dp).background(barColor.copy(alpha = 0.85f), RoundedCornerShape(1.dp)))
     }
 }

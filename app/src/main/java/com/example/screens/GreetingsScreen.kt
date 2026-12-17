@@ -1,10 +1,11 @@
 package com.example.screens
 
-import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,28 +34,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,17 +70,14 @@ import com.example.data.model.GreetingTemplate
 import com.example.data.model.GreetingTemplatesData
 import com.example.data.model.Language
 import com.example.data.model.SavedGreeting
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleSaffron
-import com.example.utils.GreetingCardGenerator
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.TempleTealDark
+import com.example.ui.theme.muhurthamColors
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GreetingsScreen(
     language: Language,
@@ -115,7 +102,6 @@ fun GreetingsScreen(
         )
     }
 
-    // If an editor sub-screen is active, show GreetingEditorScreen
     if (activeTemplate != null) {
         GreetingEditorScreen(
             template = activeTemplate!!,
@@ -131,249 +117,290 @@ fun GreetingsScreen(
 
     BackHandler { onBack() }
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Celebration,
-                            contentDescription = null,
-                            tint = TempleGold,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isTelugu) "శుభాకాంక్షలు" else "Greetings & Cards",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFF7EC)
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("greetings_back_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color(0xFFFFF7EC)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = TempleMaroonDark
-                )
-            )
-        },
-        modifier = modifier.fillMaxSize()
-    ) { innerPadding ->
-        Column(
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Temple Teal & Gold Header
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Main Top Tabs: Templates vs My Creations
-            ScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = TempleMaroon,
-                contentColor = Color(0xFFFFF7EC),
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = TempleGold,
-                        height = 3.dp
-                    )
-                },
-                edgePadding = 16.dp
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("greetings_back_btn")
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            text = if (isTelugu) "టెంప్లేట్లు (Templates)" else "Card Templates",
-                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 14.sp
-                        )
-                    }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.primary
                 )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (isTelugu) "నా సృష్టిలు (My Creations)" else "My Creations",
-                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 14.sp
-                            )
-                            if (savedCreations.isNotEmpty()) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .background(TempleSaffron, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = savedCreations.size.toString(),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = muhurtham.goldSoftBg,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Celebration,
+                        contentDescription = null,
+                        tint = muhurtham.goldAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isTelugu) "శుభాకాంక్షలు & గ్రీటింగ్స్" else "Festive Greetings & Cards",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isTelugu) "Festive Greetings & Cards" else "శుభాకాంక్షలు & గ్రీటింగ్స్",
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+
+        // Segmented Tabs: Templates vs My Creations
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { selectedTab = 0 },
+                shape = RoundedCornerShape(12.dp),
+                color = if (selectedTab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    if (selectedTab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Text(
+                    text = if (isTelugu) "టెంప్లేట్లు / Templates" else "Card Templates",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = if (selectedTab == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
                 )
             }
 
-            if (selectedTab == 0) {
-                // Category Chips row at top
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { selectedTab = 1 },
+                shape = RoundedCornerShape(12.dp),
+                color = if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(GreetingCategory.values()) { category ->
-                        val isSelected = selectedCategory == category
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedCategory = category },
-                            label = {
-                                Text(
-                                    text = if (isTelugu) category.titleTe else category.titleEn,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = TempleMaroon,
-                                selectedLabelColor = Color(0xFFFFF7EC),
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = if (isSelected) TempleGold else Color.Transparent
+                    Text(
+                        text = if (isTelugu) "నా సృష్టిలు" else "My Creations",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selectedTab == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    )
+                    if (savedCreations.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = muhurtham.goldAccent
+                        ) {
+                            Text(
+                                text = savedCreations.size.toString(),
+                                fontFamily = RobotoFontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1F1400),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
-                        )
+                        }
                     }
                 }
+            }
+        }
 
-                // Templates Grid
-                val currentTemplates = GreetingTemplatesData.templates.filter { it.category == selectedCategory }
+        if (selectedTab == 0) {
+            // Stacked Bilingual Category Pills
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(GreetingCategory.entries) { category ->
+                    val isSelected = selectedCategory == category
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { selectedCategory = category },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = category.titleTe,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = category.titleEn,
+                                fontFamily = RobotoFontFamily,
+                                fontSize = 10.sp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
+            // Templates 2-Column Grid
+            val currentTemplates = GreetingTemplatesData.templates.filter { it.category == selectedCategory }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("greeting_templates_grid")
+            ) {
+                items(currentTemplates, key = { it.id }) { template ->
+                    TemplateGridCard(
+                        template = template,
+                        isTelugu = isTelugu,
+                        onClick = { activeTemplate = template }
+                    )
+                }
+            }
+        } else {
+            if (savedCreations.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Celebration,
+                            contentDescription = null,
+                            tint = muhurtham.goldAccent,
+                            modifier = Modifier.size(60.dp)
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = if (isTelugu) "ఇంకా కార్డులు సృష్టించలేదు" else "No cards created yet",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (isTelugu) {
+                                "మీ ప్రియమైన వారికి శుభాకాంక్షల కార్డులను తయారు చేసి వాట్సాప్‌లో పంపండి."
+                            } else {
+                                "Create beautiful custom greeting cards with your name & photo to share with family."
+                            },
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Button(
+                            onClick = { selectedTab = 0 },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = if (isTelugu) "మొదటి కార్డును తయారు చేయండి" else "Create First Card",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("greeting_templates_grid")
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    items(currentTemplates) { template ->
-                        TemplateGridCard(
-                            template = template,
+                    items(savedCreations, key = { it.id }) { creation ->
+                        SavedCreationCard(
+                            creation = creation,
                             isTelugu = isTelugu,
-                            onClick = { activeTemplate = template }
-                        )
-                    }
-                }
-            } else {
-                // My Creations Screen
-                if (savedCreations.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Celebration,
-                                contentDescription = null,
-                                tint = TempleGold,
-                                modifier = Modifier.size(64.dp)
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = if (isTelugu) "ఇంకా కార్డులు సృష్టించలేదు" else "No cards created yet",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = if (isTelugu)
-                                    "మీ ప్రియమైన వారికి శుభాకాంక్షల కార్డులను తయారు చేసి వాట్సాప్‌లో పంపండి."
-                                else "Create beautiful custom greeting cards with your name & photo to share with family.",
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(20.dp))
-                            Button(
-                                onClick = { selectedTab = 0 },
-                                colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text(
-                                    text = if (isTelugu) "మొదటి కార్డును తయారు చేయండి" else "Create First Card",
-                                    color = Color(0xFFFFF7EC)
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(savedCreations) { creation ->
-                            SavedCreationCard(
-                                creation = creation,
-                                isTelugu = isTelugu,
-                                onShare = {
-                                    val file = File(creation.filePath)
-                                    if (file.exists()) {
-                                        val uri: Uri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            file
+                            onShare = {
+                                val file = File(creation.filePath)
+                                if (file.exists()) {
+                                    val uri: Uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        file
+                                    )
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "image/png"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Make your own greetings free: https://play.google.com/store/apps/details?id=com.aistudio.shubhodaya.daily"
                                         )
-                                        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                            type = "image/png"
-                                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                            putExtra(
-                                                android.content.Intent.EXTRA_TEXT,
-                                                "Make your own greetings free: https://play.google.com/store/apps/details?id=com.aistudio.shubhodaya.daily"
-                                            )
-                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        val chooser = android.content.Intent.createChooser(sendIntent, "Share Greeting")
-                                        context.startActivity(chooser)
-                                    } else {
-                                        onShowMessage("ఫైల్ కనుగొనబడలేదు")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                },
-                                onDelete = { onDeleteCreation(creation.id) }
-                            )
-                        }
+                                    context.startActivity(Intent.createChooser(sendIntent, "Share Greeting"))
+                                } else {
+                                    onShowMessage("ఫైల్ కనుగొనబడలేదు")
+                                }
+                            },
+                            onDelete = { onDeleteCreation(creation.id) }
+                        )
                     }
                 }
             }
@@ -387,17 +414,18 @@ private fun TemplateGridCard(
     isTelugu: Boolean,
     onClick: () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     Card(
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, TempleGold.copy(alpha = 0.6f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = BorderStroke(1.2.dp, muhurtham.goldAccent.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 2.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .testTag("greeting_template_card_${template.id}")
     ) {
         Column {
-            // Card Preview Area (1:1 aspect ratio)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -414,11 +442,10 @@ private fun TemplateGridCard(
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // Gold inner border
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .border(1.dp, TempleGold.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .border(1.dp, Color(0xFFF0C967).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                 )
 
                 Column(
@@ -438,30 +465,31 @@ private fun TemplateGridCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isTelugu) template.titleEn else template.titleTe,
+                        fontFamily = RobotoFontFamily,
                         fontSize = 11.sp,
                         color = Color(template.accentColor),
                         textAlign = TextAlign.Center,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    // Pattern badge
                     Surface(
-                        color = Color.Black.copy(alpha = 0.4f),
+                        color = Color.Black.copy(alpha = 0.35f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
                             text = template.pattern.name,
+                            fontFamily = RobotoFontFamily,
                             fontSize = 9.sp,
-                            color = Color(0xFFFFF7EC),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
 
-            // Bottom Select bar
             Surface(
-                color = TempleMaroonDark,
+                color = TempleTealDark,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -475,12 +503,12 @@ private fun TemplateGridCard(
                         text = if (isTelugu) "ఎంచుకోండి" else "Select & Edit",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFF7EC)
+                        color = Color.White
                     )
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = TempleGold,
+                        tint = Color(0xFFF6CE6B),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -496,21 +524,18 @@ private fun SavedCreationCard(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     val file = File(creation.filePath)
     val bitmap = remember(creation.filePath) {
-        if (file.exists()) {
-            BitmapFactory.decodeFile(file.absolutePath)
-        } else null
+        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
     }
-
     val dateFormatted = remember(creation.timestamp) {
-        val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
-        sdf.format(Date(creation.timestamp))
+        SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(creation.timestamp))
     }
 
     Card(
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -523,21 +548,17 @@ private fun SavedCreationCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (bitmap != null) {
-                    androidx.compose.foundation.Image(
+                    Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = creation.templateTitle,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Text(
-                        text = "Image file missing",
-                        fontSize = 11.sp,
-                        color = Color.Gray
-                    )
+                    Text(text = "Image file missing", fontSize = 11.sp, color = Color.Gray)
                 }
             }
 
-            Column(modifier = Modifier.padding(8.dp)) {
+            Column(modifier = Modifier.padding(10.dp)) {
                 Text(
                     text = creation.templateTitle,
                     fontSize = 13.sp,
@@ -550,12 +571,14 @@ private fun SavedCreationCard(
                     Text(
                         text = "– ${creation.userName}",
                         fontSize = 11.sp,
-                        color = TempleSaffron,
-                        maxLines = 1
+                        color = muhurtham.goldAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = dateFormatted,
+                    fontFamily = RobotoFontFamily,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -567,36 +590,35 @@ private fun SavedCreationCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete",
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
                     Button(
                         onClick = onShare,
-                        colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon),
-                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp)
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = null,
-                            tint = TempleGold,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isTelugu) "షేర్" else "Share",
                             fontSize = 11.sp,
-                            color = Color(0xFFFFF7EC)
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

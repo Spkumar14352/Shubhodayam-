@@ -89,7 +89,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val cricketRepository = com.example.data.repository.CricketRepository(application)
     private val notificationScheduler = com.example.services.LocalNotificationScheduler(application)
 
-    private val _uiState = MutableStateFlow(MainUiState())
+    private val initialPrefs = repository.userPreferences.value
+    private val _uiState = MutableStateFlow(
+        MainUiState(
+            userPreferences = initialPrefs,
+            panchangData = PanchangProvider.getPanchangForDate(LocalDate.now(), initialPrefs.selectedCity)
+        )
+    )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private val widgetRefreshRequests = MutableStateFlow(0)
@@ -98,6 +104,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         observeWidgetData()
         observeEclipses()
+        observeMorningReminderSchedule()
 
         // Collect user preferences
         viewModelScope.launch {
@@ -183,6 +190,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeMorningReminderSchedule() {
+        viewModelScope.launch {
+            repository.userPreferences
+                .map { Triple(it.notificationsEnabled, it.morningNotificationEnabled, it.morningNotificationTime) }
+                .distinctUntilChanged()
+                .collectLatest { (notificationsEnabled, morningEnabled, morningTime) ->
+                    com.example.services.DailyMorningReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        morningEnabled = morningEnabled,
+                        timeStr = morningTime
+                    )
+                }
+        }
+    }
+
     private fun initializeAiPandit() {
         val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI పండిట్‌ని. శుభ ముహూర్తాలు, పూజా విధానాలు, వ్రతాలు, తిథి నియమాలు లేదా మీ రాశిఫలాల గురించి ఏ సందేహం ఉన్నా నన్ను అడగవచ్చు. మీకు ఎలా సహాయపడగలను?"
         val initialMessageEn = "Namaste! I am your Shubhodaya AI Pandit. Feel free to ask about auspicious Muhurthams, puja procedures, fasting rules, or astrological insights. How may I assist you today?"
@@ -248,6 +271,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             prefs = _uiState.value.userPreferences,
             panchang = _uiState.value.panchangData
         )
+    }
+
+    fun handleNotificationDestination(destination: String?) {
+        when (destination) {
+            com.example.services.LocalNotificationScheduler.DEST_PANCHANG -> {
+                selectTab(TabItem.PANCHANG)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_HOROSCOPE -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.HOROSCOPE)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_FESTIVALS -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.FESTIVALS)
+            }
+        }
     }
 
     fun selectTab(tab: TabItem) {

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,20 +29,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,14 +67,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.Language
 import com.example.data.model.RssArticle
 import com.example.i18n.Translations
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleGoldLight
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.TempleTealDark
+import com.example.ui.theme.muhurthamColors
+
+private data class NewsCategoryTab(
+    val key: String,
+    val te: String,
+    val en: String,
+    val isBookmark: Boolean = false
+)
 
 @Composable
 fun NewsScreen(
@@ -86,108 +97,183 @@ fun NewsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     var browserUrlArticle by remember { mutableStateOf<RssArticle?>(null) }
 
-    val categories = listOf(
-        Pair("Telugu", Translations.tr("cat_telugu", language)),
-        Pair("India", Translations.tr("cat_india", language)),
-        Pair("Sports", Translations.tr("cat_sports", language)),
-        Pair("Devotional", Translations.tr("cat_devotional", language)),
-        Pair("BOOKMARKS", Translations.tr("bookmarked_articles", language))
-    )
+    val categories = remember {
+        listOf(
+            NewsCategoryTab("Telugu", "తెలుగు", "Telugu"),
+            NewsCategoryTab("India", "భారతదేశం", "India"),
+            NewsCategoryTab("Sports", "క్రికెట్", "Sports"),
+            NewsCategoryTab("Devotional", "భక్తి", "Devotional"),
+            NewsCategoryTab("BOOKMARKS", "బుక్‌మార్క్స్", "Bookmarks", isBookmark = true)
+        )
+    }
 
-    val displayedArticles = if (selectedCategory == "BOOKMARKS") {
-        articles.filter { bookmarkedIds.contains(it.id) }
-    } else {
-        articles
+    val displayedArticles = remember(articles, selectedCategory, bookmarkedIds) {
+        if (selectedCategory == "BOOKMARKS") {
+            articles.filter { bookmarkedIds.contains(it.id) }
+        } else {
+            articles
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("news_screen")
     ) {
-        // Category Filter Chips Carousel
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(categories) { (key, label) ->
-                val isSelected = selectedCategory == key
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { onSelectCategory(key) },
-                    label = {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = TempleMaroon,
-                        selectedLabelColor = Color.White,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        labelColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.testTag("news_chip_$key")
-                )
-            }
-        }
-
-        // Sub-header with "Last updated at ..." and Pull/Manual Refresh button
+        // Screen Title Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "${Translations.tr("last_updated_at", language)} $lastUpdatedFormatted",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onRefresh() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .testTag("news_refresh_button")
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = muhurtham.goldSoftBg,
+                modifier = Modifier.size(34.dp)
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        color = TempleSaffron,
-                        strokeWidth = 2.dp
-                    )
-                } else {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
-                        tint = TempleSaffron,
-                        modifier = Modifier.size(14.dp)
+                        imageVector = Icons.Default.Newspaper,
+                        contentDescription = null,
+                        tint = muhurtham.goldAccent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = Translations.tr("refresh_btn", language),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TempleSaffron
-                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = if (isTelugu) "వార్తలు / News" else "News / వార్తలు",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        // Last Updated Status Bar + Circular Refresh Button
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (muhurtham.isDark) 0.55f else 0.7f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "చివరి నవీకరణ: $lastUpdatedFormatted",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Last Updated: $lastUpdatedFormatted",
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable { onRefresh() }
+                        .testTag("news_refresh_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = Translations.tr("refresh_btn", language),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Loading spinner or News List
+        // Stacked Bilingual Category Chips
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(categories, key = { it.key }) { cat ->
+                val isSelected = selectedCategory == cat.key
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectCategory(cat.key) }
+                        .testTag("news_chip_${cat.key}"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (cat.isBookmark) {
+                                Icon(
+                                    imageVector = if (isSelected) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else muhurtham.goldAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = cat.te,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            text = cat.en,
+                            fontFamily = RobotoFontFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Loading / Empty / News Feed
         if (isLoading && displayedArticles.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -196,10 +282,10 @@ fun NewsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = TempleGold)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (language == Language.TELUGU) "తాజా RSS వార్తలను సేకరిస్తోంది..." else "Fetching latest news feeds...",
+                        text = if (isTelugu) "తాజా వార్తలను లోడ్ చేస్తోంది..." else "Fetching latest news feeds...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp
                     )
@@ -212,39 +298,46 @@ fun NewsScreen(
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = Translations.tr("no_news_in_cat", language),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = if (selectedCategory == "BOOKMARKS") Icons.Default.BookmarkBorder else Icons.Default.Newspaper,
+                        contentDescription = null,
+                        tint = muhurtham.goldAccent,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = Translations.tr("no_news_in_cat", language),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(displayedArticles) { article ->
+                items(displayedArticles, key = { it.id }) { article ->
                     val isBookmarked = bookmarkedIds.contains(article.id)
                     RssArticleCard(
                         language = language,
+                        selectedCategory = selectedCategory,
                         article = article,
                         isBookmarked = isBookmarked,
                         onClick = { browserUrlArticle = article },
                         onToggleBookmark = { onToggleBookmark(article.id) },
-                        onShare = {
-                            onShareNews(article.title, article.link)
-                        }
+                        onShare = { onShareNews(article.title, article.link) }
                     )
                 }
             }
         }
 
-        // In-App Browser View Modal for Reading Article at Source
+        // In-App Browser View Modal
         browserUrlArticle?.let { article ->
             InAppArticleBrowserDialog(
-                language = language,
                 article = article,
                 onDismiss = { browserUrlArticle = null },
                 onOpenExternal = {
@@ -259,6 +352,7 @@ fun NewsScreen(
 @Composable
 private fun RssArticleCard(
     language: Language,
+    selectedCategory: String,
     article: RssArticle,
     isBookmarked: Boolean,
     onClick: () -> Unit,
@@ -266,59 +360,91 @@ private fun RssArticleCard(
     onShare: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
     val timeAgo = article.getTimeAgo(isTelugu)
+    val snippet = remember(article.id) { article.cleanDescription() }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .testTag("news_card_${article.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 1.5.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Source & Time Ago
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = TempleMaroon.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = article.sourceName.ifBlank { "Shubhodaya News" },
-                        color = TempleMaroon,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-
-                Text(
-                    text = timeAgo,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                // Category-styled Visual Thumbnail
+                NewsCategoryThumbnail(
+                    category = selectedCategory,
+                    sourceName = article.sourceName,
+                    modifier = Modifier.size(width = 86.dp, height = 74.dp)
                 )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = article.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = 20.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${article.sourceName.ifBlank { "Shubhodaya News" }} • $timeAgo",
+                            fontFamily = RobotoFontFamily,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onShare,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Share Article",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onToggleBookmark,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = "Bookmark Article",
+                                    tint = if (isBookmarked) muhurtham.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Headline
-            Text(
-                text = article.title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 20.sp
-            )
-
-            // Short snippet
-            val snippet = article.cleanDescription()
             if (snippet.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
@@ -327,50 +453,66 @@ private fun RssArticleCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 16.sp
+                    lineHeight = 17.sp
                 )
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(10.dp))
+@Composable
+private fun NewsCategoryThumbnail(
+    category: String,
+    sourceName: String,
+    modifier: Modifier = Modifier
+) {
+    val isDevotional = category.equals("Devotional", ignoreCase = true) ||
+        sourceName.contains("TTD", ignoreCase = true) ||
+        sourceName.contains("Bhakti", ignoreCase = true)
 
-            // Action row: Read prompt + Share & Bookmark buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    if (isDevotional) {
+        Image(
+            painter = painterResource(id = R.drawable.temple_dusk_banner),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(12.dp))
+        )
+    } else {
+        val (colors, icon) = when (category) {
+            "Sports" -> listOf(Color(0xFF0E645F), Color(0xFF1A9175)) to Icons.Default.SportsCricket
+            "India" -> listOf(Color(0xFF1F4E79), Color(0xFF2E7BA8)) to Icons.Default.Public
+            "BOOKMARKS" -> listOf(Color(0xFFB56E15), Color(0xFFE0A034)) to Icons.Default.Bookmark
+            else -> listOf(Color(0xFF0F5E59), Color(0xFF207E77)) to Icons.Default.Newspaper
+        }
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(colors)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.size(28.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.25f))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = Translations.tr("read_more", language),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TempleSaffron
+                    text = sourceName.ifBlank { "NEWS" }.take(10),
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-
-                Row {
-                    IconButton(
-                        onClick = onShare,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onToggleBookmark,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = "Bookmark",
-                            tint = if (isBookmarked) TempleGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
         }
     }
@@ -378,11 +520,11 @@ private fun RssArticleCard(
 
 @Composable
 private fun InAppArticleBrowserDialog(
-    language: Language,
     article: RssArticle,
     onDismiss: () -> Unit,
     onOpenExternal: () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -391,13 +533,12 @@ private fun InAppArticleBrowserDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 28.dp),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Browser Top Bar
                 Surface(
-                    color = TempleMaroonDark,
+                    color = TempleTealDark,
                     tonalElevation = 4.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -411,23 +552,24 @@ private fun InAppArticleBrowserDialog(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = TempleGoldLight
+                                tint = muhurtham.goldAccent
                             )
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = article.sourceName,
+                                text = article.sourceName.ifBlank { "Shubhodaya News" },
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TempleGoldLight,
+                                color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = article.link,
+                                fontFamily = RobotoFontFamily,
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = Color.White.copy(alpha = 0.72f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -436,14 +578,13 @@ private fun InAppArticleBrowserDialog(
                         IconButton(onClick = onOpenExternal) {
                             Icon(
                                 imageVector = Icons.Default.OpenInBrowser,
-                                contentDescription = "Open in Chrome/Browser",
-                                tint = TempleGoldLight
+                                contentDescription = "Open in Browser",
+                                tint = muhurtham.goldAccent
                             )
                         }
                     }
                 }
 
-                // In-App WebView loading the real article at source URL
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->

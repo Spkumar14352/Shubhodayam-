@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +18,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,17 +42,16 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,8 +63,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,28 +75,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.GreetingTemplate
 import com.example.data.model.Language
 import com.example.data.model.SavedGreeting
 import com.example.services.GreetingAiService
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.muhurthamColors
 import com.example.utils.GreetingCardGenerator
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GreetingEditorScreen(
     template: GreetingTemplate,
@@ -114,6 +106,7 @@ fun GreetingEditorScreen(
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     val coroutineScope = rememberCoroutineScope()
     val aiService = remember { GreetingAiService() }
 
@@ -127,7 +120,6 @@ fun GreetingEditorScreen(
     var selectedTextColor by remember { mutableLongStateOf(template.defaultTextColor) }
     var fontSizeMultiplier by remember { mutableFloatStateOf(1.0f) }
 
-    // User Photo state
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoZoom by remember { mutableFloatStateOf(1.0f) }
     var photoPanX by remember { mutableFloatStateOf(0f) }
@@ -136,7 +128,6 @@ fun GreetingEditorScreen(
     var isGeneratingAi by remember { mutableStateOf(false) }
     var isSavingOrSharing by remember { mutableStateOf(false) }
 
-    // Photo picker launcher (Android Photo Picker - zero storage permissions required)
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -161,10 +152,7 @@ fun GreetingEditorScreen(
         }
     }
 
-    // Live preview bitmap generated dynamically
-    var previewBitmap by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     fun updatePreview() {
         val params = GreetingCardGenerator.GreetingCardParams(
@@ -200,24 +188,15 @@ fun GreetingEditorScreen(
     val readyMessages = if (currentLang == Language.TELUGU) template.readyMessagesTe else template.readyMessagesEn
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFF7EC)
-                        )
-                        Text(
-                            text = if (currentLang == Language.TELUGU) "కార్డు ఎడిటర్" else "Greeting Editor",
-                            fontSize = 12.sp,
-                            color = TempleGold
-                        )
-                    }
-                },
-                navigationIcon = {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier.testTag("greeting_editor_back_btn")
@@ -225,137 +204,168 @@ fun GreetingEditorScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color(0xFFFFF7EC)
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = TempleMaroonDark
-                )
-            )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = muhurtham.goldSoftBg,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = muhurtham.goldAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = if (currentLang == Language.TELUGU) "కార్డ్ ఎడిటర్ / Card Editor" else "Card Editor / కార్డ్ ఎడిటర్",
+                            fontFamily = RobotoFontFamily,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         bottomBar = {
             Surface(
-                color = TempleMaroonDark,
-                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Save to Gallery
-                    OutlinedButton(
-                        onClick = {
-                            if (isSavingOrSharing) return@OutlinedButton
-                            isSavingOrSharing = true
-                            coroutineScope.launch {
-                                try {
-                                    val bmp = previewBitmap ?: return@launch
-                                    val uri = GreetingCardGenerator.saveToGallery(
-                                        context = context,
-                                        bitmap = bmp,
-                                        title = template.titleEn
-                                    )
-                                    val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
-                                    val saved = SavedGreeting(
-                                        id = System.currentTimeMillis().toString(),
-                                        filePath = cachedFile.absolutePath,
-                                        templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
-                                        userName = senderName,
-                                        timestamp = System.currentTimeMillis()
-                                    )
-                                    onSaveCreation(saved)
-                                    onShowMessage(
-                                        if (currentLang == Language.TELUGU)
-                                            "కార్డు గ్యాలరీలో సేవ్ చేయబడింది! (Saved to Gallery)"
-                                        else "Greeting saved to Photos Gallery!"
-                                    )
-                                } catch (e: Exception) {
-                                    onShowMessage("సేవ్ చేయడం విఫలమైంది")
-                                } finally {
-                                    isSavingOrSharing = false
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = TempleGold
-                        ),
-                        border = BorderStroke(1.5.dp, TempleGold),
-                        shape = RoundedCornerShape(12.dp),
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("greeting_save_gallery_btn")
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (currentLang == Language.TELUGU) "గ్యాలరీలో సేవ్" else "Save Gallery",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    // Share Button (WhatsApp / Chooser)
-                    Button(
-                        onClick = {
-                            if (isSavingOrSharing) return@Button
-                            isSavingOrSharing = true
-                            coroutineScope.launch {
-                                try {
-                                    val bmp = previewBitmap ?: return@launch
-                                    val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
-                                    val saved = SavedGreeting(
-                                        id = System.currentTimeMillis().toString(),
-                                        filePath = cachedFile.absolutePath,
-                                        templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
-                                        userName = senderName,
-                                        timestamp = System.currentTimeMillis()
-                                    )
-                                    onSaveCreation(saved)
-                                    GreetingCardGenerator.shareGreetingCard(context, bmp)
-                                } catch (e: Exception) {
-                                    onShowMessage("షేర్ చేయడం విఫలమైంది")
-                                } finally {
-                                    isSavingOrSharing = false
+                        OutlinedButton(
+                            onClick = {
+                                if (isSavingOrSharing) return@OutlinedButton
+                                isSavingOrSharing = true
+                                coroutineScope.launch {
+                                    try {
+                                        val bmp = previewBitmap ?: return@launch
+                                        GreetingCardGenerator.saveToGallery(
+                                            context = context,
+                                            bitmap = bmp,
+                                            title = template.titleEn
+                                        )
+                                        val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
+                                        val saved = SavedGreeting(
+                                            id = System.currentTimeMillis().toString(),
+                                            filePath = cachedFile.absolutePath,
+                                            templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
+                                            userName = senderName,
+                                            timestamp = System.currentTimeMillis()
+                                        )
+                                        onSaveCreation(saved)
+                                        onShowMessage(
+                                            if (currentLang == Language.TELUGU) {
+                                                "కార్డు గ్యాలరీలో సేవ్ చేయబడింది!"
+                                            } else {
+                                                "Greeting saved to Photos Gallery!"
+                                            }
+                                        )
+                                    } catch (e: Exception) {
+                                        onShowMessage("సేవ్ చేయడం విఫలమైంది")
+                                    } finally {
+                                        isSavingOrSharing = false
+                                    }
                                 }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TempleSaffron,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(48.dp)
-                            .testTag("greeting_share_btn")
-                    ) {
-                        if (isSavingOrSharing) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary
+                            ),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("greeting_save_gallery_btn")
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.Share,
+                                imageVector = Icons.Default.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (currentLang == Language.TELUGU) "వాట్సాప్ / షేర్" else "Share Greeting",
-                                fontSize = 14.sp,
+                                text = if (currentLang == Language.TELUGU) "సేవ్ / Save" else "Save",
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+
+                        Button(
+                            onClick = {
+                                if (isSavingOrSharing) return@Button
+                                isSavingOrSharing = true
+                                coroutineScope.launch {
+                                    try {
+                                        val bmp = previewBitmap ?: return@launch
+                                        val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
+                                        val saved = SavedGreeting(
+                                            id = System.currentTimeMillis().toString(),
+                                            filePath = cachedFile.absolutePath,
+                                            templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
+                                            userName = senderName,
+                                            timestamp = System.currentTimeMillis()
+                                        )
+                                        onSaveCreation(saved)
+                                        GreetingCardGenerator.shareGreetingCard(context, bmp)
+                                    } catch (e: Exception) {
+                                        onShowMessage("షేర్ చేయడం విఫలమైంది")
+                                    } finally {
+                                        isSavingOrSharing = false
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .heightIn(min = 48.dp)
+                                .testTag("greeting_share_btn")
+                        ) {
+                            if (isSavingOrSharing) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (currentLang == Language.TELUGU) "పంచుకోండి / Share" else "Share Greeting",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -370,10 +380,10 @@ fun GreetingEditorScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // 1. Live Preview Card (1:1 Aspect Ratio)
+            // Live Preview Card
             Card(
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(2.dp, TempleGold),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.5.dp, muhurtham.goldAccent),
                 colors = CardDefaults.cardColors(containerColor = Color.Black),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -395,13 +405,13 @@ fun GreetingEditorScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (previewBitmap != null) {
-                        androidx.compose.foundation.Image(
+                        Image(
                             bitmap = previewBitmap!!.asImageBitmap(),
                             contentDescription = "Live Greeting Preview",
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        CircularProgressIndicator(color = TempleGold)
+                        CircularProgressIndicator(color = muhurtham.goldAccent)
                     }
 
                     if (photoBitmap != null) {
@@ -423,16 +433,16 @@ fun GreetingEditorScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // 2. Language & Details Controls
+            // Language Switcher
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (currentLang == Language.TELUGU) "భాష ఎంచుకోండి" else "Card Language",
+                    text = if (currentLang == Language.TELUGU) "కార్డు భాష" else "Card Language",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -447,8 +457,8 @@ fun GreetingEditorScreen(
                         },
                         label = { Text("తెలుగు") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = TempleMaroon,
-                            selectedLabelColor = Color(0xFFFFF7EC)
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                     FilterChip(
@@ -459,16 +469,16 @@ fun GreetingEditorScreen(
                         },
                         label = { Text("English") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = TempleMaroon,
-                            selectedLabelColor = Color(0xFFFFF7EC)
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // 3. Sender Name input
+            // Sender Name Input
             OutlinedTextField(
                 value = senderName,
                 onValueChange = {
@@ -477,14 +487,14 @@ fun GreetingEditorScreen(
                 },
                 label = {
                     Text(
-                        if (currentLang == Language.TELUGU) "మీ పేరు (– ఇట్లు, మీ పేరు)" else "Your Name (– from Your Name)"
+                        if (currentLang == Language.TELUGU) "మీ పేరు / Your Name" else "Your Name (– from Your Name)"
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TempleGold,
-                    unfocusedBorderColor = TempleGold.copy(alpha = 0.5f)
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -493,13 +503,11 @@ fun GreetingEditorScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Photo Section
+            // Photo Card
             Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                ),
-                border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.3f)),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -522,22 +530,24 @@ fun GreetingEditorScreen(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier.testTag("greeting_add_photo_btn")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AddPhotoAlternate,
                                     contentDescription = null,
-                                    tint = TempleGold,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (currentLang == Language.TELUGU) "ఫోటో జోడించండి" else "Add Photo",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFFFF7EC)
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         } else {
@@ -574,8 +584,8 @@ fun GreetingEditorScreen(
                                 onValueChange = { photoZoom = it },
                                 valueRange = 0.6f..2.5f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = TempleGold,
-                                    activeTrackColor = TempleGold
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
@@ -586,7 +596,7 @@ fun GreetingEditorScreen(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
@@ -601,20 +611,19 @@ fun GreetingEditorScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 5. Message Text & AI Generation
+            // Message & AI Write
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (currentLang == Language.TELUGU) "సందేశం (Message)" else "Card Message",
+                    text = if (currentLang == Language.TELUGU) "సందేశం / Message" else "Card Message",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                // AI Write Button
                 Button(
                     onClick = {
                         if (isGeneratingAi) return@Button
@@ -638,15 +647,15 @@ fun GreetingEditorScreen(
                     },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = TempleGold,
-                        contentColor = TempleMaroonDark
+                        containerColor = muhurtham.goldAccent,
+                        contentColor = Color(0xFF1F1400)
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     modifier = Modifier.testTag("greeting_ai_write_btn")
                 ) {
                     if (isGeneratingAi) {
                         CircularProgressIndicator(
-                            color = TempleMaroonDark,
+                            color = Color(0xFF1F1400),
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp
                         )
@@ -658,7 +667,7 @@ fun GreetingEditorScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (currentLang == Language.TELUGU) "✨ AI తో రాయండి" else "✨ Write with AI",
+                            text = if (currentLang == Language.TELUGU) "AI తో రాయండి" else "Write with AI",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -668,9 +677,8 @@ fun GreetingEditorScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Ready-made messages pills
             Text(
-                text = if (currentLang == Language.TELUGU) "సిద్ధంగా ఉన్న సందేశాలు (5 ఎంపికలు):" else "Ready Messages (5 choices):",
+                text = if (currentLang == Language.TELUGU) "సిద్ధంగా ఉన్న సందేశాలు:" else "Ready Messages:",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -693,8 +701,8 @@ fun GreetingEditorScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = TempleMaroon,
-                            selectedLabelColor = Color(0xFFFFF7EC)
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                 }
@@ -708,10 +716,10 @@ fun GreetingEditorScreen(
                 label = { Text(if (currentLang == Language.TELUGU) "సందేశం టెక్స్ట్" else "Message Text") },
                 minLines = 3,
                 maxLines = 5,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TempleGold,
-                    unfocusedBorderColor = TempleGold.copy(alpha = 0.5f)
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -720,7 +728,7 @@ fun GreetingEditorScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 6. Text Color & Font Size Customization
+            // Text Color & Font Size
             Text(
                 text = if (currentLang == Language.TELUGU) "అక్షరాల రంగు & సైజు" else "Text Color & Size",
                 fontSize = 14.sp,
@@ -735,7 +743,6 @@ fun GreetingEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Color chips
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for ((label, colorVal) in availableColors) {
                         val isSelected = selectedTextColor == colorVal
@@ -746,7 +753,7 @@ fun GreetingEditorScreen(
                                 .background(Color(colorVal))
                                 .border(
                                     width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) TempleMaroon else Color.Gray.copy(alpha = 0.4f),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                     shape = CircleShape
                                 )
                                 .clickable { selectedTextColor = colorVal },
@@ -764,27 +771,26 @@ fun GreetingEditorScreen(
                     }
                 }
 
-                // Font Size Slider
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.width(160.dp)
                 ) {
-                    Text("A-", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("A-", fontFamily = RobotoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Slider(
                         value = fontSizeMultiplier,
                         onValueChange = { fontSizeMultiplier = it },
                         valueRange = 0.75f..1.35f,
                         colors = SliderDefaults.colors(
-                            thumbColor = TempleGold,
-                            activeTrackColor = TempleGold
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
                         ),
                         modifier = Modifier.weight(1f)
                     )
-                    Text("A+", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("A+", fontFamily = RobotoFontFamily, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

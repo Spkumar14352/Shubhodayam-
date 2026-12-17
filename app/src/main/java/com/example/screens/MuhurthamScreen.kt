@@ -2,6 +2,8 @@ package com.example.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +12,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
@@ -23,9 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,11 +54,8 @@ import com.example.data.model.Language
 import com.example.data.muhurtham.MuhurthamCalendar
 import com.example.data.muhurtham.MuhurthamDay
 import com.example.data.muhurtham.MuhurthamType
-import com.example.i18n.Translations
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleGoldDark
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.muhurthamColors
 import com.example.utils.CalendarExport
 import com.example.utils.InfoCardGenerator
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,7 @@ fun MuhurthamScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
     var selectedType by remember { mutableStateOf(MuhurthamType.MARRIAGE) }
     var sharing by remember { mutableStateOf<MuhurthamDay?>(null) }
@@ -93,45 +95,86 @@ fun MuhurthamScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("muhurtham_screen")
     ) {
-        SubScreenHeader(title = Translations.tr("menu_muhurthams", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "ముహూర్తాలు" else "Muhurthams",
+            subtitle = if (isTelugu) "Muhurthams • ${city.nameTe}" else "ముహూర్తాలు • ${city.nameEn}",
+            leadingIcon = Icons.Default.CalendarMonth,
+            onBack = onBack
+        )
 
-        Surface(color = TempleSaffron.copy(alpha = 0.15f), modifier = Modifier.fillMaxWidth()) {
+        // Warm gold disclaimer note
+        Surface(
+            color = muhurtham.goldSoftBg,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.35f))
+        ) {
             Text(
-                text = if (isTelugu) {
-                    "సాధారణ మార్గదర్శకం మాత్రమే. ఖచ్చితమైన ముహూర్తాన్ని మీ కుటుంబ పురోహితులతో నిర్ధారించుకోండి."
-                } else {
-                    "General guidance only. Please confirm the exact muhurtham with your family purohit."
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = disclaimer(isTelugu),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 16.sp,
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("muhurtham_disclaimer")
             )
         }
 
-        ScrollableTabRow(
-            selectedTabIndex = selectedType.ordinal,
-            edgePadding = 12.dp,
-            containerColor = MaterialTheme.colorScheme.surface
+        // Occasion Filter Pills
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            MuhurthamType.entries.forEach { type ->
-                Tab(
-                    selected = type == selectedType,
-                    onClick = { selectedType = type },
-                    text = { Text(if (isTelugu) type.nameTe else type.key) },
-                    modifier = Modifier.testTag("muhurtham_tab_${type.name}")
-                )
+            items(MuhurthamType.entries, key = { it.name }) { type ->
+                val isSelected = type == selectedType
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { selectedType = type }
+                        .testTag("muhurtham_tab_${type.name}"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = type.nameTe,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = type.key,
+                            fontFamily = RobotoFontFamily,
+                            fontSize = 10.sp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
             }
         }
 
         val days = allDays
         if (days == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = TempleGold)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
             return@Column
         }
@@ -148,16 +191,23 @@ fun MuhurthamScreen(
         ) {
             if (forType.isEmpty()) {
                 item {
-                    Text(
-                        text = if (isTelugu) {
-                            "${selectedType.nameTe} కోసం సూచించిన రోజులు లేవు. దయచేసి మీ పురోహితులను సంప్రదించండి."
-                        } else {
-                            "No suggested days for ${selectedType.key}. Please consult your purohit."
-                        },
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isTelugu) {
+                                "${selectedType.nameTe} కోసం సూచించిన రోజులు లేవు. దయచేసి మీ పురోహితులను సంప్రదించండి."
+                            } else {
+                                "No suggested days for ${selectedType.key}. Please consult your purohit."
+                            },
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -165,9 +215,9 @@ fun MuhurthamScreen(
                 item {
                     Text(
                         text = month,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TempleMaroon,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
@@ -220,8 +270,8 @@ private fun disclaimer(isTelugu: Boolean) = if (isTelugu) {
 }
 
 private fun badgeText(isTelugu: Boolean, verified: Boolean) = when {
-    verified && isTelugu -> "ధృవీకరించబడింది"
-    verified -> "Verified"
+    verified && isTelugu -> "శుభ ముహూర్తం"
+    verified -> "Auspicious • Verified"
     isTelugu -> "సాధారణ మార్గదర్శకం"
     else -> "General guidance"
 }
@@ -259,56 +309,98 @@ private fun MuhurthamCard(
     onShare: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("muhurtham_day_${day.type.name}_${day.date}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(if (day.isVerified) 1.5.dp else 0.5.dp, if (day.isVerified) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+        border = BorderStroke(
+            width = if (day.isVerified) 1.2.dp else 1.dp,
+            color = if (day.isVerified) muhurtham.auspiciousGreenBorder else MaterialTheme.colorScheme.outlineVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 1.dp)
     ) {
-        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 4.dp)) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = day.date.format(DAY_FORMAT),
-                    fontSize = 16.sp,
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (day.isVerified) TempleGold else Color(0xFF757575).copy(alpha = 0.15f),
-                    modifier = Modifier.padding(end = 8.dp)
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (day.isVerified) muhurtham.auspiciousGreenBg else MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(
+                        1.dp,
+                        if (day.isVerified) muhurtham.auspiciousGreenBorder else MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
                     Text(
                         text = badgeText(isTelugu, day.isVerified),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (day.isVerified) Color(0xFF380712) else Color(0xFF616161),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        color = if (day.isVerified) muhurtham.auspiciousGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+
             dayLines(language, day).forEach { (label, value) ->
-                Row(modifier = Modifier.padding(end = 8.dp, top = 2.dp)) {
-                    Text(text = label, fontSize = 12.sp, color = TempleGoldDark, modifier = Modifier.width(96.dp))
-                    Text(text = value, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                Row(modifier = Modifier.padding(end = 4.dp, top = 3.dp)) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = muhurtham.goldAccent,
+                        modifier = Modifier.width(96.dp)
+                    )
+                    Text(
+                        text = value,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
-            Row {
-                TextButton(onClick = onSaveToCalendar, modifier = Modifier.testTag("muhurtham_calendar_${day.date}")) {
-                    Icon(Icons.Default.Event, contentDescription = null, tint = TempleMaroon)
+            Row(modifier = Modifier.padding(top = 4.dp)) {
+                TextButton(
+                    onClick = onSaveToCalendar,
+                    modifier = Modifier.testTag("muhurtham_calendar_${day.date}")
+                ) {
+                    Icon(
+                        Icons.Default.Event,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isTelugu) "క్యాలెండర్‌లో సేవ్" else "Save to calendar", color = TempleMaroon)
+                    Text(
+                        text = if (isTelugu) "క్యాలెండర్‌లో సేవ్" else "Save to calendar",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 TextButton(onClick = onShare) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = TempleMaroon)
+                    Icon(
+                        Icons.Default.Share,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isTelugu) "షేర్" else "Share", color = TempleMaroon)
+                    Text(
+                        text = if (isTelugu) "షేర్" else "Share",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

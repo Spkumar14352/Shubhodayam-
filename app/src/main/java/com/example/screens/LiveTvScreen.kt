@@ -31,26 +31,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.TvOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,18 +77,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.BuildConfig
+import com.example.components.LiveStatusPill
 import com.example.data.model.Channel
-import com.example.data.model.ChannelCategory
 import com.example.data.model.ChannelsData
 import com.example.data.model.Language
 import com.example.data.repository.LiveStatusRepository
 import com.example.i18n.Translations
 import com.example.ui.theme.LiveRed
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleGoldLight
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.ShubhodayaSpacing
+import com.example.ui.theme.muhurthamColors
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
@@ -116,16 +108,15 @@ fun LiveTvScreen(
 ) {
     val allChannels = ChannelsData.allChannels
     val liveStatus by liveTvViewModel.state.collectAsStateWithLifecycle()
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
 
-    // Checks the shown channel when the screen opens and whenever another channel is picked.
     LaunchedEffect(selectedChannel.id) { liveTvViewModel.onChannelShown(selectedChannel) }
 
-    // Filter channels based on category chip
     val displayedChannels = remember(selectedCategory, favoriteChannelIds, allChannels) {
         when (selectedCategory) {
             "FAVORITES" -> allChannels.filter { favoriteChannelIds.contains(it.id) }
             "ALL" -> {
-                // Show favorites first when on "All"
                 val favs = allChannels.filter { favoriteChannelIds.contains(it.id) }
                 val nonFavs = allChannels.filter { !favoriteChannelIds.contains(it.id) }
                 favs + nonFavs
@@ -138,54 +129,78 @@ fun LiveTvScreen(
         }
     }
 
-    // Channels in the same category for the "More in this category" row
-    val moreInSameCategory = remember(selectedChannel, allChannels) {
-        allChannels.filter { it.category == selectedChannel.category && it.id != selectedChannel.id }
+    val categoryChips = remember {
+        listOf(
+            Triple("ALL", "అన్నీ", "All"),
+            Triple("FAVORITES", "ఇష్టమైనవి", "Favorites"),
+            Triple("Devotional", "భక్తి", "Devotional"),
+            Triple("Telugu News", "తెలుగు వార్తలు", "Telugu News"),
+            Triple("National News", "జాతీయ వార్తలు", "National"),
+            Triple("Entertainment", "వినోదం", "Entertainment")
+        )
     }
-
-    val categoryChips = listOf(
-        Pair("FAVORITES", Translations.tr("cat_favorites", language)),
-        Pair("ALL", Translations.tr("cat_all", language)),
-        Pair("Devotional", Translations.tr("cat_devotional", language)),
-        Pair("Telugu News", Translations.tr("cat_telugu_news", language)),
-        Pair("National News", Translations.tr("cat_national_news", language)),
-        Pair("Entertainment", Translations.tr("cat_entertainment", language))
-    )
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("livetv_screen"),
-        contentPadding = PaddingValues(bottom = 80.dp) // padding for persistent player bar
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Zero Ads Trust Guarantee Banner
+        // 1. Live TV Header Row + Subtle Ad-Free Badge
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = TempleMaroonDark
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ShubhodayaSpacing.screenHorizontal, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.Shield,
+                        imageVector = Icons.Default.LiveTv,
                         contentDescription = null,
-                        tint = TempleGold,
-                        modifier = Modifier.size(14.dp)
+                        tint = muhurtham.goldAccent,
+                        modifier = Modifier.size(26.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = Translations.tr("no_ads_promise", language),
-                        color = TempleGoldLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
+                        text = if (isTelugu) "లైవ్ టీవీ / Live TV" else "Live TV / లైవ్ టీవీ",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = muhurtham.goldSoftBg,
+                    border = BorderStroke(0.8.dp, muhurtham.goldAccent.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = muhurtham.goldAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (isTelugu) "సురక్షితం" else "Ad-Free",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = muhurtham.goldAccent
+                        )
+                    }
                 }
             }
         }
 
-        // Full-width 16:9 YouTube Player / Friendly fallback
+        // 2. Rounded 16:9 Crash-Proof YouTube Player Card
         item {
             FullWidthLivePlayer(
                 language = language,
@@ -193,36 +208,47 @@ fun LiveTvScreen(
                 liveStatus = liveStatus,
                 isFavorite = favoriteChannelIds.contains(selectedChannel.id),
                 onToggleFavorite = { onToggleFavorite(selectedChannel.id) },
-                onRetry = { liveTvViewModel.onChannelShown(selectedChannel, force = true) }
+                onRetry = { liveTvViewModel.onChannelShown(selectedChannel, force = true) },
+                modifier = Modifier.padding(horizontal = ShubhodayaSpacing.screenHorizontal)
             )
         }
 
-        // "More in this category" Row
-        if (moreInSameCategory.isNotEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 4.dp)
-                ) {
-                    Text(
-                        text = "${Translations.tr("more_in_category", language)} (${if (language == Language.TELUGU) selectedChannel.category else selectedChannel.category})",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // 3. Stacked Bilingual Category Chips
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = ShubhodayaSpacing.screenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(categoryChips) { (key, labelTe, labelEn) ->
+                    val isSelected = selectedCategory == key
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelectCategory(key) }
+                            .testTag("tv_category_chip_$key"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                        )
                     ) {
-                        items(moreInSameCategory) { moreChan ->
-                            MoreChannelPillCard(
-                                channel = moreChan,
-                                availability = availabilityOf(moreChan, liveStatus),
-                                language = language,
-                                onClick = { onSelectChannel(moreChan) }
+                        Column(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (isTelugu) labelTe else labelEn,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isTelugu) labelEn else labelTe,
+                                fontFamily = RobotoFontFamily,
+                                fontSize = 9.5.sp,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -230,44 +256,7 @@ fun LiveTvScreen(
             }
         }
 
-        // Category Chips at Top of Channel Grid
-        item {
-            Spacer(modifier = Modifier.height(12.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(categoryChips) { (key, label) ->
-                    val isSelected = selectedCategory == key
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectCategory(key) },
-                        label = {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = TempleMaroon,
-                            selectedLabelColor = Color.White,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            labelColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.testTag("tv_category_chip_$key")
-                    )
-                }
-            }
-        }
-
-        // Grid of Channel Cards
+        // 4. Clean Full-Width Channel List Cards
         if (displayedChannels.isEmpty()) {
             item {
                 Box(
@@ -278,47 +267,25 @@ fun LiveTvScreen(
                 ) {
                     Text(
                         text = if (selectedCategory == "FAVORITES") Translations.tr("no_favorites_yet", language)
-                        else "No channels available in this category.",
+                        else if (isTelugu) "ఈ వర్గంలో ఛానెళ్లు లేవు." else "No channels available in this category.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         textAlign = TextAlign.Center
                     )
                 }
             }
         } else {
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                // 2-column channel grid
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val chunked = displayedChannels.chunked(2)
-                    chunked.forEach { rowChannels ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowChannels.forEach { ch ->
-                                ChannelGridCard(
-                                    channel = ch,
-                                    availability = availabilityOf(ch, liveStatus),
-                                    language = language,
-                                    isSelected = ch.id == selectedChannel.id,
-                                    isFavorite = favoriteChannelIds.contains(ch.id),
-                                    onSelect = { onSelectChannel(ch) },
-                                    onToggleFavorite = { onToggleFavorite(ch.id) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (rowChannels.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+            items(displayedChannels, key = { it.id }) { ch ->
+                ChannelListRowCard(
+                    channel = ch,
+                    availability = availabilityOf(ch, liveStatus),
+                    language = language,
+                    isSelected = ch.id == selectedChannel.id,
+                    isFavorite = favoriteChannelIds.contains(ch.id),
+                    onSelect = { onSelectChannel(ch) },
+                    onToggleFavorite = { onToggleFavorite(ch.id) },
+                    modifier = Modifier.padding(horizontal = ShubhodayaSpacing.screenHorizontal)
+                )
             }
         }
     }
@@ -331,20 +298,28 @@ private fun FullWidthLivePlayer(
     liveStatus: LiveTvUiState,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     val success = liveStatus as? LiveTvUiState.Success
     val liveNow = success?.statuses?.get(channel.youtubeChannelId)?.takeIf { it.isLive }
-    // Only a well-formed ID ever reaches the player.
     val videoId = liveNow?.videoId?.takeIf(LiveStatusRepository.VIDEO_ID::matches)
     var playerError by remember(videoId) { mutableStateOf<String?>(null) }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("full_width_live_player"),
-        shape = RoundedCornerShape(0.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Black)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1B1B)),
+        border = BorderStroke(
+            1.dp,
+            if (muhurtham.isDark) MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 3.dp)
     ) {
         Column {
             // 16:9 Player Viewport
@@ -352,13 +327,13 @@ private fun FullWidthLivePlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .background(Color(0xFF0F0B0C)),
+                    .background(Color(0xFF091414)),
                 contentAlignment = Alignment.Center
             ) {
                 when {
                     liveStatus is LiveTvUiState.Loading ||
                         (videoId == null && success?.checking?.contains(channel.youtubeChannelId) == true) ->
-                        CircularProgressIndicator(color = TempleGold, modifier = Modifier.size(36.dp))
+                        CircularProgressIndicator(color = muhurtham.goldAccent, modifier = Modifier.size(36.dp))
 
                     liveStatus is LiveTvUiState.Error -> PlayerMessage(
                         language = language,
@@ -397,14 +372,13 @@ private fun FullWidthLivePlayer(
                     )
                 }
 
-                // Top LIVE tag overlay
                 if (videoId != null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(10.dp)
                     ) {
-                        AvailabilityTag(ChannelAvailability.LIVE, language)
+                        LiveStatusPill(isLive = true)
                     }
                 }
             }
@@ -412,38 +386,39 @@ private fun FullWidthLivePlayer(
             if (BuildConfig.DEBUG) {
                 Text(
                     text = "channel=${channel.youtubeChannelId.ifBlank { "none" }} video=${videoId ?: "none"} error=${playerError ?: "none"}",
-                    color = Color.White,
+                    color = Color.White.copy(alpha = 0.7f),
                     fontSize = 10.sp,
                     modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .padding(horizontal = 14.dp, vertical = 3.dp)
                         .testTag("live_player_debug")
                 )
             }
 
-            // Player Bar Title & Favorite Action
+            // Channel Title & Favorite Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TempleMaroonDark)
+                    .background(Color(0xFF0E2626))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (language == Language.TELUGU) channel.nameTelugu else channel.name,
-                        color = TempleGoldLight,
-                        fontSize = 16.sp,
+                        text = if (isTelugu) "${channel.nameTelugu} – ప్రత్యక్ష ప్రసారం" else "${channel.name} – Live Stream",
+                        color = Color.White,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = liveNow?.title ?: channel.category,
+                        text = liveNow?.title ?: "${channel.name} • ${channel.category}",
+                        fontFamily = RobotoFontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = 11.sp
+                        color = Color(0xFFB2D1CC),
+                        fontSize = 11.5.sp
                     )
                 }
 
@@ -452,9 +427,9 @@ private fun FullWidthLivePlayer(
                     modifier = Modifier.testTag("channel_favorite_btn_${channel.id}")
                 ) {
                     Icon(
-                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) LiveRed else Color.White,
+                        imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = "Favorite Channel",
+                        tint = if (isFavorite) Color(0xFFF5B82E) else Color.White.copy(alpha = 0.8f),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -464,7 +439,7 @@ private fun FullWidthLivePlayer(
 }
 
 @Composable
-private fun ChannelGridCard(
+private fun ChannelListRowCard(
     channel: Channel,
     availability: ChannelAvailability,
     language: Language,
@@ -474,166 +449,122 @@ private fun ChannelGridCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+
+    val badgeGradient = when (channel.category) {
+        "Devotional" -> listOf(Color(0xFFB54D14), Color(0xFFD98719))
+        "Telugu News" -> listOf(Color(0xFF1D4ED8), Color(0xFF2563EB))
+        "National News" -> listOf(Color(0xFF0F766E), Color(0xFF14B8A6))
+        else -> listOf(Color(0xFF7C3AED), Color(0xFFA855F7))
+    }
+
     Card(
         modifier = modifier
+            .fillMaxWidth()
             .alpha(if (availability == ChannelAvailability.OFFLINE) OFFLINE_ALPHA else 1f)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onSelect() }
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onSelect)
             .testTag("channel_card_${channel.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-            else MaterialTheme.colorScheme.surface
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (muhurtham.isDark) 0.45f else 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         ),
         border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 0.5.dp,
-            color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            width = if (isSelected) 1.4.dp else 0.8.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Initials badge or logo
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (channel.category) {
-                                "Devotional" -> TempleMaroon
-                                "Telugu News" -> Color(0xFF1E3A8A)
-                                "National News" -> Color(0xFF15803D)
-                                else -> Color(0xFF7C2D12)
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = channel.getInitials(),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = if (language == Language.TELUGU) channel.nameTelugu else channel.name,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = channel.category,
-                    fontSize = 10.sp,
-                    color = TempleSaffron,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                AvailabilityTag(availability, language)
-
-                if (isSelected) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = TempleGold
-                    ) {
-                        Text(
-                            text = "PLAYING",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TempleMaroonDark,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoreChannelPillCard(
-    channel: Channel,
-    availability: ChannelAvailability,
-    language: Language,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .width(170.dp)
-            .alpha(if (availability == ChannelAvailability.OFFLINE) OFFLINE_ALPHA else 1f)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onClick() },
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 1.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Branded Channel Badge
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(TempleMaroon.copy(alpha = 0.8f)),
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.linearGradient(badgeGradient)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = channel.getInitials(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (isTelugu) channel.nameTelugu else channel.name,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isSelected) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                text = "PLAYING",
+                                fontFamily = RobotoFontFamily,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = if (isTelugu) channel.name else "${channel.nameTelugu} • ${channel.category}",
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            Text(
-                text = if (language == Language.TELUGU) channel.nameTelugu else channel.name,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            AvailabilityTag(availability = availability, fallbackLive = channel.youtubeChannelId.isNotBlank())
 
-            Spacer(modifier = Modifier.width(4.dp))
-            AvailabilityTag(availability, language)
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFavorite) muhurtham.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
         }
     }
 }
 
-private const val OFFLINE_ALPHA = 0.55f
+private const val OFFLINE_ALPHA = 0.65f
 
 private enum class ChannelAvailability { LIVE, OFFLINE, UNKNOWN }
 
@@ -643,31 +574,14 @@ private fun availabilityOf(channel: Channel, state: LiveTvUiState): ChannelAvail
 }
 
 @Composable
-private fun AvailabilityTag(availability: ChannelAvailability, language: Language) {
-    val (label, color, dotColor) = when (availability) {
-        ChannelAvailability.LIVE -> Triple("LIVE", LiveRed, Color(0xFF4CAF50))
-        ChannelAvailability.OFFLINE -> Triple(Translations.tr("live_offline", language), Color(0xFF757575), Color(0xFF9E9E9E))
-        ChannelAvailability.UNKNOWN -> return
-    }
-    Surface(shape = RoundedCornerShape(4.dp), color = color) {
-        Row(
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+private fun AvailabilityTag(
+    availability: ChannelAvailability,
+    fallbackLive: Boolean
+) {
+    when (availability) {
+        ChannelAvailability.LIVE -> LiveStatusPill(isLive = true)
+        ChannelAvailability.OFFLINE -> LiveStatusPill(isLive = false)
+        ChannelAvailability.UNKNOWN -> LiveStatusPill(isLive = fallbackLive)
     }
 }
 
@@ -757,14 +671,10 @@ private fun YouTubeLivePlayer(
     }
 }
 
-/**
- * If a WebView's renderer process dies and no WebViewClient handles it, Android kills the whole app with
- * no Java exception in Logcat. The player library sets no WebViewClient, so we add one that survives it.
- */
 private fun ViewGroup.guardAgainstRendererCrash(onGone: () -> Unit) {
     val webView = findWebView(this) ?: return
     webView.webViewClient = object : WebViewClient() {
-        @RequiresApi(Build.VERSION_CODES.O) // Only called on API 26+, where renderers run in their own process.
+        @RequiresApi(Build.VERSION_CODES.O)
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.e(PLAYER_TAG, "Player renderer gone (crashed=${detail.didCrash()}); showing Watch on YouTube instead")
             (view.parent as? ViewGroup)?.removeView(view)
@@ -772,7 +682,6 @@ private fun ViewGroup.guardAgainstRendererCrash(onGone: () -> Unit) {
             return true
         }
 
-        // Links inside the player (YouTube logo, title) open in the YouTube app, as they did with no client set.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false
             openYouTube(view.context, request.url.toString())
@@ -802,7 +711,7 @@ private fun PlayerMessage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0B0C))
+            .background(Color(0xFF0A1B1B))
             .padding(16.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -811,8 +720,8 @@ private fun PlayerMessage(
         Icon(
             imageVector = Icons.Default.TvOff,
             contentDescription = null,
-            tint = TempleGoldLight,
-            modifier = Modifier.size(28.dp)
+            tint = Color(0xFFF0B94D),
+            modifier = Modifier.size(30.dp)
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -826,7 +735,7 @@ private fun PlayerMessage(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = it,
-                color = Color.White.copy(alpha = 0.7f),
+                color = Color(0xFFB2D1CC),
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
                 lineHeight = 15.sp,

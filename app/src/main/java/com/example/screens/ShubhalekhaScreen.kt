@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -106,9 +108,7 @@ import com.example.data.muhurtham.MuhurthamType
 import com.example.i18n.Translations
 import com.example.services.InvitationAiResult
 import com.example.services.InvitationAiService
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.muhurthamColors
 import com.example.utils.InvitationExport
 import com.example.utils.InvitationRenderer
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +123,6 @@ import java.util.Locale
 private val SHORT_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
 private val SHORT_TIME = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)
 
-/** Label in both languages, as the form shows Telugu and English together. */
 private fun bi(te: String, en: String) = "$te / $en"
 
 @Composable
@@ -134,6 +133,7 @@ fun ShubhalekhaScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val isTelugu = language == Language.TELUGU
     val store = remember { InvitationStore(context) }
     val templates = remember { InvitationTemplate.all(context) }
     var drafts by remember { mutableStateOf(store.list()) }
@@ -153,16 +153,26 @@ fun ShubhalekhaScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("shubhalekha_screen")
     ) {
-        SubScreenHeader(title = Translations.tr("menu_shubhalekha", language), onBack = leave)
+        SubScreenHeader(
+            title = if (isTelugu) "శుభలేఖ / Shubhalekha" else "Shubhalekha",
+            subtitle = if (isTelugu) "ఆహ్వాన పత్రికలు / Invitation Maker" else "Telugu Invitation Maker",
+            leadingIcon = Icons.Default.MailOutline,
+            onBack = leave
+        )
 
         val current = editing
         if (current == null) {
             DraftList(
                 language = language,
                 drafts = drafts,
-                onNew = { editing = Invitation() },
+                templates = templates,
+                onNew = { occasion ->
+                    val first = templates.firstOrNull { it.occasion == occasion } ?: templates.first()
+                    editing = Invitation(occasion = occasion, templateId = first.id)
+                },
                 onEdit = { editing = it },
                 onDelete = {
                     store.delete(it)
@@ -170,7 +180,6 @@ fun ShubhalekhaScreen(
                 }
             )
         } else {
-            // Save a moment after the user stops typing.
             LaunchedEffect(current) {
                 delay(600)
                 withContext(Dispatchers.IO) { store.save(current) }
@@ -192,60 +201,155 @@ fun ShubhalekhaScreen(
 private fun DraftList(
     language: Language,
     drafts: List<Invitation>,
-    onNew: () -> Unit,
+    templates: List<InvitationTemplate>,
+    onNew: (Occasion) -> Unit,
     onEdit: (Invitation) -> Unit,
     onDelete: (Invitation) -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
     var confirmDelete by remember { mutableStateOf<Invitation?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Quick Occasion Start Cards (Ref Image 5 #12)
+        item {
+            Text(
+                text = bi("ఆహ్వాన సందర్భం ఎంచుకోండి", "Choose an Occasion"),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Occasion.entries.chunked(2).forEach { pairRow ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pairRow.forEach { occ ->
+                        val sample = templates.firstOrNull { it.occasion == occ } ?: templates.first()
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onNew(occ) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 36.dp, height = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(sample.backgroundTop), Color(sample.backgroundBottom))
+                                            )
+                                        )
+                                        .border(1.5.dp, Color(sample.borderColor), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "శ్రీ",
+                                        color = Color(sample.headingColor),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = occ.nameTe,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = occ.nameEn,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Button(
-                onClick = onNew,
+                onClick = { onNew(Occasion.WEDDING) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("shubhalekha_new"),
-                colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon, contentColor = Color.White)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isTelugu) "కొత్త శుభలేఖ" else "New invitation", fontWeight = FontWeight.Bold)
-            }
-        }
-        item {
-            Text(
-                text = if (isTelugu) "నా శుభలేఖలు" else "My invitations",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-        if (drafts.isEmpty()) {
-            item {
                 Text(
-                    text = if (isTelugu) "ఇంకా శుభలేఖలు లేవు." else "No invitations yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
+                    text = if (isTelugu) "కొత్త శుభలేఖ / New Invitation" else "New Invitation",
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
+
+        item {
+            Text(
+                text = if (isTelugu) "నా శుభలేఖలు / My Invitations" else "My Invitations",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        if (drafts.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isTelugu) "ఇంకా శుభలేఖలు లేవు. పైన ఉన్న సందర్భాలలో ఒకదాన్ని ఎంచుకుని ప్రారంభించండి." else "No saved invitations yet. Pick an occasion above to create one.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        }
+
         items(drafts, key = { it.id }) { draft ->
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable { onEdit(draft) }
                     .testTag("shubhalekha_draft_${draft.id}"),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(0.5.dp, TempleGold.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(modifier = Modifier.weight(1f)) {
                         val names = listOf(draft.primaryName, draft.secondaryName).filter { it.isNotBlank() }.joinToString(" & ")
                         Text(
@@ -256,12 +360,17 @@ private fun DraftList(
                         Text(
                             text = "${if (isTelugu) draft.occasion.nameTe else draft.occasion.nameEn}${draft.date?.let { " • ${it.format(SHORT_DATE)}" } ?: ""}",
                             fontSize = 12.sp,
-                            color = TempleSaffron
+                            color = muhurtham.goldAccent,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = TempleGold)
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     IconButton(onClick = { confirmDelete = draft }) {
-                        Icon(Icons.Default.Delete, contentDescription = if (isTelugu) "తొలగించు" else "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = if (isTelugu) "తొలగించు" else "Delete",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -271,9 +380,12 @@ private fun DraftList(
     confirmDelete?.let { draft ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
+            containerColor = MaterialTheme.colorScheme.surface,
             text = { Text(if (isTelugu) "ఈ శుభలేఖను తొలగించాలా?" else "Delete this invitation?") },
             confirmButton = {
-                TextButton(onClick = { onDelete(draft); confirmDelete = null }) { Text(if (isTelugu) "తొలగించు" else "Delete") }
+                TextButton(onClick = { onDelete(draft); confirmDelete = null }) {
+                    Text(if (isTelugu) "తొలగించు" else "Delete", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) { Text(Translations.tr("close", language)) }
@@ -303,12 +415,12 @@ private fun InvitationEditor(
     onShared: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val muhurtham = MaterialTheme.muhurthamColors
     var step by remember { mutableStateOf(0) }
     var selectedPage by remember { mutableStateOf(InvitationPage.COVER) }
     var unlocked by remember(invitation.id) { mutableStateOf(store.isUnlocked(invitation.id)) }
     val template = templates.firstOrNull { it.id == invitation.templateId } ?: templates.first()
     val pages = invitation.pages
-    // The Events page disappears when the last event is removed.
     val page = if (selectedPage in pages) selectedPage else InvitationPage.COVER
 
     val photo by produceState<Bitmap?>(null, invitation.photoPath) {
@@ -323,27 +435,28 @@ private fun InvitationEditor(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Live preview
+        // Live preview header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .padding(8.dp),
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .height(230.dp)
+                    .height(225.dp)
                     .aspectRatio(9f / 16f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.5.dp, muhurtham.goldAccent, RoundedCornerShape(10.dp))
                     .background(Color.White)
                     .testTag("shubhalekha_preview"),
                 contentAlignment = Alignment.Center
             ) {
                 preview?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize()) }
-                    ?: CircularProgressIndicator(color = TempleGold)
+                    ?: CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 pages.forEach { p ->
                     val label = when (p) {
@@ -385,16 +498,27 @@ private fun InvitationEditor(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (step > 0) {
-                    OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f)) { Text(if (isTelugu) "వెనుకకు" else "Back") }
+                    OutlinedButton(
+                        onClick = { step-- },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) { Text(if (isTelugu) "వెనుకకు" else "Back") }
                 }
                 if (step < STEP_TITLES.lastIndex) {
                     Button(
                         onClick = { step++ },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("shubhalekha_next"),
-                        colors = ButtonDefaults.buttonColors(containerColor = TempleSaffron, contentColor = Color.White)
-                    ) { Text(if (isTelugu) "తర్వాత" else "Next") }
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) { Text(if (isTelugu) "తర్వాత" else "Next", fontWeight = FontWeight.Bold) }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -409,7 +533,10 @@ private fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier
         onClick = onClick,
         label = { Text(label, fontSize = 12.sp) },
         modifier = modifier,
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = TempleMaroon, selectedLabelColor = Color.White)
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        )
     )
 }
 
@@ -422,6 +549,11 @@ private fun Field(label: String, value: String, modifier: Modifier = Modifier, s
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+        ),
         modifier = modifier.fillMaxWidth()
     )
 }
@@ -458,9 +590,9 @@ private fun DesignStep(isTelugu: Boolean, invitation: Invitation, templates: Lis
                 Box(
                     modifier = Modifier
                         .size(width = 72.dp, height = 110.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Brush.verticalGradient(listOf(Color(template.backgroundTop), Color(template.backgroundBottom))))
-                        .border(if (selected) 3.dp else 2.dp, Color(template.borderColor), RoundedCornerShape(8.dp)),
+                        .border(if (selected) 3.dp else 1.5.dp, Color(template.borderColor), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("Aa", color = Color(template.headingColor), fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -490,6 +622,7 @@ private fun DesignStep(isTelugu: Boolean, invitation: Invitation, templates: Lis
 
 @Composable
 private fun NamesStep(invitation: Invitation, onChange: (Invitation) -> Unit) {
+    val muhurtham = MaterialTheme.muhurthamColors
     if (invitation.occasion == Occasion.WEDDING) {
         Field(bi("వధువు పేరు", "Bride name"), invitation.primaryName) { onChange(invitation.copy(primaryName = it)) }
         Field(bi("వధువు తల్లిదండ్రులు", "Bride's parents"), invitation.primaryParents) { onChange(invitation.copy(primaryParents = it)) }
@@ -506,9 +639,8 @@ private fun NamesStep(invitation: Invitation, onChange: (Invitation) -> Unit) {
             }
         }
     }
-    // Shows exactly the "S/o" / "D/o" lines the card will print.
     InvitationRenderer.parentLines(invitation, invitation.language).forEach {
-        Text(text = it, fontSize = 12.sp, color = TempleSaffron)
+        Text(text = it, fontSize = 12.sp, color = muhurtham.goldAccent, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -517,10 +649,10 @@ private fun PickerField(label: String, value: String?, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -543,6 +675,7 @@ private fun showTimePicker(context: android.content.Context, initial: LocalTime?
 @Composable
 private fun MuhurthamStep(isTelugu: Boolean, city: City, invitation: Invitation, onChange: (Invitation) -> Unit) {
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     var picking by remember { mutableStateOf(false) }
     val muhurthamType = when (invitation.occasion) {
         Occasion.WEDDING -> MuhurthamType.MARRIAGE
@@ -561,7 +694,8 @@ private fun MuhurthamStep(isTelugu: Boolean, city: City, invitation: Invitation,
     if (muhurthamType != null) {
         OutlinedButton(
             onClick = { picking = true },
-            border = BorderStroke(1.dp, TempleGold),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.testTag("pick_from_muhurthams")
         ) { Text(bi("ముహూర్తాల నుండి ఎంచుకోండి", "Pick from Muhurthams")) }
     }
@@ -575,11 +709,12 @@ private fun MuhurthamStep(isTelugu: Boolean, city: City, invitation: Invitation,
         }
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text(bi("ముహూర్తాలు", "Muhurthams")) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(bi("ముహూర్తాలు", "Muhurthams"), fontWeight = FontWeight.Bold) },
             text = {
                 val list = days
                 if (list == null) {
-                    CircularProgressIndicator(color = TempleGold)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 } else if (list.isEmpty()) {
                     Text(if (isTelugu) "సూచించిన రోజులు లేవు." else "No suggested days.")
                 } else {
@@ -601,7 +736,7 @@ private fun MuhurthamStep(isTelugu: Boolean, city: City, invitation: Invitation,
                                         if (day.isVerified) (if (isTelugu) "ధృవీకరించబడింది" else "Verified") else (if (isTelugu) "సాధారణ మార్గదర్శకం" else "General guidance")
                                     ).joinToString(" • "),
                                     fontSize = 12.sp,
-                                    color = TempleSaffron
+                                    color = muhurtham.auspiciousGreen
                                 )
                             }
                         }
@@ -637,7 +772,11 @@ private fun EventsStep(invitation: Invitation, onChange: (Invitation) -> Unit) {
 
     SectionTitle(bi("ఇతర కార్యక్రమాలు (గరిష్టం 4)", "Other events (up to 4)"))
     invitation.events.forEachIndexed { index, event ->
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(0.5.dp, TempleGold.copy(alpha = 0.5f))) {
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Field(bi("కార్యక్రమం", "Event"), event.name, modifier = Modifier.weight(1f)) { update(index, event.copy(name = it)) }
@@ -703,7 +842,10 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
         Switch(
             checked = invitation.showDeityLine,
             onCheckedChange = { onChange(invitation.copy(showDeityLine = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = TempleGold, checkedTrackColor = TempleMaroon)
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
+            )
         )
     }
     if (invitation.showDeityLine) {
@@ -714,7 +856,7 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            border = BorderStroke(1.dp, TempleGold)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
         ) { Text(if (photo == null) bi("ఫోటో ఎంచుకోండి", "Choose photo") else bi("మార్చండి", "Change")) }
         if (photo != null) {
             TextButton(onClick = { onChange(invitation.copy(photoPath = "")) }) { Text(bi("తీసివేయి", "Remove")) }
@@ -750,21 +892,25 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
             }
         },
         enabled = !aiBusy,
-        colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon, contentColor = Color.White),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
         modifier = Modifier.testTag("shubhalekha_ai")
     ) {
         if (aiBusy) {
-            CircularProgressIndicator(color = TempleGold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(8.dp))
         }
-        Text(bi("✨ AI తో ఆహ్వాన వాక్యం", "✨ Write invitation text with AI"))
+        Text(bi("AI తో ఆహ్వాన వాక్యం", "Write invitation text with AI"), fontWeight = FontWeight.Bold)
     }
     aiMessage?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** Drag and pinch inside the frame; the card uses the same scale and offsets. */
 @Composable
 private fun PhotoFrameEditor(photo: Bitmap, invitation: Invitation, onChange: (Invitation) -> Unit) {
+    val muhurtham = MaterialTheme.muhurthamColors
     val latest by rememberUpdatedState(invitation)
     var size by remember { mutableStateOf(IntSize.Zero) }
     val shape = if (invitation.photoFrame == PhotoFrame.CIRCLE) CircleShape else ArchShape
@@ -773,7 +919,7 @@ private fun PhotoFrameEditor(photo: Bitmap, invitation: Invitation, onChange: (I
         modifier = Modifier
             .size(width = 200.dp, height = if (invitation.photoFrame == PhotoFrame.ARCH) 250.dp else 200.dp)
             .clip(shape)
-            .border(3.dp, TempleGold, shape)
+            .border(3.dp, muhurtham.goldAccent, shape)
             .onSizeChanged { size = it }
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan: Offset, zoom, _ ->
@@ -817,6 +963,7 @@ private fun ExportStep(
     onShared: () -> Unit
 ) {
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
@@ -851,11 +998,15 @@ private fun ExportStep(
             }
         },
         enabled = !busy,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .testTag("shubhalekha_share"),
-        colors = ButtonDefaults.buttonColors(containerColor = TempleSaffron, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        )
     ) { Text(Translations.tr("share_on_whatsapp", if (isTelugu) Language.TELUGU else Language.ENGLISH), fontWeight = FontWeight.Bold) }
 
     OutlinedButton(
@@ -867,8 +1018,11 @@ private fun ExportStep(
             }
         },
         enabled = !busy,
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, TempleGold)
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) { Text(Translations.tr("save_to_gallery", if (isTelugu) Language.TELUGU else Language.ENGLISH)) }
 
     if (unlocked) {
@@ -880,36 +1034,44 @@ private fun ExportStep(
                 }
             },
             enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .testTag("shubhalekha_pdf"),
-            border = BorderStroke(1.dp, TempleGold)
+            border = BorderStroke(1.dp, muhurtham.goldAccent)
         ) { Text(bi("ప్రింట్ PDF (A5)", "Print-ready PDF (A5)")) }
     } else {
         Card(
-            colors = CardDefaults.cardColors(containerColor = TempleGold.copy(alpha = 0.15f)),
-            border = BorderStroke(1.dp, TempleGold)
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = muhurtham.goldSoftBg),
+            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.55f))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(bi("ప్రీమియం శుభలేఖ", "Premium invitation"), fontWeight = FontWeight.Bold)
+                Text(bi("ప్రీమియం శుభలేఖ", "Premium invitation"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     text = bi(
                         "వాటర్‌మార్క్ లేదు • 2160×3840 HD చిత్రాలు • ప్రింట్‌కు A5 PDF",
                         "No watermark • 2160×3840 HD images • A5 PDF for printing"
                     ),
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = {
                         store.unlockInvitation(invitation.id)
                         onUnlocked()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     modifier = Modifier.testTag("shubhalekha_unlock")
-                ) { Text(bi("₹49 కి అన్‌లాక్ చేయండి", "Unlock for ₹49")) }
+                ) { Text(bi("HD & PDF అన్‌లాక్ చేయండి", "Unlock HD & Print PDF"), fontWeight = FontWeight.Bold) }
             }
         }
     }
 
-    if (busy) CircularProgressIndicator(color = TempleGold)
+    if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
 }

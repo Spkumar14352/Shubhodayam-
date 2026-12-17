@@ -1,6 +1,14 @@
 package com.example.screens
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,9 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,24 +36,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsBrightness
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,10 +65,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -78,7 +83,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,76 +93,116 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
-import com.example.data.model.FestivalCalendarItem
 import com.example.AiPanditMessage
 import com.example.R
+import com.example.components.CityPickerDialog
+import com.example.components.GlowingDiyaArt
+import com.example.components.LiveStatusPill
+import com.example.components.ShubhodayaPrimaryCtaButton
+import com.example.components.TempleSunriseHeroArt
 import com.example.data.festivals.FestivalCalendar
-import java.time.LocalDate
 import com.example.data.model.City
-import com.example.data.model.CityData
-import com.example.data.model.Festival
+import com.example.data.model.FestivalCalendarItem
 import com.example.data.model.Language
-import com.example.data.model.MediaSampleData
-import com.example.data.model.RadioStation
+import com.example.data.model.LiveCricketMatch
 import com.example.data.model.Rasi
 import com.example.data.model.RasiData
 import com.example.data.model.ThemeMode
 import com.example.i18n.Translations
-import androidx.compose.material.icons.filled.Refresh
-import com.example.ui.theme.AuspiciousGreen
-import com.example.ui.theme.LiveRed
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleGoldDark
-import com.example.ui.theme.TempleGoldLight
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleMaroonLight
-import com.example.ui.theme.TempleSaffron
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.TempleTeal
+import com.example.ui.theme.TempleTealDark
+import com.example.ui.theme.muhurthamColors
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-// Sub-screen header with Back button
+// =========================================================================
+// Shared Sub-Screen Header (Temple Teal & Gold)
+// =========================================================================
 @Composable
 fun SubScreenHeader(
     title: String,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leadingIcon: ImageVector? = null
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp
+        color = MaterialTheme.colorScheme.background
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("subscreen_back_button")
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("subscreen_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (leadingIcon != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = muhurtham.goldSoftBg,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = leadingIcon,
+                                contentDescription = null,
+                                tint = muhurtham.goldAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontFamily = RobotoFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-            Text(
-                text = title,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
             )
         }
     }
 }
 
-// 1. Radio Sub-Screen (ExoPlayer-powered Telugu Radio)
+// =========================================================================
+// 1. Radio Sub-Screen (Delegates to redesigned RadioScreen)
+// =========================================================================
 @Composable
 fun RadioSubScreen(
     language: Language,
-    selectedCategory: String, // "ALL", "POPULAR", "DEVOTIONAL", "MELODIES", "NEWS", "NATIONAL"
+    selectedCategory: String,
     stations: List<com.example.data.model.RadioBrowserStation>,
     isLoading: Boolean,
     playerState: com.example.services.RadioPlayerState,
@@ -179,11 +226,13 @@ fun RadioSubScreen(
     )
 }
 
-// 2. Cricket Sub-Screen (CricketData.org cricapi with 5-minute cache)
+// =========================================================================
+// 2. Live Cricket Scores Sub-Screen (Ref Image 5 #17)
+// =========================================================================
 @Composable
 fun CricketSubScreen(
     language: Language,
-    matches: List<com.example.data.model.LiveCricketMatch>,
+    matches: List<LiveCricketMatch>,
     isLoading: Boolean,
     minutesAgo: Long,
     infoMessage: String?,
@@ -191,30 +240,106 @@ fun CricketSubScreen(
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
 
-    // Grouping: Live matches first, then Upcoming, then Recent
     val liveMatches = remember(matches) { matches.filter { it.isLive } }
     val upcomingMatches = remember(matches) { matches.filter { it.isUpcoming } }
     val recentMatches = remember(matches) { matches.filter { it.isRecent || (!it.isLive && !it.isUpcoming) } }
 
+    // Default to Live if live matches exist, otherwise All so scores are immediately visible
+    var selectedTab by remember(matches.isNotEmpty()) {
+        mutableStateOf(
+            when {
+                liveMatches.isNotEmpty() -> "LIVE"
+                upcomingMatches.isNotEmpty() -> "UPCOMING"
+                recentMatches.isNotEmpty() -> "RECENT"
+                else -> "LIVE"
+            }
+        )
+    }
+
+    val tabMatches = when (selectedTab) {
+        "LIVE" -> liveMatches
+        "UPCOMING" -> upcomingMatches
+        else -> recentMatches
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("cricket_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("cricket_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "లైవ్ క్రికెట్ స్కోర్లు" else "Live Cricket Scores",
+            subtitle = if (isTelugu) "Live Cricket Scores" else "లైవ్ క్రికెట్ స్కోర్లు",
+            leadingIcon = Icons.Default.SportsCricket,
+            onBack = onBack
+        )
+
+        // Top Segmented Tabs: Live / Upcoming / Recent
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                Triple("LIVE", if (isTelugu) "లైవ్ (${liveMatches.size})" else "Live (${liveMatches.size})", true),
+                Triple("UPCOMING", if (isTelugu) "రాబోయేవి (${upcomingMatches.size})" else "Upcoming (${upcomingMatches.size})", false),
+                Triple("RECENT", if (isTelugu) "ఇటీవలి (${recentMatches.size})" else "Recent (${recentMatches.size})", false)
+            ).forEach { (key, label, isLiveTab) ->
+                val isSelected = selectedTab == key
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { selectedTab = key },
+                    shape = RoundedCornerShape(12.dp),
+                    color = when {
+                        isSelected && isLiveTab -> muhurtham.liveGreen
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isSelected && isLiveTab -> muhurtham.liveGreen
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = when {
+                            isSelected && isLiveTab -> Color.White
+                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
 
         // Status & Refresh row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (minutesAgo == 0L) {
-                    Translations.tr("last_updated_at", language) + " " + (if (language == Language.TELUGU) "ఇప్పుడే" else "Just now")
+                    "${Translations.tr("last_updated_at", language)} ${if (isTelugu) "ఇప్పుడే" else "Just now"}"
                 } else {
                     "${Translations.tr("last_updated_at", language)} $minutesAgo ${Translations.tr("cricket_updated_mins", language)}"
                 },
@@ -222,53 +347,57 @@ fun CricketSubScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable { onRefresh() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
                     .testTag("cricket_refresh_btn")
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        color = TempleSaffron,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
-                        tint = TempleSaffron,
-                        modifier = Modifier.size(14.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(13.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = Translations.tr("refresh_btn", language),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = Translations.tr("refresh_btn", language),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TempleSaffron
-                )
             }
         }
 
-        // Info message (e.g. if key is missing or cached fallback shown)
         if (infoMessage != null) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(8.dp),
-                color = TempleGold.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.3f))
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = muhurtham.goldSoftBg,
+                border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.35f))
             ) {
                 Text(
                     text = infoMessage,
                     modifier = Modifier.padding(10.dp),
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -281,16 +410,16 @@ fun CricketSubScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = TempleGold)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (language == Language.TELUGU) "క్రికెట్ స్కోర్లను లోడ్ చేస్తోంది..." else "Fetching live match scores...",
+                        text = if (isTelugu) "క్రికెట్ స్కోర్లను లోడ్ చేస్తోంది..." else "Fetching live match scores...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp
                     )
                 }
             }
-        } else if (matches.isEmpty()) {
+        } else if (tabMatches.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -301,7 +430,7 @@ fun CricketSubScreen(
                     Icon(
                         imageVector = Icons.Default.SportsCricket,
                         contentDescription = null,
-                        tint = TempleGold,
+                        tint = muhurtham.goldAccent,
                         modifier = Modifier.size(48.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -315,37 +444,11 @@ fun CricketSubScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. LIVE MATCHES SECTION
-                if (liveMatches.isNotEmpty()) {
-                    item {
-                        CricketSectionTitle(title = Translations.tr("cricket_live_header", language), isLive = true)
-                    }
-                    items(liveMatches) { match ->
-                        CricketMatchCard(language = language, match = match)
-                    }
-                }
-
-                // 2. UPCOMING MATCHES SECTION
-                if (upcomingMatches.isNotEmpty()) {
-                    item {
-                        CricketSectionTitle(title = Translations.tr("cricket_upcoming_header", language), isLive = false)
-                    }
-                    items(upcomingMatches) { match ->
-                        CricketMatchCard(language = language, match = match)
-                    }
-                }
-
-                // 3. RECENT MATCHES SECTION
-                if (recentMatches.isNotEmpty()) {
-                    item {
-                        CricketSectionTitle(title = Translations.tr("cricket_recent_header", language), isLive = false)
-                    }
-                    items(recentMatches) { match ->
-                        CricketMatchCard(language = language, match = match)
-                    }
+                items(tabMatches, key = { it.id }) { match ->
+                    CricketMatchCard(match = match)
                 }
             }
         }
@@ -353,47 +456,24 @@ fun CricketSubScreen(
 }
 
 @Composable
-private fun CricketSectionTitle(title: String, isLive: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isLive) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(LiveRed)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-        }
-        Text(
-            text = title,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isLive) LiveRed else MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-@Composable
 private fun CricketMatchCard(
-    language: Language,
-    match: com.example.data.model.LiveCricketMatch
+    match: LiveCricketMatch
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cricket_match_${match.id}"),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, if (match.isLive) LiveRed.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (match.isLive) muhurtham.liveGreen.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 1.5.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Header Row: Tournament / MatchType + Badge (LIVE / UPCOMING / RESULT)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,9 +481,10 @@ private fun CricketMatchCard(
             ) {
                 Text(
                     text = match.name.ifBlank { match.tournament },
+                    fontFamily = RobotoFontFamily,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TempleSaffron,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -411,95 +492,108 @@ private fun CricketMatchCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = when {
-                        match.isLive -> LiveRed
-                        match.isUpcoming -> TempleGoldDark
-                        else -> MaterialTheme.colorScheme.surfaceVariant
+                when {
+                    match.isLive -> LiveStatusPill(isLive = true)
+                    match.isUpcoming -> Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = muhurtham.goldSoftBg
+                    ) {
+                        Text(
+                            text = "UPCOMING",
+                            fontFamily = RobotoFontFamily,
+                            color = muhurtham.goldAccent,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
                     }
+                    else -> LiveStatusPill(isLive = false, labelOverride = "RECENT")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Side-by-side scoreboard layout
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = match.getTeam1Name(),
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = match.getTeam1ScoreFormatted().ifBlank { "--" },
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Text(
+                    text = "vs",
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = when {
-                            match.isLive -> "LIVE"
-                            match.isUpcoming -> "UPCOMING"
-                            else -> "RECENT"
-                        },
-                        color = Color.White,
-                        fontSize = 9.sp,
+                        text = match.getTeam2Name(),
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = match.getTeam2ScoreFormatted().ifBlank { "--" },
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Team 1
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = match.getTeam1Name(),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = match.getTeam1ScoreFormatted(),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Team 2
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = match.getTeam2Name(),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = match.getTeam2ScoreFormatted(),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Match Status / Summary Pill
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(10.dp),
+                color = if (match.isLive) muhurtham.auspiciousGreenBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     Text(
-                        text = match.status.ifBlank { if (match.isUpcoming) "Upcoming Match" else "Live match in progress" },
+                        text = match.status.ifBlank { if (match.isUpcoming) "Upcoming Match" else "Match in progress" },
+                        fontFamily = RobotoFontFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (match.isLive) LiveRed else TempleMaroon
+                        color = if (match.isLive) muhurtham.auspiciousGreen else MaterialTheme.colorScheme.primary
                     )
                     if (match.venue.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = match.venue,
+                            fontFamily = RobotoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -512,7 +606,9 @@ private fun CricketMatchCard(
     }
 }
 
-// 3. Horoscope Sub-Screen
+// =========================================================================
+// 3. Daily Horoscope Sub-Screen (Ref Image 3 #9)
+// =========================================================================
 @Composable
 fun HoroscopeSubScreen(
     language: Language,
@@ -521,83 +617,164 @@ fun HoroscopeSubScreen(
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     var activeRasi by remember { mutableStateOf(selectedRasi) }
+    var savedBanner by remember { mutableStateOf(false) }
+
+    val todayFormatted = remember {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale.ENGLISH))
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("horoscope_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("horoscope_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "రాశి ఫలాలు" else "Daily Horoscope",
+            subtitle = if (isTelugu) "Daily Horoscope (Rasi Phalalu)" else "రాశి ఫలాలు",
+            leadingIcon = Icons.Default.Star,
+            onBack = onBack
+        )
 
-        // Rasi selector pills
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(RasiData.allRasis) { rasi ->
-                val isSel = rasi.id == activeRasi.id
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isSel) TempleMaroon else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, if (isSel) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { activeRasi = rasi }
-                ) {
-                    Text(
-                        text = "${rasi.symbol} ${if (language == Language.TELUGU) rasi.nameTe else rasi.nameEn}",
-                        color = if (isSel) TempleGoldLight else MaterialTheme.colorScheme.onSurface,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-
-        // Active Rasi Details Card
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // 4 x 3 Rasi Selector Grid
+            item {
+                val rows = remember { RasiData.allRasis.chunked(4) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { rasi ->
+                                val isSel = rasi.id == activeRasi.id
+                                val tileBg = when {
+                                    isSel && muhurtham.isDark -> MaterialTheme.colorScheme.primary
+                                    isSel -> muhurtham.goldSoftBg
+                                    else -> MaterialTheme.colorScheme.surface
+                                }
+                                val tileBorder = when {
+                                    isSel && muhurtham.isDark -> MaterialTheme.colorScheme.primary
+                                    isSel -> muhurtham.goldAccent
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                }
+                                val titleColor = when {
+                                    isSel && muhurtham.isDark -> MaterialTheme.colorScheme.onPrimary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                                val subColor = when {
+                                    isSel && muhurtham.isDark -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            activeRasi = rasi
+                                            savedBanner = false
+                                        },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = tileBg,
+                                    border = BorderStroke(if (isSel) 1.5.dp else 1.dp, tileBorder)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(text = rasi.symbol, fontSize = 22.sp)
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = rasi.nameTe,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = titleColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = rasi.nameEn,
+                                            fontFamily = RobotoFontFamily,
+                                            fontSize = 9.sp,
+                                            color = subColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Detailed Active Rasi Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.5.dp, TempleGold)
+                    border = BorderStroke(1.5.dp, muhurtham.goldAccent.copy(alpha = 0.65f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (muhurtham.isDark) 0.dp else 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = activeRasi.symbol, fontSize = 36.sp)
+                            Surface(
+                                shape = CircleShape,
+                                color = muhurtham.goldSoftBg,
+                                border = BorderStroke(1.5.dp, muhurtham.goldAccent),
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(text = activeRasi.symbol, fontSize = 28.sp)
+                                }
+                            }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (language == Language.TELUGU) activeRasi.nameTe else activeRasi.nameEn,
-                                    fontSize = 20.sp,
+                                    text = "${activeRasi.nameTe} (${activeRasi.nameEn}) రాశి ఫలాలు",
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = muhurtham.goldAccent
                                 )
                                 Text(
-                                    text = "${if (language == Language.TELUGU) activeRasi.rulingPlanetTe else activeRasi.rulingPlanetEn} • ${if (language == Language.TELUGU) activeRasi.elementTe else activeRasi.elementEn}",
+                                    text = todayFormatted,
+                                    fontFamily = RobotoFontFamily,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${if (isTelugu) activeRasi.rulingPlanetTe else activeRasi.rulingPlanetEn} • ${if (isTelugu) activeRasi.elementTe else activeRasi.elementEn}",
                                     fontSize = 12.sp,
-                                    color = TempleSaffron
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = if (language == Language.TELUGU) "ఈ రోజు రాశిఫలం" else "Today's Prediction",
+                            text = if (isTelugu) "ఈ రోజు రాశిఫలం" else "Today's Prediction",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TempleMaroon
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (language == Language.TELUGU) activeRasi.todayPredictionTe else activeRasi.todayPredictionEn,
+                            text = if (isTelugu) activeRasi.todayPredictionTe else activeRasi.todayPredictionEn,
                             fontSize = 13.sp,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -606,14 +783,14 @@ fun HoroscopeSubScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = if (language == Language.TELUGU) "వారఫలం" else "Weekly Overview",
+                            text = if (isTelugu) "వారఫలం" else "Weekly Overview",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TempleMaroon
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (language == Language.TELUGU) activeRasi.weeklyPredictionTe else activeRasi.weeklyPredictionEn,
+                            text = if (isTelugu) activeRasi.weeklyPredictionTe else activeRasi.weeklyPredictionEn,
                             fontSize = 13.sp,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -624,7 +801,8 @@ fun HoroscopeSubScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = TempleGold.copy(alpha = 0.15f),
+                                color = muhurtham.goldSoftBg,
+                                border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
@@ -635,16 +813,18 @@ fun HoroscopeSubScreen(
                                     )
                                     Text(
                                         text = "${activeRasi.luckyNumber}",
-                                        fontSize = 18.sp,
+                                        fontFamily = RobotoFontFamily,
+                                        fontSize = 19.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TempleGold
+                                        color = muhurtham.goldAccent
                                     )
                                 }
                             }
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = TempleSaffron.copy(alpha = 0.15f),
+                                color = muhurtham.softMintBg,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
@@ -654,10 +834,10 @@ fun HoroscopeSubScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = if (language == Language.TELUGU) activeRasi.luckyColorTe else activeRasi.luckyColorEn,
+                                        text = if (isTelugu) activeRasi.luckyColorTe else activeRasi.luckyColorEn,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TempleSaffron
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -665,16 +845,56 @@ fun HoroscopeSubScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Button(
-                            onClick = { onSelectRasi(activeRasi) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = TempleMaroon),
-                            shape = RoundedCornerShape(10.dp)
+                        // Share Horoscope CTA
+                        ShubhodayaPrimaryCtaButton(
+                            primaryLabel = "రాశి ఫలాలు పంచుకోండి",
+                            secondaryLabel = "Share Horoscope",
+                            leadingIcon = Icons.Default.Share,
+                            onClick = {
+                                val text = buildString {
+                                    append("${activeRasi.symbol} ${activeRasi.nameTe} (${activeRasi.nameEn}) రాశి ఫలాలు\n")
+                                    append("$todayFormatted\n\n")
+                                    append(if (isTelugu) activeRasi.todayPredictionTe else activeRasi.todayPredictionEn)
+                                    append("\n\n${Translations.tr("lucky_num", language)}: ${activeRasi.luckyNumber}")
+                                    append(" | ${Translations.tr("lucky_color", language)}: ${if (isTelugu) activeRasi.luckyColorTe else activeRasi.luckyColorEn}")
+                                    append("\n— శుభోదయం (Shubhodaya)")
+                                }
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Share Horoscope"))
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                onSelectRasi(activeRasi)
+                                savedBanner = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                         ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (language == Language.TELUGU) "ఈ రాశిని డిఫాల్ట్‌గా ఉంచు" else "Set as My Rasi",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
+                                text = if (savedBanner) {
+                                    if (isTelugu) "మీ డిఫాల్ట్ రాశిగా సేవ్ చేయబడింది ✓" else "Saved as Your Default Rasi ✓"
+                                } else {
+                                    if (isTelugu) "ఈ రాశిని నా డిఫాల్ట్‌గా ఉంచు" else "Set as My Default Rasi"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -684,7 +904,9 @@ fun HoroscopeSubScreen(
     }
 }
 
-// 4. AI Pandit Sub-Screen
+// =========================================================================
+// 4. AI Vedic Pandit Sub-Screen (Ref Image 3 #10)
+// =========================================================================
 @Composable
 fun AiPanditSubScreen(
     language: Language,
@@ -694,42 +916,33 @@ fun AiPanditSubScreen(
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     var inputText by remember { mutableStateOf("") }
 
-    val quickPrompts = if (language == Language.TELUGU) {
+    val quickPrompts = remember {
         listOf(
-            "ఈ రోజు మంచి ముహూర్తం ఏమిటి?",
-            "ఏకాదశి ఉపవాస నియమాలు ఏమిటి?",
-            "నా రాశి ఫలితాలు ఎలా ఉన్నాయి?",
-            "కార్తీక దీపోత్సవ విశిష్టత ఏమిటి?"
-        )
-    } else {
-        listOf(
-            "What is today's best Muhurtham?",
-            "What are Ekadashi fasting rules?",
-            "How is my horoscope today?",
-            "Significance of Karthika Deepam?"
+            Pair("ఈ రోజు పంచాంగం ఏమిటి?", "What is today's Panchangam?"),
+            Pair("వివాహ ముహూర్తం ఎలా తెలుసుకోవాలి?", "How to find marriage muhurtham?"),
+            Pair("కార్తీక మాసం ప్రత్యేకత ఏమిటి?", "Significance of Karthika Masam?"),
+            Pair("రాహు కాలం ఎందుకు తప్పించుకోవాలి?", "Why should we avoid Rahu Kalam?")
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("ai_pandit_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("ai_pandit_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "AI వేద పండితుడు" else "AI Vedic Pandit",
+            subtitle = if (isTelugu) "AI Vedic Pandit" else "AI వేద పండితుడు",
+            leadingIcon = Icons.Default.AutoAwesome,
+            onBack = onBack
+        )
 
-        // Subtitle banner
-        Surface(color = TempleMaroonDark, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = Translations.tr("ai_pandit_subtitle", language),
-                color = TempleGoldLight,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
-        }
-
-        // Messages list
+        // Messages & Quick Prompts
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -737,21 +950,88 @@ fun AiPanditSubScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Intro + 2x2 Quick Prompt Cards
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isTelugu) {
+                            "పంచాంగం, పండుగలు, ముహూర్తాలు, వాస్తు, ఆధ్యాత్మిక ప్రశ్నలకు తెలుగులో సమాధానం పొందండి."
+                        } else {
+                            Translations.tr("ai_pandit_subtitle", language)
+                        },
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = "తక్షణ ప్రశ్నలు / Quick Prompts",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    quickPrompts.chunked(2).forEach { pairRow ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            pairRow.forEach { (te, en) ->
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onSendMessage(if (isTelugu) te else en) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            text = te,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            lineHeight = 16.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = en,
+                                            fontFamily = RobotoFontFamily,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            lineHeight = 14.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             items(messages) { msg ->
                 val isUser = msg.isUser
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+                    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                    verticalAlignment = Alignment.Top
                 ) {
                     if (!isUser) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(TempleMaroon),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = CircleShape,
+                            color = muhurtham.goldSoftBg,
+                            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.6f))
                         ) {
-                            Text(text = "🕉", fontSize = 16.sp)
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = muhurtham.goldAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -764,17 +1044,24 @@ fun AiPanditSubScreen(
                             bottomEnd = if (isUser) 4.dp else 16.dp
                         ),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isUser) TempleMaroon else MaterialTheme.colorScheme.surface
+                            containerColor = if (isUser) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
                         ),
-                        border = BorderStroke(1.dp, if (isUser) TempleMaroon else TempleGold.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(0.85f)
+                        border = BorderStroke(
+                            1.dp,
+                            if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth(0.84f)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
                                 text = msg.text,
-                                color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
-                                lineHeight = 19.sp
+                                lineHeight = 20.sp
                             )
                         }
                     }
@@ -784,104 +1071,89 @@ fun AiPanditSubScreen(
             if (isThinking) {
                 item {
                     Row(
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
-                            color = TempleGold,
+                            color = MaterialTheme.colorScheme.primary,
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (language == Language.TELUGU) "AI పండిట్ ఆలోచిస్తున్నారు..." else "Pandit is consulting sacred texts...",
+                            text = if (isTelugu) "AI వేద పండితుడు సమాధానం సిద్ధం చేస్తున్నారు..." else "Vedic Pandit is preparing your answer...",
                             fontSize = 12.sp,
-                            color = TempleSaffron
+                            color = muhurtham.goldAccent,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
         }
 
-        // Quick prompt chips
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        // Chat Input Bar
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            items(quickPrompts) { prompt ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = TempleGold.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.5f)),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = {
+                        Text(
+                            text = if (isTelugu) "మీ ప్రశ్నను టైప్ చేయండి..." else Translations.tr("ai_pandit_placeholder", language),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onSendMessage(prompt) }
+                        .weight(1f)
+                        .testTag("ai_pandit_input"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    ),
+                    maxLines = 2
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = {
+                        if (inputText.isNotBlank()) {
+                            onSendMessage(inputText)
+                            inputText = ""
+                        }
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .testTag("ai_pandit_send_btn")
                 ) {
-                    Text(
-                        text = prompt,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Send",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-            }
-        }
-
-        // Input bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = inputText,
-                onValueChange = { inputText = it },
-                placeholder = {
-                    Text(
-                        text = Translations.tr("ai_pandit_placeholder", language),
-                        fontSize = 12.sp
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("ai_pandit_input"),
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TempleGold,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                ),
-                maxLines = 2
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            IconButton(
-                onClick = {
-                    if (inputText.isNotBlank()) {
-                        onSendMessage(inputText)
-                        inputText = ""
-                    }
-                },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(TempleMaroon)
-                    .testTag("ai_pandit_send_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Send",
-                    tint = TempleGoldLight,
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
     }
 }
 
-// 5. Festivals Sub-Screen (Grouped by month with Next Festival Countdown)
+// =========================================================================
+// 5. Telugu Festival Calendar Sub-Screen (Ref Image 3 #8)
+// =========================================================================
 @Composable
 fun FestivalsSubScreen(
     language: Language,
@@ -891,11 +1163,13 @@ fun FestivalsSubScreen(
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     val today = remember { LocalDate.now() }
     var showVrats by remember { mutableStateOf(false) }
     var showPastFestivals by remember { mutableStateOf(false) }
+    var rangeFilter by remember { mutableStateOf("ALL_14M") } // "THIS_MONTH" or "ALL_14M"
 
-    // Rolling 14 months of festivals calculated for the user's city
     val allFestivals = remember(selectedCity, today) {
         FestivalCalendar.forRolling14Months(context, today, selectedCity.latitude, selectedCity.longitude)
     }
@@ -904,8 +1178,13 @@ fun FestivalsSubScreen(
         allFestivals.filter { showVrats || it.isMajor }
     }
 
-    val upcomingFestivals = remember(filteredFestivals, today) {
-        filteredFestivals.filter { !it.date.isBefore(today) }
+    val upcomingFestivals = remember(filteredFestivals, today, rangeFilter) {
+        filteredFestivals.filter { fest ->
+            !fest.date.isBefore(today) && (
+                rangeFilter == "ALL_14M" ||
+                    (fest.date.year == today.year && fest.date.month == today.month)
+                )
+        }
     }
 
     val pastFestivals = remember(filteredFestivals, today) {
@@ -916,7 +1195,6 @@ fun FestivalsSubScreen(
         allFestivals.firstOrNull { it.isMajor && !it.date.isBefore(today) }
     }
 
-    // Group upcoming festivals by month
     val groupedUpcoming = remember(upcomingFestivals, language) {
         upcomingFestivals.groupBy {
             if (language == Language.TELUGU) it.monthGroupTe else it.monthGroupEn
@@ -926,157 +1204,263 @@ fun FestivalsSubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("festivals_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("festivals_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "తెలుగు పండుగల క్యాలెండర్" else "Telugu Festival Calendar",
+            subtitle = if (isTelugu) "Telugu Festival Calendar" else "తెలుగు పండుగల క్యాలెండర్",
+            leadingIcon = Icons.Default.CalendarMonth,
+            onBack = onBack
+        )
 
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Hero Countdown Card for Next Festival
-            if (nextFestival != null) item {
-                val daysLeft = nextFestival.getDaysLeft(today)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("next_festival_countdown_card"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                ) {
-                    Column(
+            // Hero Upcoming Festival Card
+            if (nextFestival != null) {
+                item {
+                    val daysLeft = nextFestival.getDaysLeft(today)
+                    val countdownText = when {
+                        daysLeft <= 0 -> Translations.tr("countdown_today", language)
+                        daysLeft == 1L -> Translations.tr("countdown_tomorrow", language)
+                        else -> "$daysLeft ${Translations.tr("countdown_days", language)}"
+                    }
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp)
+                            .testTag("next_festival_countdown_card"),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                        border = BorderStroke(1.2.dp, muhurtham.goldAccent.copy(alpha = 0.5f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = if (muhurtham.isDark) {
+                                            listOf(Color(0xFF1A2838), Color(0xFF103130))
+                                        } else {
+                                            listOf(Color(0xFFFFF7E6), Color(0xFFFDEBD0))
+                                        }
+                                    )
+                                )
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                GlowingDiyaArt(modifier = Modifier.size(84.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (isTelugu) "రాబోయే పండుగ" else "Next Upcoming Festival",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = muhurtham.goldAccent
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        ) {
+                                            Text(
+                                                text = countdownText,
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = if (isTelugu) nextFestival.nameTe else nextFestival.nameEn,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (isTelugu) nextFestival.nameEn else nextFestival.nameTe,
+                                        fontFamily = RobotoFontFamily,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                    ) {
+                                        Text(
+                                            text = "${nextFestival.dateString} • ${if (isTelugu) nextFestival.tithiTe else nextFestival.tithiEn}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+
+                                    if (nextFestival.isVerified) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = muhurtham.auspiciousGreenBg,
+                                            border = BorderStroke(1.dp, muhurtham.auspiciousGreenBorder),
+                                            modifier = Modifier.testTag("festival_verified_${nextFestival.id}")
+                                        ) {
+                                            Text(
+                                                text = "✓ ${Translations.tr("festival_verified", language)}",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = muhurtham.auspiciousGreen,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Range Filter Pills + Vrats Toggle
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Triple("THIS_MONTH", "ఈ నెల", "This Month"),
+                            Triple("ALL_14M", "రాబోయే 14 నెలలు", "Next 14 Months")
+                        ).forEach { (key, te, en) ->
+                            val isSelected = rangeFilter == key
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { rangeFilter = key },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = te,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = en,
+                                        fontFamily = RobotoFontFamily,
+                                        fontSize = 10.sp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (language == Language.TELUGU) "రాబోయే ప్రధాన పర్వదినం" else "Upcoming Major Festival",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                text = Translations.tr("festival_show_vrats", language),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
                             )
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondary
-                            ) {
-                                val countdownText = when {
-                                    daysLeft <= 0 -> Translations.tr("countdown_today", language)
-                                    daysLeft == 1L -> Translations.tr("countdown_tomorrow", language)
-                                    else -> "$daysLeft ${Translations.tr("countdown_days", language)}"
-                                }
-                                Text(
-                                    text = countdownText,
-                                    color = MaterialTheme.colorScheme.onSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                            Switch(
+                                checked = showVrats,
+                                onCheckedChange = { showVrats = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier.testTag("festival_show_vrats")
+                            )
                         }
+                    }
+                }
+            }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
+            if (groupedUpcoming.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
-                            text = if (language == Language.TELUGU) nextFestival.nameTe else nextFestival.nameEn,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Text(
-                            text = "${nextFestival.dateString} • ${if (language == Language.TELUGU) nextFestival.tithiTe else nextFestival.tithiEn}",
+                            text = if (isTelugu) "ఈ నెలలో మరిన్ని ప్రధాన పండుగలు లేవు. 14 నెలల క్యాలెండర్ చూడండి." else "No remaining festivals this month. Switch to Next 14 Months.",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        if (nextFestival.isVerified) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = TempleGold.copy(alpha = 0.25f),
-                                border = BorderStroke(1.dp, TempleGold),
-                                modifier = Modifier.testTag("festival_verified_${nextFestival.id}")
-                            ) {
-                                Text(
-                                    text = "✓ ${Translations.tr("festival_verified", language)}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TempleGoldLight,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = if (language == Language.TELUGU) nextFestival.descriptionTe else nextFestival.descriptionEn,
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.8f),
-                            lineHeight = 17.sp
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(20.dp)
                         )
                     }
                 }
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = Translations.tr("festival_show_vrats", language),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = showVrats,
-                        onCheckedChange = { showVrats = it },
-                        colors = SwitchDefaults.colors(checkedThumbColor = TempleGold, checkedTrackColor = TempleMaroon),
-                        modifier = Modifier.testTag("festival_show_vrats")
-                    )
-                }
-            }
-
-            // Month grouped list of upcoming festivals
+            // Month-grouped Upcoming Festivals
             groupedUpcoming.forEach { (monthLabel, festivalsInMonth) ->
                 item {
                     Text(
                         text = monthLabel,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TempleMaroon,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                     )
                 }
 
-                items(festivalsInMonth) { festival ->
+                items(festivalsInMonth, key = { it.id }) { festival ->
                     FestivalCardItem(festival = festival, language = language, isPast = false)
                 }
             }
 
-            // Collapsed Past Festivals Section at bottom
+            // Collapsible Past Festivals
             if (pastFestivals.isNotEmpty()) {
                 item {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { showPastFestivals = !showPastFestivals }
                             .testTag("toggle_past_festivals"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                        border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.3f))
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1086,29 +1470,27 @@ fun FestivalsSubScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (language == Language.TELUGU)
-                                    "గత పండుగలు (${pastFestivals.size})"
-                                else
-                                    "Past Festivals (${pastFestivals.size})",
+                                text = if (isTelugu) "గత పండుగలు (${pastFestivals.size})" else "Past Festivals (${pastFestivals.size})",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (showPastFestivals)
-                                    (if (language == Language.TELUGU) "దాచు ▲" else "Hide ▲")
-                                else
-                                    (if (language == Language.TELUGU) "చూపించు ▼" else "Show ▼"),
+                                text = if (showPastFestivals) {
+                                    if (isTelugu) "దాచు ▲" else "Hide ▲"
+                                } else {
+                                    if (isTelugu) "చూపించు ▼" else "Show ▼"
+                                },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TempleMaroon
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
                 }
 
                 if (showPastFestivals) {
-                    items(pastFestivals) { festival ->
+                    items(pastFestivals, key = { "past_${it.id}" }) { festival ->
                         FestivalCardItem(festival = festival, language = language, isPast = true)
                     }
                 }
@@ -1123,110 +1505,144 @@ private fun FestivalCardItem(
     language: Language,
     isPast: Boolean = false
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+    val shortMonth = remember(festival.date, isTelugu) {
+        if (isTelugu) {
+            listOf("జన", "ఫిబ్ర", "మార్చి", "ఏప్రి", "మే", "జూన్", "జూలై", "ఆగ", "సెప్టె", "అక్టో", "నవం", "డిసెం")[festival.date.monthValue - 1]
+        } else {
+            festival.date.month.name.take(3)
+        }
+    }
+    val dayNumber = String.format(Locale.US, "%02d", festival.date.dayOfMonth)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("festival_card_${festival.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast) MaterialTheme.colorScheme.surface.copy(alpha = 0.75f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isPast) MaterialTheme.colorScheme.surface.copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface
         ),
-        border = BorderStroke(1.dp, TempleGold.copy(alpha = if (isPast) 0.2f else 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPast) 0.dp else 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPast || muhurtham.isDark) 0.dp else 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            // Compact Date Tile Badge
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (isPast) MaterialTheme.colorScheme.surfaceVariant else muhurtham.goldSoftBg,
+                border = BorderStroke(1.dp, if (isPast) MaterialTheme.colorScheme.outlineVariant else muhurtham.goldAccent.copy(alpha = 0.45f)),
+                modifier = Modifier.width(54.dp)
             ) {
-                Text(
-                    text = if (language == Language.TELUGU) festival.nameTe else festival.nameEn,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = TempleGold.copy(alpha = 0.15f)
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = festival.dateString,
-                        color = TempleGoldDark,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = if (language == Language.TELUGU) festival.tithiTe else festival.tithiEn,
-                fontSize = 12.sp,
-                color = TempleSaffron,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            if (festival.isVerified) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = TempleGold.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, TempleGold),
-                    modifier = Modifier.testTag("festival_verified_${festival.id}")
-                ) {
-                    Text(
-                        text = "✓ ${Translations.tr("festival_verified", language)}",
+                        text = shortMonth,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TempleGoldDark,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else muhurtham.goldAccent
+                    )
+                    Text(
+                        text = dayNumber,
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
-            val note = if (language == Language.TELUGU) festival.noteTe else festival.noteEn
-            if (note.isNotBlank()) {
-                Text(
-                    text = note,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = if (language == Language.TELUGU) festival.descriptionTe else festival.descriptionEn,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (festival.ritualsTe.isNotBlank() || festival.ritualsEn.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.fillMaxWidth()
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "విశిష్ట పూజ: ${if (language == Language.TELUGU) festival.ritualsTe else festival.ritualsEn}",
-                        fontSize = 11.sp,
+                        text = if (isTelugu) festival.nameTe else festival.nameEn,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(8.dp)
+                        modifier = Modifier.weight(1f)
                     )
+                    if (festival.isVerified) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = muhurtham.auspiciousGreenBg,
+                            modifier = Modifier.testTag("festival_verified_${festival.id}")
+                        ) {
+                            Text(
+                                text = "✓ ${Translations.tr("festival_verified", language)}",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = muhurtham.auspiciousGreen,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "${if (isTelugu) festival.nameEn else festival.nameTe} • ${if (isTelugu) festival.tithiTe else festival.tithiEn}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
+                )
+
+                val note = if (isTelugu) festival.noteTe else festival.noteEn
+                if (note.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = note,
+                        fontSize = 11.sp,
+                        color = muhurtham.goldAccent,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = if (isTelugu) festival.descriptionTe else festival.descriptionEn,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (festival.ritualsTe.isNotBlank() || festival.ritualsEn.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "${if (isTelugu) "విశిష్ట పూజ" else "Rituals"}: ${if (isTelugu) festival.ritualsTe else festival.ritualsEn}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** One step of the "add widget" guide: a small phone drawing beside the step's text. */
+// =========================================================================
+// Helper: Widget How-To Step
+// =========================================================================
 @Composable
 private fun WidgetHowToStep(
     number: Int,
@@ -1234,13 +1650,14 @@ private fun WidgetHowToStep(
     description: String,
     illustration: @Composable () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(width = 54.dp, height = 84.dp)
+                .size(width = 54.dp, height = 80.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(2.dp, TempleGold.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+                .border(1.5.dp, muhurtham.goldAccent.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             illustration()
@@ -1264,7 +1681,9 @@ private fun WidgetHowToStep(
     }
 }
 
-// 6. Settings Sub-Screen
+// =========================================================================
+// 6. Settings Sub-Screen (Ref Image 4 #19)
+// =========================================================================
 @Composable
 fun SettingsSubScreen(
     language: Language,
@@ -1289,6 +1708,26 @@ fun SettingsSubScreen(
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+    val context = LocalContext.current
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* Permission result handled gracefully by OS notification channel */ }
+
+    fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     var showCityDialog by remember { mutableStateOf(false) }
     var showRasiDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -1299,29 +1738,43 @@ fun SettingsSubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("settings_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("settings_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "సెట్టింగ్స్ / Settings" else "Settings / సెట్టింగ్స్",
+            leadingIcon = Icons.Default.Settings,
+            onBack = onBack
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Language Selection
+            // Card 1: Language, City, Rasi, and 3-Column Theme Selector
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Translate, contentDescription = null, tint = TempleMaroon)
-                            Spacer(modifier = Modifier.width(8.dp))
+                        // Language Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Translate,
+                                contentDescription = null,
+                                tint = muhurtham.goldAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = Translations.tr("setting_language", language),
-                                fontSize = 15.sp,
+                                text = "భాష / Language",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -1330,7 +1783,7 @@ fun SettingsSubScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (language == Language.TELUGU) TempleMaroon else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (language == Language.TELUGU) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
@@ -1338,18 +1791,17 @@ fun SettingsSubScreen(
                                     .testTag("setting_lang_te")
                             ) {
                                 Text(
-                                    text = "తెలుగు (Default)",
+                                    text = "తెలుగు (Telugu)",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (language == Language.TELUGU) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    color = if (language == Language.TELUGU) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(vertical = 10.dp)
                                 )
                             }
-
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (language == Language.ENGLISH) TempleMaroon else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (language == Language.ENGLISH) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
@@ -1358,155 +1810,200 @@ fun SettingsSubScreen(
                             ) {
                                 Text(
                                     text = "English",
+                                    fontFamily = RobotoFontFamily,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (language == Language.ENGLISH) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    color = if (language == Language.ENGLISH) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(vertical = 10.dp)
                                 )
                             }
                         }
-                    }
-                }
-            }
 
-            // Theme Mode Selection
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // City Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showCityDialog = true }
+                                .padding(vertical = 13.dp)
+                                .testTag("setting_city_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = muhurtham.goldAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "నగరం / City",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (isTelugu) selectedCity.nameTe else selectedCity.nameEn,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Rasi Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showRasiDialog = true }
+                                .padding(vertical = 13.dp)
+                                .testTag("setting_rasi_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = selectedRasi.symbol, fontSize = 20.sp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "రాశి / Rasi (Zodiac)",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${selectedRasi.nameTe} (${selectedRasi.nameEn})",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // 3-Column Theme Selector Tiles
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DarkMode, contentDescription = null, tint = TempleMaroon)
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Default.DarkMode,
+                                contentDescription = null,
+                                tint = muhurtham.goldAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = Translations.tr("setting_theme", language),
-                                fontSize = 15.sp,
+                                text = "థీమ్ / Theme",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-
                         Spacer(modifier = Modifier.height(10.dp))
-
-                        listOf(
-                            Triple(ThemeMode.SYSTEM, Translations.tr("theme_system", language), "setting_theme_system"),
-                            Triple(ThemeMode.LIGHT, Translations.tr("theme_light", language), "setting_theme_light"),
-                            Triple(ThemeMode.DARK, Translations.tr("theme_dark", language), "setting_theme_dark")
-                        ).forEach { (mode, label, tag) ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onThemeModeChange(mode) }
-                                    .padding(vertical = 4.dp)
-                                    .testTag(tag),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = themeMode == mode,
-                                    onClick = { onThemeModeChange(mode) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            data class ThemeOption(
+                                val mode: ThemeMode,
+                                val te: String,
+                                val en: String,
+                                val icon: ImageVector,
+                                val tag: String
+                            )
+                            listOf(
+                                ThemeOption(ThemeMode.LIGHT, "లైట్", "Light", Icons.Default.LightMode, "setting_theme_light"),
+                                ThemeOption(ThemeMode.DARK, "డార్క్", "Dark", Icons.Default.DarkMode, "setting_theme_dark"),
+                                ThemeOption(ThemeMode.SYSTEM, "సిస్టమ్", "System", Icons.Default.SettingsBrightness, "setting_theme_system")
+                            ).forEach { opt ->
+                                val isSelected = themeMode == opt.mode
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onThemeModeChange(opt.mode) }
+                                        .testTag(opt.tag),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = when {
+                                        isSelected && muhurtham.isDark -> MaterialTheme.colorScheme.primaryContainer
+                                        isSelected -> muhurtham.goldSoftBg
+                                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.6.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            if (muhurtham.isDark) MaterialTheme.colorScheme.primary else muhurtham.goldAccent
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            imageVector = opt.icon,
+                                            contentDescription = opt.en,
+                                            tint = if (isSelected) {
+                                                if (muhurtham.isDark) MaterialTheme.colorScheme.primary else muhurtham.goldAccent
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = opt.te,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = opt.en,
+                                            fontFamily = RobotoFontFamily,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Location / City Setting
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showCityDialog = true }
-                        .testTag("setting_city_row"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = TempleSaffron)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = Translations.tr("setting_city", language),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (language == Language.TELUGU) selectedCity.nameTe else selectedCity.nameEn,
-                                    fontSize = 12.sp,
-                                    color = TempleGold
-                                )
-                            }
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // Zodiac Sign Setting
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showRasiDialog = true }
-                        .testTag("setting_rasi_row"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = selectedRasi.symbol, fontSize = 24.sp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = Translations.tr("setting_rasi", language),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (language == Language.TELUGU) selectedRasi.nameTe else selectedRasi.nameEn,
-                                    fontSize = 12.sp,
-                                    color = TempleGold
-                                )
-                            }
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // Notifications Card (Morning Panchang, Rahu Kalam, Festival)
+            // Card 2: Notifications & Reminders
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -1515,32 +2012,43 @@ fun SettingsSubScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Notifications, contentDescription = null, tint = TempleMaroon)
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = null,
+                                    tint = muhurtham.goldAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = Translations.tr("setting_notifications", language),
-                                    fontSize = 15.sp,
+                                    text = "నోటిఫికేషన్ అలర్ట్స్ / Notifications",
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Switch(
                                 checked = notificationsEnabled,
-                                onCheckedChange = onNotificationsToggle,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) ensureNotificationPermission()
+                                    onNotificationsToggle(enabled)
+                                },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = TempleGold,
-                                    checkedTrackColor = TempleMaroon
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier.testTag("setting_notifications_switch")
                             )
                         }
 
                         if (notificationsEnabled) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // 1. Morning Panchang Notification
+                            // Morning Panchangam & Horoscope Reminder (WorkManager)
+                            val displayMorningTime = remember(morningNotifTime) {
+                                com.example.services.DailyMorningReminderScheduler.formatDisplayTime(morningNotifTime)
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1548,50 +2056,60 @@ fun SettingsSubScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = Translations.tr("setting_morning_notif", language),
+                                        text = if (isTelugu) "ఉదయం పంచాంగం & రాశి ఫలాలు" else "Daily Panchangam & Horoscope",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = Translations.tr("setting_morning_notif_desc", language),
+                                        text = if (morningNotifEnabled) {
+                                            if (isTelugu) "ప్రతిరోజూ $displayMorningTime కి రిమైండర్ షెడ్యూల్ చేయబడింది"
+                                            else "Scheduled daily at $displayMorningTime"
+                                        } else {
+                                            Translations.tr("setting_morning_notif_desc", language)
+                                        },
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                if (morningNotifEnabled) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = muhurtham.goldSoftBg,
+                                        border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .padding(end = 8.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showTimePicker = true }
+                                            .testTag("setting_morning_time_chip")
+                                    ) {
+                                        Text(
+                                            text = displayMorningTime,
+                                            fontFamily = RobotoFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = muhurtham.goldAccent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
                                 Switch(
                                     checked = morningNotifEnabled,
-                                    onCheckedChange = onMorningNotifToggle,
-                                    colors = SwitchDefaults.colors(checkedThumbColor = TempleGold, checkedTrackColor = TempleMaroon)
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        onMorningNotifToggle(enabled)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    modifier = Modifier.testTag("setting_morning_notif_switch")
                                 )
-                            }
-
-                            if (morningNotifEnabled) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showTimePicker = true }
-                                        .padding(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${Translations.tr("setting_morning_time", language)}: $morningNotifTime AM",
-                                        fontSize = 12.sp,
-                                        color = TempleSaffron,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (language == Language.TELUGU) "మార్చు" else "Change",
-                                        fontSize = 11.sp,
-                                        color = TempleGold
-                                    )
-                                }
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // 2. Rahu Kalam 15-minute Reminder
+                            // Rahu Kalam
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1613,13 +2131,16 @@ fun SettingsSubScreen(
                                 Switch(
                                     checked = rahuReminderEnabled,
                                     onCheckedChange = onRahuReminderToggle,
-                                    colors = SwitchDefaults.colors(checkedThumbColor = TempleGold, checkedTrackColor = TempleMaroon)
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    )
                                 )
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // 3. Festival Eve Reminder
+                            // Festival Reminder
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1641,72 +2162,43 @@ fun SettingsSubScreen(
                                 Switch(
                                     checked = festivalReminderEnabled,
                                     onCheckedChange = onFestivalReminderToggle,
-                                    colors = SwitchDefaults.colors(checkedThumbColor = TempleGold, checkedTrackColor = TempleMaroon)
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    )
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                            // Test Notification buttons
+                            // Test Notification Buttons
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = TempleGold.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onTestNotification("MORNING") }
-                                ) {
-                                    Text(
-                                        text = "Test Morning",
-                                        modifier = Modifier.padding(vertical = 6.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = TempleSaffron.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, TempleSaffron.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onTestNotification("RAHU") }
-                                ) {
-                                    Text(
-                                        text = "Test Rahu",
-                                        modifier = Modifier.padding(vertical = 6.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = TempleMaroon.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, TempleMaroon.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onTestNotification("FESTIVAL") }
-                                ) {
-                                    Text(
-                                        text = "Test Festival",
-                                        modifier = Modifier.padding(vertical = 6.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                listOf(
+                                    Pair("MORNING", if (isTelugu) "టెస్ట్ ఉదయం" else "Test Morning"),
+                                    Pair("RAHU", if (isTelugu) "టెస్ట్ రాహు" else "Test Rahu"),
+                                    Pair("FESTIVAL", if (isTelugu) "టెస్ట్ పండుగ" else "Test Festival")
+                                ).forEach { (type, label) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { onTestNotification(type) }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1714,126 +2206,56 @@ fun SettingsSubScreen(
                 }
             }
 
-            // Add Home-Screen Widget Instructions
+            // Card 3: Widget, Privacy Policy, About
             item {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showWidgetDialog = true }
-                        .testTag("setting_add_widget_btn"),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Widgets, contentDescription = null, tint = TempleSaffron)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = Translations.tr("setting_add_widget", language),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        SettingsLinkRow(
+                            icon = Icons.Default.Widgets,
+                            title = Translations.tr("setting_add_widget", language),
+                            testTag = "setting_add_widget_btn",
+                            onClick = { showWidgetDialog = true }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsLinkRow(
+                            icon = Icons.Default.Security,
+                            title = Translations.tr("setting_privacy", language),
+                            testTag = "setting_privacy_policy_btn",
+                            onClick = { showPrivacyDialog = true }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsLinkRow(
+                            icon = Icons.Default.AutoAwesome,
+                            title = Translations.tr("setting_about", language),
+                            testTag = "setting_about_btn",
+                            onClick = { showAboutDialog = true }
+                        )
                     }
                 }
             }
 
-            // Privacy Policy Link
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showPrivacyDialog = true }
-                        .testTag("setting_privacy_policy_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = TempleMaroon)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = Translations.tr("setting_privacy", language),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // About Shubhodaya & Disclaimers Link
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showAboutDialog = true }
-                        .testTag("setting_about_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = TempleGold)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = Translations.tr("setting_about", language),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            // App Version Info
+            // Footer Version
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "శుభోదయ • Shubhodaya",
+                        text = "శుభోదయం • Shubhodaya",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TempleGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = Translations.tr("app_version", language),
+                        fontFamily = RobotoFontFamily,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1842,42 +2264,13 @@ fun SettingsSubScreen(
         }
     }
 
-    // City Selection Dialog
+    // City Picker Dialog
     if (showCityDialog) {
-        AlertDialog(
-            onDismissRequest = { showCityDialog = false },
-            title = { Text(Translations.tr("onboard_step2_title", language), fontWeight = FontWeight.Bold) },
-            text = {
-                LazyColumn(modifier = Modifier.height(280.dp)) {
-                    items(CityData.cities) { city ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onCityChange(city)
-                                    showCityDialog = false
-                                }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = if (language == Language.TELUGU) city.nameTe else city.nameEn,
-                                fontSize = 14.sp,
-                                fontWeight = if (city.id == selectedCity.id) FontWeight.Bold else FontWeight.Normal
-                            )
-                            if (city.id == selectedCity.id) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = TempleGold)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCityDialog = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold)
-                }
-            }
+        CityPickerDialog(
+            selectedCity = selectedCity,
+            language = language,
+            onSelectCity = { onCityChange(it) },
+            onDismiss = { showCityDialog = false }
         )
     }
 
@@ -1885,32 +2278,36 @@ fun SettingsSubScreen(
     if (showRasiDialog) {
         AlertDialog(
             onDismissRequest = { showRasiDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(Translations.tr("onboard_step3_title", language), fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(modifier = Modifier.height(280.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     items(RasiData.allRasis) { rasi ->
+                        val isSelected = rasi.id == selectedRasi.id
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     onRasiChange(rasi)
                                     showRasiDialog = false
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(text = rasi.symbol, fontSize = 20.sp)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = if (language == Language.TELUGU) rasi.nameTe else rasi.nameEn,
+                                    text = "${rasi.nameTe} (${rasi.nameEn})",
                                     fontSize = 14.sp,
-                                    fontWeight = if (rasi.id == selectedRasi.id) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            if (rasi.id == selectedRasi.id) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = TempleGold)
+                            if (isSelected) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -1918,7 +2315,7 @@ fun SettingsSubScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showRasiDialog = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold)
+                    Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1928,11 +2325,12 @@ fun SettingsSubScreen(
     if (showWidgetDialog) {
         AlertDialog(
             onDismissRequest = { showWidgetDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = Translations.tr("setting_add_widget", language),
                     fontWeight = FontWeight.Bold,
-                    color = TempleGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             },
             text = {
@@ -1951,8 +2349,8 @@ fun SettingsSubScreen(
                             Icon(
                                 Icons.Default.TouchApp,
                                 contentDescription = null,
-                                tint = TempleSaffron,
-                                modifier = Modifier.size(32.dp)
+                                tint = muhurtham.goldAccent,
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
@@ -1965,8 +2363,8 @@ fun SettingsSubScreen(
                             Icon(
                                 Icons.Default.Widgets,
                                 contentDescription = null,
-                                tint = TempleGold,
-                                modifier = Modifier.size(32.dp)
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
@@ -1990,21 +2388,22 @@ fun SettingsSubScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showWidgetDialog = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold, fontWeight = FontWeight.Bold)
+                    Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    // Privacy Dialog
+    // Privacy Policy Dialog
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = Translations.tr("privacy_policy_title", language),
                     fontWeight = FontWeight.Bold,
-                    color = TempleGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             },
             text = {
@@ -2021,24 +2420,25 @@ fun SettingsSubScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold, fontWeight = FontWeight.Bold)
+                    Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    // About Shubhodaya Dialog with Mandatory Disclaimer
+    // About Dialog
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = TempleGold)
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = muhurtham.goldAccent)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = Translations.tr("about_title", language),
                         fontWeight = FontWeight.Bold,
-                        color = TempleGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             },
@@ -2057,16 +2457,16 @@ fun SettingsSubScreen(
                     }
                     item {
                         Card(
-                            shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(containerColor = TempleMaroon.copy(alpha = 0.12f)),
-                            border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.4f))
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = muhurtham.goldSoftBg),
+                            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.4f))
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = if (language == Language.TELUGU) "ముఖ్య ప్రకటన (Disclaimer):" else "Disclaimer:",
+                                    text = if (isTelugu) "ముఖ్య ప్రకటన (Disclaimer):" else "Disclaimer:",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    color = TempleGold
+                                    color = muhurtham.goldAccent
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
@@ -2091,7 +2491,7 @@ fun SettingsSubScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold, fontWeight = FontWeight.Bold)
+                    Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -2099,135 +2499,275 @@ fun SettingsSubScreen(
 
     // Morning Notification Time Picker Dialog
     if (showTimePicker) {
-        val times = listOf("05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00")
+        val times = listOf("05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00")
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = Translations.tr("setting_morning_time", language),
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    times.forEach { t ->
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(times) { t ->
+                        val isSelected = morningNotifTime == t
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     onMorningTimeChange(t)
                                     showTimePicker = false
                                 }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                                .padding(vertical = 10.dp, horizontal = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "$t AM",
+                                text = com.example.services.DailyMorningReminderScheduler.formatDisplayTime(t),
+                                fontFamily = RobotoFontFamily,
                                 fontSize = 15.sp,
-                                fontWeight = if (morningNotifTime == t) FontWeight.Bold else FontWeight.Normal,
-                                color = if (morningNotifTime == t) TempleSaffron else MaterialTheme.colorScheme.onSurface
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
-                            if (morningNotifTime == t) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = TempleGold)
+                            if (isSelected) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
+                        }
+                    }
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                showTimePicker = false
+                                val parsed = com.example.services.DailyMorningReminderScheduler.parseMorningTime(morningNotifTime)
+                                TimePickerDialog(
+                                    context,
+                                    { _, hourOfDay, minute ->
+                                        val formatted = com.example.services.DailyMorningReminderScheduler.toStorageTime(hourOfDay, minute)
+                                        onMorningTimeChange(formatted)
+                                    },
+                                    parsed.hour,
+                                    parsed.minute,
+                                    false
+                                ).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("setting_morning_custom_time_btn")
+                        ) {
+                            Text(
+                                text = if (isTelugu) "కస్టమ్ సమయం ఎంచుకోండి" else "Pick Custom Time",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text(Translations.tr("close", language), color = TempleGold)
+                    Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 }
 
-// 7. Premium Sub-Screen
+@Composable
+private fun SettingsLinkRow(
+    icon: ImageVector,
+    title: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = muhurtham.goldAccent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+// =========================================================================
+// 7. Premium Sub-Screen (Ref Image 4 #20 — NO unapproved pricing/checkout)
+// =========================================================================
 @Composable
 fun PremiumSubScreen(
     language: Language,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+    var showComingSoonDialog by remember { mutableStateOf(false) }
+
+    val features = remember {
+        listOf(
+            Pair("ప్రకటనలు లేకుండా (Ad-Free)", "వీడియో ప్లేయర్ మరియు యాప్‌లో ప్రకటన రహిత ఆధ్యాత్మిక ప్రశాంతత"),
+            Pair("జాతక & గుణమేళనం (Kundali & Matching)", "సంపూర్ణ జాతక చక్రం మరియు వివాహ గుణమేళనం నివేదికలు"),
+            Pair("ప్రత్యేక ముహూర్తాలు (Personalized Muhurtham)", "గృహప్రవేశం, వివాహం మరియు ఉపనయన ముహూర్తాల ప్రత్యేకాన్వేషణ"),
+            Pair("ఆఫ్‌లైన్ పంచాంగం (Offline Panchangam)", "నెట్ లేకపోయినా పనిచేసే వార్షిక పంచాంగ డౌన్‌లోడ్")
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("premium_subscreen")
     ) {
-        SubScreenHeader(title = Translations.tr("premium_title", language), onBack = onBack)
+        SubScreenHeader(
+            title = if (isTelugu) "ప్రీమియం / Premium" else "Premium / ప్రీమియం",
+            leadingIcon = Icons.Default.WorkspacePremium,
+            onBack = onBack
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Temple Teal & Gold Hero Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = TempleMaroonDark),
-                    border = BorderStroke(2.dp, TempleGold)
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(1.5.dp, muhurtham.goldAccent.copy(alpha = 0.65f))
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(178.dp)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(TempleTealDark, TempleTeal)
+                                )
+                            )
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = TempleGold,
-                            modifier = Modifier.size(48.dp)
+                        TempleSunriseHeroArt(
+                            isDark = true,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 24.dp)
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "శుభోదయ గోల్డ్ (Shubhodaya Gold)",
-                            color = TempleGoldLight,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = Translations.tr("premium_subtitle", language),
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0x66061918))
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFF6CE6B),
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "శుభోదయం ప్రీమియం",
+                                color = Color(0xFFFFE599),
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Shubhodaya Gold",
+                                fontFamily = RobotoFontFamily,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = Translations.tr("premium_subtitle", language),
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
 
-            val features = listOf(
-                Pair("100% Ad-Free Experience", "వీడియో ప్లేయర్ మరియు యాప్‌లో సంపూర్ణ ప్రకటన రహిత ఆధ్యాత్మిక ప్రశాంతత"),
-                Pair("Kundali & Matching", "సంపూర్ణ జాతక చక్రం మరియు వివాహ గుణమేళనం నివేదికలు"),
-                Pair("Personalized Muhurtham", "గృహప్రవేశం, వివాహం మరియు ఉపనయన ముహూర్తాల ప్రత్యేకాన్వేషణ"),
-                Pair("Offline Panchang Downloads", "నెట్ లేకపోయినా పనిచేసే వార్షిక పంచాంగ డౌన్‌లోడ్")
-            )
+            item {
+                Text(
+                    text = "ప్రీమియం ప్రయోజనాలు / Premium Benefits",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
 
-            items(features) { (titleEn, descTe) ->
+            items(features) { (title, desc) ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, TempleGold.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = TempleGold)
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = muhurtham.auspiciousGreen,
+                            modifier = Modifier.size(22.dp)
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = titleEn,
+                                text = title,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = descTe,
+                                text = desc,
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 17.sp
                             )
                         }
                     }
@@ -2236,20 +2776,64 @@ fun PremiumSubScreen(
 
             item {
                 Button(
-                    onClick = { /* simulated gold subscription */ },
+                    onClick = { showComingSoonDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TempleGold, contentColor = TempleMaroonDark),
-                    shape = RoundedCornerShape(12.dp)
+                        .heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = muhurtham.goldAccent,
+                        contentColor = Color(0xFF1F1400)
+                    ),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.WorkspacePremium,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (language == Language.TELUGU) "ఉచితంగా ప్రారంభించండి (7 రోజుల ట్రయల్)" else "Start 7-Day Free Trial",
+                        text = if (isTelugu) "త్వరలో వస్తోంది • వివరాలు చూడండి" else "Coming Soon • Learn More",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
                 }
             }
         }
+    }
+
+    if (showComingSoonDialog) {
+        AlertDialog(
+            onDismissRequest = { showComingSoonDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = if (isTelugu) "శుభోదయం గోల్డ్" else "Shubhodaya Gold",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            },
+            text = {
+                Text(
+                    text = if (isTelugu) {
+                        "ప్రస్తుతం శుభోదయం యాప్‌లోని అన్ని పంచాంగం, రేడియో, లైవ్ టీవీ మరియు కాలిక్యులేటర్ సేవలు పూర్తిగా ఉచితంగా అందుబాటులో ఉన్నాయి. ప్రీమియం ప్లాన్‌లు త్వరలో అధికారికంగా ప్రారంభించబడతాయి."
+                    } else {
+                        "All Panchangam, Live Radio, Live TV, News, and Calculator features in Shubhodaya are currently free to enjoy. Official Shubhodaya Gold plans will launch soon."
+                    },
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showComingSoonDialog = false }) {
+                    Text(
+                        text = Translations.tr("close", language),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        )
     }
 }

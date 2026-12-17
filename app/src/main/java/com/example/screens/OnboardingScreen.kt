@@ -1,10 +1,7 @@
 package com.example.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,21 +26,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,27 +52,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.example.components.TempleGopuramIcon
+import com.example.components.TempleSunriseHeroArt
 import com.example.data.model.City
 import com.example.data.model.CityData
 import com.example.data.model.Language
 import com.example.data.model.Rasi
 import com.example.data.model.RasiData
 import com.example.i18n.Translations
-import com.example.ui.theme.TempleGold
-import com.example.ui.theme.TempleGoldLight
-import com.example.ui.theme.TempleMaroon
-import com.example.ui.theme.TempleMaroonDark
-import com.example.ui.theme.TempleMaroonLight
-import com.example.ui.theme.TempleSaffron
-import com.example.ui.theme.TempleWarmCream
+import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.muhurthamColors
 
 @Composable
 fun OnboardingScreen(
@@ -102,13 +93,11 @@ fun OnboardingScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Header with App Identity & Step Indicator
             OnboardingHeader(
                 currentStep = currentStep,
                 language = selectedLanguage
             )
 
-            // Step Content
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -146,81 +135,75 @@ private fun OnboardingHeader(
     currentStep: Int,
     language: Language
 ) {
-    Column(
+    val muhurtham = MaterialTheme.muhurthamColors
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .height(if (currentStep == 1) 186.dp else 132.dp)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(TempleMaroonDark, TempleMaroon)
+                    colors = if (muhurtham.isDark) {
+                        listOf(Color(0xFF0E3432), MaterialTheme.colorScheme.background)
+                    } else {
+                        listOf(Color(0xFFFFF4DA), MaterialTheme.colorScheme.background)
+                    }
                 )
             )
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .border(2.dp, TempleGold, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.shubhodaya_icon),
-                contentDescription = "Logo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(60.dp)
+        if (currentStep == 1) {
+            TempleSunriseHeroArt(
+                isDark = muhurtham.isDark,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(145.dp)
+                    .align(Alignment.TopCenter)
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = Translations.tr("app_name", language),
-            color = TempleGoldLight,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-
-        Text(
-            text = Translations.tr("tagline", language),
-            color = Color(0xFFF3E2E4),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Progress Indicator
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom
         ) {
-            listOf(1, 2, 3).forEach { step ->
-                val isActive = step == currentStep
-                val isDone = step < currentStep
+            TempleGopuramIcon(modifier = Modifier.size(44.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (language == Language.TELUGU) "శుభోదయం" else "Shubhodaya",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = Translations.tr("tagline", language),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
 
-                Box(
-                    modifier = Modifier
-                        .size(if (isActive) 12.dp else 8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isActive -> TempleGold
-                                isDone -> TempleSaffron
-                                else -> Color(0x55FFFFFF)
-                            }
-                        )
-                )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                if (step < 3) {
-                    Spacer(
+            // Step Progress Dots
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(1, 2, 3).forEach { step ->
+                    val isActive = step == currentStep
+                    val isDone = step < currentStep
+                    Box(
                         modifier = Modifier
-                            .width(28.dp)
-                            .height(2.dp)
-                            .background(if (step < currentStep) TempleGold else Color(0x33FFFFFF))
+                            .height(7.dp)
+                            .width(if (isActive) 22.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isActive -> MaterialTheme.colorScheme.primary
+                                    isDone -> muhurtham.goldAccent
+                                    else -> MaterialTheme.colorScheme.outline
+                                }
+                            )
                     )
                 }
             }
@@ -237,30 +220,32 @@ private fun LanguageSelectionStep(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
             Text(
-                text = Translations.tr("onboard_step1_title", selectedLanguage),
+                text = "భాషను ఎంచుకోండి",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
             Text(
-                text = Translations.tr("onboard_step1_desc", selectedLanguage),
+                text = "Select Your Language",
+                fontFamily = RobotoFontFamily,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // Telugu Option Card
             LanguageOptionCard(
-                language = Language.TELUGU,
+                badgeText = "తె",
+                badgeBg = Color(0xFFE68A1E),
                 isSelected = selectedLanguage == Language.TELUGU,
                 onSelect = { onLanguageChange(Language.TELUGU) },
                 nativeName = "తెలుగు",
@@ -269,16 +254,16 @@ private fun LanguageSelectionStep(
                 testTag = "lang_option_telugu"
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // English Option Card
             LanguageOptionCard(
-                language = Language.ENGLISH,
+                badgeText = "EN",
+                badgeBg = Color(0xFF9C5BD6),
                 isSelected = selectedLanguage == Language.ENGLISH,
                 onSelect = { onLanguageChange(Language.ENGLISH) },
                 nativeName = "English",
                 englishName = "English",
-                description = "Full Panchang, planetary timings & news in English",
+                description = "Full Panchangam, planetary timings & news in English",
                 testTag = "lang_option_english"
             )
         }
@@ -287,18 +272,24 @@ private fun LanguageSelectionStep(
             onClick = onNext,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .heightIn(min = 52.dp)
                 .testTag("onboarding_lang_next_button"),
             colors = ButtonDefaults.buttonColors(
-                containerColor = TempleMaroon,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ),
             shape = RoundedCornerShape(14.dp)
         ) {
             Text(
-                text = Translations.tr("next", selectedLanguage),
+                text = "${Translations.tr("next", selectedLanguage)} / Next",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -306,7 +297,8 @@ private fun LanguageSelectionStep(
 
 @Composable
 private fun LanguageOptionCard(
-    language: Language,
+    badgeText: String,
+    badgeBg: Color,
     isSelected: Boolean,
     onSelect: () -> Unit,
     nativeName: String,
@@ -314,6 +306,7 @@ private fun LanguageOptionCard(
     description: String,
     testTag: String
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -322,12 +315,19 @@ private fun LanguageOptionCard(
             .testTag(testTag),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-            else MaterialTheme.colorScheme.surface
+            containerColor = if (isSelected) {
+                if (muhurtham.isDark) MaterialTheme.colorScheme.primaryContainer else muhurtham.goldSoftBg
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         ),
         border = BorderStroke(
             width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            color = if (isSelected) {
+                if (muhurtham.isDark) MaterialTheme.colorScheme.primary else muhurtham.goldAccent
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
         )
     ) {
         Row(
@@ -336,37 +336,51 @@ private fun LanguageOptionCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RadioButton(
-                selected = isSelected,
-                onClick = onSelect,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = TempleGold,
-                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = badgeBg,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = nativeName,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "($englishName)",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = badgeText,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = nativeName,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = englishName,
+                    fontFamily = RobotoFontFamily,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = description,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -381,12 +395,28 @@ private fun LocationSelectionStep(
     onBack: () -> Unit,
     onNext: () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
     var gpsNotice by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredCities = remember(searchQuery) {
+        if (searchQuery.isBlank()) {
+            CityData.cities
+        } else {
+            val q = searchQuery.trim().lowercase()
+            CityData.cities.filter {
+                it.nameEn.lowercase().contains(q) ||
+                    it.nameTe.contains(searchQuery.trim()) ||
+                    it.stateEn.lowercase().contains(q)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Text(
             text = Translations.tr("onboard_step2_title", language),
@@ -394,68 +424,99 @@ private fun LocationSelectionStep(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
         Text(
             text = Translations.tr("onboard_step2_desc", language),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Search City Field
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = {
+                Text(
+                    text = if (isTelugu) "నగరం పేరు వెతకండి..." else "Search city (e.g., Hyderabad, Vizag)",
+                    fontSize = 13.sp
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // GPS Location Button
-        Button(
-            onClick = {
-                // Select default or nearest city
-                onCityChange(CityData.defaultCity)
-                gpsNotice = Translations.tr("onboard_step2_gps_success", language) + ": " +
-                        (if (language == Language.TELUGU) CityData.defaultCity.nameTe else CityData.defaultCity.nameEn)
-            },
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable {
+                    onCityChange(CityData.defaultCity)
+                    gpsNotice = Translations.tr("onboard_step2_gps_success", language) + ": " +
+                        (if (isTelugu) CityData.defaultCity.nameTe else CityData.defaultCity.nameEn)
+                }
                 .testTag("onboard_gps_button"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = TempleGold,
-                contentColor = TempleMaroonDark
-            ),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(12.dp),
+            color = muhurtham.goldSoftBg,
+            border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.5f))
         ) {
-            Icon(
-                imageVector = Icons.Default.MyLocation,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = Translations.tr("onboard_step2_gps_btn", language),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MyLocation,
+                    contentDescription = null,
+                    tint = muhurtham.goldAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = Translations.tr("onboard_step2_gps_btn", language),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
         gpsNotice?.let { notice ->
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = notice,
-                color = Color(0xFF2E7D32),
+                color = muhurtham.auspiciousGreen,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Cities List
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(CityData.cities) { city ->
+            items(filteredCities, key = { it.id }) { city ->
                 val isSelected = selectedCity.id == city.id
                 Card(
                     modifier = Modifier
@@ -465,18 +526,21 @@ private fun LocationSelectionStep(
                         .testTag("city_item_${city.id}"),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.surface
+                        containerColor = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
                     ),
                     border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 0.5.dp,
-                        color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                     )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -484,19 +548,19 @@ private fun LocationSelectionStep(
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
-                                tint = if (isSelected) TempleSaffron else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = if (language == Language.TELUGU) city.nameTe else city.nameEn,
+                                    text = if (isTelugu) city.nameTe else city.nameEn,
                                     fontSize = 15.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (language == Language.TELUGU) "${city.nameEn} • ${city.stateTe}" else "${city.nameTe} • ${city.stateEn}",
+                                    text = if (isTelugu) "${city.nameEn} • ${city.stateTe}" else "${city.nameTe} • ${city.stateEn}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -507,7 +571,7 @@ private fun LocationSelectionStep(
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = "Selected",
-                                tint = TempleGold,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -526,25 +590,22 @@ private fun LocationSelectionStep(
                 onClick = onBack,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("onboard_city_back_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(
-                    text = Translations.tr("back", language),
-                    fontSize = 14.sp
-                )
+                Text(text = Translations.tr("back", language), fontSize = 14.sp)
             }
 
             Button(
                 onClick = onNext,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("onboard_city_next_button"),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TempleMaroon,
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -567,10 +628,13 @@ private fun RasiSelectionStep(
     onFinish: () -> Unit,
     onSkip: () -> Unit
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
+    val isTelugu = language == Language.TELUGU
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -593,19 +657,19 @@ private fun RasiSelectionStep(
 
             Text(
                 text = Translations.tr("skip", language),
-                color = TempleSaffron,
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onSkip() }
                     .padding(8.dp)
                     .testTag("onboard_skip_rasi_btn")
             )
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // 3-Column Grid for 12 Rasis
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier
@@ -615,7 +679,7 @@ private fun RasiSelectionStep(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(RasiData.allRasis) { rasi ->
+            items(RasiData.allRasis, key = { it.id }) { rasi ->
                 val isSelected = selectedRasi.id == rasi.id
                 Card(
                     modifier = Modifier
@@ -624,11 +688,19 @@ private fun RasiSelectionStep(
                         .testTag("rasi_item_${rasi.id}"),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) TempleMaroon else MaterialTheme.colorScheme.surface
+                        containerColor = when {
+                            isSelected && muhurtham.isDark -> MaterialTheme.colorScheme.primary
+                            isSelected -> muhurtham.goldSoftBg
+                            else -> MaterialTheme.colorScheme.surface
+                        }
                     ),
                     border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) TempleGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        width = if (isSelected) 1.6.dp else 1.dp,
+                        color = if (isSelected) {
+                            if (muhurtham.isDark) MaterialTheme.colorScheme.primary else muhurtham.goldAccent
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
                     )
                 ) {
                     Column(
@@ -637,22 +709,24 @@ private fun RasiSelectionStep(
                             .padding(vertical = 12.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = rasi.symbol,
-                            fontSize = 24.sp
-                        )
+                        Text(text = rasi.symbol, fontSize = 24.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (language == Language.TELUGU) rasi.nameTe else rasi.nameEn,
-                            fontSize = 14.sp,
+                            text = if (isTelugu) rasi.nameTe else rasi.nameEn,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) TempleGoldLight else MaterialTheme.colorScheme.onSurface,
+                            color = if (isSelected && muhurtham.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = if (language == Language.TELUGU) rasi.nameEn else rasi.nameTe,
-                            fontSize = 11.sp,
-                            color = if (isSelected) Color(0xFFE2D4D7) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = if (isTelugu) rasi.nameEn else rasi.nameTe,
+                            fontFamily = RobotoFontFamily,
+                            fontSize = 10.sp,
+                            color = if (isSelected && muhurtham.isDark) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             textAlign = TextAlign.Center
                         )
                     }
@@ -670,25 +744,22 @@ private fun RasiSelectionStep(
                 onClick = onBack,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("onboard_rasi_back_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(
-                    text = Translations.tr("back", language),
-                    fontSize = 14.sp
-                )
+                Text(text = Translations.tr("back", language), fontSize = 14.sp)
             }
 
             Button(
                 onClick = onFinish,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("onboard_finish_button"),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TempleMaroon,
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {

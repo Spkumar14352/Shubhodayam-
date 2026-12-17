@@ -29,7 +29,7 @@ data class UserPreferences(
     val selectedCity: City = CityData.defaultCity,
     val selectedRasi: Rasi = RasiData.allRasis.first(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val hasCompletedOnboarding: Boolean = false,
+    val hasCompletedOnboarding: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val morningNotificationEnabled: Boolean = true,
     val morningNotificationTime: String = "06:30", // HH:mm
@@ -71,7 +71,7 @@ class UserPreferencesRepository(context: Context) {
             ThemeMode.SYSTEM
         }
 
-        val completedOnboarding = prefs.getBoolean("has_completed_onboarding", false)
+        val completedOnboarding = prefs.getBoolean("has_completed_onboarding", true)
         val notifications = prefs.getBoolean("notifications_enabled", true)
         val morningEnabled = prefs.getBoolean("morning_notification_enabled", true)
         val morningTime = prefs.getString("morning_notification_time", "06:30") ?: "06:30"
@@ -238,7 +238,7 @@ class UserPreferencesRepository(context: Context) {
     }
 
     fun setHasCompletedOnboarding(completed: Boolean) {
-        prefs.edit().putBoolean("has_completed_onboarding", completed).apply()
+        prefs.edit().putBoolean("has_completed_onboarding", completed).commit()
         _userPreferences.value = _userPreferences.value.copy(hasCompletedOnboarding = completed)
     }
 
