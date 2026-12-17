@@ -104,7 +104,7 @@ class CricketRepository(context: Context) {
                 val json = JSONObject(bodyString)
 
                 if (json.optString("status") != "success") {
-                    val errMsg = json.optString("reason", json.optString("message", "API status failed"))
+                    val errMsg = "Cricket provider returned an unsuccessful status"
                     return@withContext handleApiError(errMsg, cachedJson, elapsedMinutes)
                 }
 
@@ -133,8 +133,8 @@ class CricketRepository(context: Context) {
                 )
             }
         } catch (e: Exception) {
-            Log.e("CricketRepository", "Exception fetching cricket scores: ${e.message}")
-            return@withContext handleApiError(e.message ?: "Network error", cachedJson, elapsedMinutes)
+            Log.e("CricketRepository", "Cricket request failed (${e.javaClass.simpleName})")
+            return@withContext handleApiError("Network error", cachedJson, elapsedMinutes)
         }
     }
 

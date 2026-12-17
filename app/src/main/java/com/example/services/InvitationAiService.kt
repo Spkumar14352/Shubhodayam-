@@ -34,7 +34,7 @@ class InvitationAiService {
             val text = limitWords(callGemini(apiKey, prompt(invitation, telugu)), MAX_WORDS)
             if (text.isBlank()) InvitationAiResult.Failed else InvitationAiResult.Success(text)
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini invitation request failed", e)
+            Log.w(TAG, "Gemini invitation request failed (${e.javaClass.simpleName})")
             InvitationAiResult.Failed
         }
     }

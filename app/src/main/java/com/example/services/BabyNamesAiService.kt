@@ -43,7 +43,7 @@ class BabyNamesAiService {
             val names = parseNames(text).filter { startsWithSyllableConsonant(it.name, syllable) }
             if (names.isEmpty()) BabyNamesAiResult.Failed else BabyNamesAiResult.Success(names)
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini baby name request failed", e)
+            Log.w(TAG, "Gemini baby name request failed (${e.javaClass.simpleName})")
             BabyNamesAiResult.Failed
         }
     }

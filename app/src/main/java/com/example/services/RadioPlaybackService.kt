@@ -165,7 +165,7 @@ class RadioPlaybackService : MediaSessionService() {
 
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("ShubhodayaApp/1.0 (Android; Mobile)")
-            .setAllowCrossProtocolRedirects(true)
+            .setAllowCrossProtocolRedirects(false)
             .setConnectTimeoutMs(8000)
             .setReadTimeoutMs(10000)
 

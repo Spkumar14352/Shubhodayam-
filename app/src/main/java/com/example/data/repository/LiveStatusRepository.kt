@@ -51,7 +51,7 @@ class LiveStatusRepository(
 ) : LiveStatusSource {
     private val serverHttpUrl: HttpUrl? = serverUrl.trim()
         .takeIf { it.isNotEmpty() && it != PLACEHOLDER_URL }
-        ?.let { url -> url.toHttpUrlOrNull().also { if (it == null) Log.w(TAG, "LIVE_STATUS_URL is not a valid http(s) URL; ignoring it") } }
+        ?.let { url -> url.toHttpUrlOrNull()?.takeIf { it.isHttps }.also { if (it == null) Log.w(TAG, "LIVE_STATUS_URL must be HTTPS; ignoring it") } }
     private val key: String = apiKey.trim().takeIf { it.isNotEmpty() && it != PLACEHOLDER_KEY }.orEmpty()
 
     override val source: LiveSource = when {
@@ -79,14 +79,14 @@ class LiveStatusRepository(
                     body
                 } else {
                     // The URL is never logged because the YouTube one contains the API key.
-                    Log.w(TAG, "$what returned HTTP ${response.code}: ${body.take(300)}")
+                    Log.w(TAG, "$what returned HTTP ${response.code}")
                     null
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "$what request failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.w(TAG, "$what request failed: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -137,7 +137,7 @@ class LiveStatusRepository(
                 )
             }.toMap()
         } catch (e: Exception) {
-            Log.w(TAG, "Unexpected live-status response: ${body.take(300)}", e)
+            Log.w(TAG, "Unexpected live-status response (${e.javaClass.simpleName})")
             null
         }
 
@@ -147,11 +147,11 @@ class LiveStatusRepository(
             val error = root.optJSONObject("error")
             when {
                 error != null -> {
-                    Log.w(TAG, "YouTube API error ${error.optInt("code")}: ${error.optString("message")}")
+                    Log.w(TAG, "YouTube API error ${error.optInt("code")}")
                     null
                 }
                 !root.has("items") -> {
-                    Log.w(TAG, "YouTube API response has no items: ${body.take(300)}")
+                    Log.w(TAG, "YouTube API response has no items")
                     null
                 }
                 else -> {
@@ -168,7 +168,7 @@ class LiveStatusRepository(
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Unexpected YouTube API response: ${body.take(300)}", e)
+            Log.w(TAG, "Unexpected YouTube API response (${e.javaClass.simpleName})")
             null
         }
 
