@@ -11,6 +11,10 @@ import com.example.data.repository.CricketResult
 import com.example.data.repository.NewsRepository
 import com.example.data.repository.NewsSourceType
 import com.example.data.repository.RadioRepository
+import com.example.data.model.RasiData
+import com.example.services.AiPanditFallbackReason
+import com.example.services.AiPanditResult
+import com.example.services.AiPanditService
 import com.example.services.BabyNamesAiResult
 import com.example.services.BabyNamesAiService
 import com.example.services.InvitationAiResult
@@ -23,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -234,5 +239,86 @@ class RepositoryHardeningTest {
             "Cordially inviting you to celebrate with our family.",
             (res as InvitationAiResult.Success).text
         )
+    }
+
+    @Test
+    fun networkTimeoutsFallbackSafelyAcrossNewsCricketAndAiPandit() = runTest {
+        val timeoutClient = OkHttpClient.Builder()
+            .addInterceptor { throw SocketTimeoutException("Read timed out") }
+            .build()
+
+        val timedOutNews = NewsRepository(
+            context = context,
+            client = timeoutClient,
+            rss2JsonEndpoint = "https://mock.rss.local/api.json"
+        ).loadNewsForCategory("Telugu", forceRefresh = true)
+        assertEquals(NewsSourceType.SAMPLE_FALLBACK, timedOutNews.sourceType)
+        assertNotNull(timedOutNews.errorMessage)
+
+        val timedOutCricket = CricketRepository(
+            context = context,
+            client = timeoutClient,
+            apiKeyProvider = { "test-key" },
+            endpointBaseUrl = "https://mock.cricapi.local/currentMatches"
+        ).getCurrentMatches(forceRefresh = true)
+        assertTrue(timedOutCricket is CricketResult.Error)
+        assertTrue((timedOutCricket as CricketResult.Error).isSampleDemo)
+
+        val timedOutPandit = AiPanditService(
+            client = timeoutClient,
+            apiKeyProvider = { "fake-key" },
+            baseUrl = "https://mock.gemini.local/generateContent"
+        ).ask("What is today's muhurtham?", Language.ENGLISH, RasiData.allRasis.first())
+        assertTrue(timedOutPandit is AiPanditResult.OfflineFallback)
+        assertEquals(AiPanditFallbackReason.FAILED, (timedOutPandit as AiPanditResult.OfflineFallback).reason)
+        assertTrue(timedOutPandit.text.isNotBlank())
+    }
+
+    @Test
+    fun aiPanditServiceHandlesUnconfiguredRateLimitedSuccessAndCancellation() = runTest {
+        val rasi = RasiData.allRasis.first()
+
+        val notConfigured = AiPanditService(
+            client = fakeClient(200, "{}"),
+            apiKeyProvider = { "" }
+        ).ask("రాహు కాలం ఎందుకు?", Language.TELUGU, rasi)
+        assertTrue(notConfigured is AiPanditResult.OfflineFallback)
+        assertEquals(AiPanditFallbackReason.NOT_CONFIGURED, (notConfigured as AiPanditResult.OfflineFallback).reason)
+
+        val rateLimitedService = AiPanditService(
+            client = fakeClient(429, "{}"),
+            apiKeyProvider = { "fake-key" },
+            baseUrl = "https://mock.gemini.local/generateContent"
+        )
+        val rateLimitedRes = rateLimitedService.ask("When is Ekadashi?", Language.ENGLISH, rasi)
+        assertTrue(rateLimitedRes is AiPanditResult.OfflineFallback)
+        assertEquals(AiPanditFallbackReason.RATE_LIMITED, (rateLimitedRes as AiPanditResult.OfflineFallback).reason)
+
+        val cancellingClient = OkHttpClient.Builder()
+            .addInterceptor { throw CancellationException("cancelled") }
+            .build()
+        var cancelled = false
+        try {
+            AiPanditService(
+                client = cancellingClient,
+                apiKeyProvider = { "fake-key" },
+                baseUrl = "https://mock.gemini.local/generateContent"
+            ).ask("Test", Language.ENGLISH, rasi)
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue("CancellationException must propagate from AiPanditService", cancelled)
+
+        val successService = AiPanditService(
+            client = fakeClient(
+                200,
+                """{"candidates":[{"content":{"parts":[{"text":"Abhijit Muhurtham is auspicious around midday."}]}}]}"""
+            ),
+            apiKeyProvider = { "fake-key" },
+            baseUrl = "https://mock.gemini.local/generateContent"
+        )
+        val successRes = successService.ask("Tell me about Abhijit Muhurtham", Language.ENGLISH, rasi)
+        assertTrue(successRes is AiPanditResult.Success)
+        assertEquals("Abhijit Muhurtham is auspicious around midday.", successRes.text)
     }
 }

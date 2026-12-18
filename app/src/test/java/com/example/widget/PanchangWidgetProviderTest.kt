@@ -112,4 +112,37 @@ class PanchangWidgetProviderTest {
     fun hasPlacedWidgetsReturnsFalseWhenNoneExist() {
         assertFalse(WidgetUpdater.hasPlacedWidgets(context))
     }
+
+    @Test
+    fun dateRolloverUsesCachedTomorrowBlockAndRecomputesAfterExpiry() {
+        val prefs = UserPreferencesRepository(context)
+        prefs.setLanguage(Language.ENGLISH)
+        prefs.setCity(CityData.defaultCity)
+
+        val day1 = LocalDate.of(2026, 8, 15)
+        val day2 = day1.plusDays(1)
+        val day3 = day1.plusDays(2)
+
+        // Save day1 + tomorrow (day2) JSON snapshot
+        WidgetUpdater.saveAndRefresh(context, Language.ENGLISH, CityData.defaultCity, today = day1)
+
+        val provider = PanchangWidgetProvider()
+        // Rolling over to day2 should resolve cleanly from the embedded tomorrow block
+        val day2Views = provider.buildViews(context, appWidgetId = 33, today = day2, forceRecompute = false)
+            .apply(context, FrameLayout(context))
+        val day2DateCity = day2Views.findViewById<TextView>(R.id.widget_date_city).text.toString()
+        assertTrue(day2DateCity.contains("16 Aug 2026"))
+
+        // Rolling past day2 (to day3) falls back to offline AstronomyEngine recomputation
+        val day3Views = provider.buildViews(context, appWidgetId = 33, today = day3, forceRecompute = false)
+            .apply(context, FrameLayout(context))
+        val day3DateCity = day3Views.findViewById<TextView>(R.id.widget_date_city).text.toString()
+        assertTrue(day3DateCity.contains("17 Aug 2026"))
+
+        // Placed widget handles ACTION_DATE_CHANGED broadcast cleanly
+        val shadowWidgetManager = Shadows.shadowOf(AppWidgetManager.getInstance(context))
+        val id = shadowWidgetManager.createWidget(PanchangWidgetProvider::class.java, R.layout.widget_panchang)
+        provider.onReceive(context, Intent(Intent.ACTION_DATE_CHANGED))
+        assertNotNull(shadowWidgetManager.getViewFor(id))
+    }
 }

@@ -90,6 +90,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val newsRepository = com.example.data.repository.NewsRepository(application)
     private val cricketRepository = com.example.data.repository.CricketRepository(application)
     private val notificationScheduler = com.example.services.LocalNotificationScheduler(application)
+    private val aiPanditService = com.example.services.AiPanditService()
 
     private val initialPrefs = repository.userPreferences.value
     private val _uiState = MutableStateFlow(
@@ -552,38 +553,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         viewModelScope.launch {
-            delay(1200)
-            val isTelugu = _uiState.value.userPreferences.language == Language.TELUGU
-            val answer = generatePanditAnswer(question, isTelugu, _uiState.value.userPreferences.selectedRasi)
-            val panditMsg = AiPanditMessage(isUser = false, text = answer)
-            _uiState.value = _uiState.value.copy(
-                aiPanditMessages = _uiState.value.aiPanditMessages + panditMsg,
-                isPanditThinking = false
-            )
-        }
-    }
-
-    private fun generatePanditAnswer(query: String, isTe: Boolean, userRasi: Rasi): String {
-        val q = query.lowercase()
-        return if (isTe) {
-            when {
-                q.contains("ముహూర్తం") || q.contains("మంచి సమయం") ->
-                    "నేటి అభిజిత్ ముహూర్తం ఉదయం 11:45 నుండి మధ్యాహ్నం 12:32 వరకు అత్యంత శ్రేష్టం. ఈ సమయంలో చేపట్టిన నూతన పనులు, ప్రయాణాలు మరియు ఒప్పందాలు నిర్విఘ్నంగా పూర్తవుతాయి. రాహుకాలం సమయంలో ముఖ్యమైన కార్యాలను నివారించండి."
-                q.contains("ఉపవాసం") || q.contains("ఏకాదశి") ->
-                    "ఏకాదశి ఉపవాస నియమాలు: దశమి నాటి రాత్రి నుండే అల్పాహారం తీసుకోవాలి. ఏకాదశి నాడు ఉదయం సూర్యోదయానికి ముందే స్నానమాచరించి విష్ణుమూర్తిని తులసీదళాలతో పూజించాలి. రోజంతా దైవ నామస్మరణతో గడపాలి. ద్వాదశి నాడు సూర్యోదయం తర్వాత పారణ (భోజనం) చేసి ఉపవాస దీక్ష ముగించాలి."
-                q.contains("రాశి") || q.contains(userRasi.nameTe) ->
-                    "${userRasi.nameTe} రాశి వారికి ఈ వారం అనుకూలంగా ఉంది. మీ అధిపతి ${userRasi.rulingPlanetTe} అనుగ్రహంతో నిలిచిపోయిన పనులు సానుకూలమవుతాయి. అదృష్ట సంఖ్య: ${userRasi.luckyNumber}, అనుకూల రంగు: ${userRasi.luckyColorTe}. నిత్యం ఇష్టదేవతారాధన మరియు దీపారాధన శ్రేయస్కరం."
-                else ->
-                    "మీ ధర్మ సందేహం శ్లాఘనీయం. వేద వాఙ్మయం ప్రకారం, ఏ సత్కార్యానికైనా ప్రశాంతమైన మనస్సు, ధర్మవర్తన మరియు సద్గుణములు ముఖ్యం. మీ నిత్య దినచర్యలో గాయత్రీ మంత్రం లేదా శివ/విష్ణు నామస్మరణ చేయండి. మీకు సదా శుభం కలుగుగాక! ఓం శాంతిః శాంతిః శాంతిః."
+            val snapshot = _uiState.value
+            val language = snapshot.userPreferences.language
+            val panchang = snapshot.panchangData
+            val summary = "City=${snapshot.userPreferences.selectedCity.nameEn}, Tithi=${panchang.tithiEn}, Nakshatra=${panchang.nakshatramEn}, Rahu=${panchang.rahuKalam}"
+            val result = try {
+                aiPanditService.ask(
+                    question = question,
+                    language = language,
+                    userRasi = snapshot.userPreferences.selectedRasi,
+                    panchangSummary = summary
+                )
+            } finally {
+                _uiState.update { it.copy(isPanditThinking = false) }
             }
-        } else {
-            when {
-                q.contains("muhurtham") || q.contains("time") || q.contains("good") ->
-                    "Today's Abhijit Muhurtham from 11:45 AM to 12:32 PM is highly auspicious for new initiatives, auspicious agreements, and travel. Kindly avoid Rahu Kalam for starting critical tasks."
-                q.contains("fast") || q.contains("ekadasi") || q.contains("vrat") ->
-                    "Ekadashi fasting guidelines: Consume light meals from Dashami night. On Ekadashi, take a holy morning bath before sunrise, worship Lord Vishnu with sacred Tulasi leaves, maintain mindful contemplation, and conclude the fast on Dwadashi during Parana hours."
-                else ->
-                    "According to Vedic philosophy, pure devotion, righteousness, and peaceful perseverance bring auspicious harmony to every aspect of life. Chanting the sacred Gayatri mantra or your Ishta Devata slokas each morning will bring calm focus. May you be blessed with peace and prosperity."
+            val panditMsg = AiPanditMessage(isUser = false, text = result.text)
+            _uiState.update {
+                it.copy(
+                    aiPanditMessages = it.aiPanditMessages + panditMsg,
+                    isPanditThinking = false
+                )
             }
         }
     }

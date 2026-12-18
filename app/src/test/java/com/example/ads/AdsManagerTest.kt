@@ -169,4 +169,40 @@ class AdsManagerTest {
         assertEquals(AdMobConfig.GOOGLE_TEST_BANNER_UNIT_ID, AdsManager.resolveBannerUnitId())
         assertEquals(AdMobConfig.GOOGLE_TEST_NATIVE_UNIT_ID, AdsManager.resolveNativeUnitId())
     }
+
+    @Test
+    fun consentStateTransitionsControlInterstitialAndPrivacyOptionsGate() {
+        val debugConfig = AdMobConfig.resolve(
+            isDebugBuild = true,
+            isReleaseAppConfigured = false,
+            rawAppId = "",
+            rawBannerUnitId = "",
+            rawInterstitialUnitId = "",
+            rawNativeUnitId = ""
+        )
+
+        AdsManager.resetForTest(
+            customConfig = debugConfig,
+            state = AdsUiState(
+                isAdsConfigured = true,
+                isConsentFlowCompleted = true,
+                canRequestAds = false,
+                privacyOptionsRequired = true
+            )
+        )
+        assertNull(AdsManager.resolveInterstitialUnitId())
+        assertTrue(AdsManager.uiState.value.privacyOptionsRequired)
+
+        AdsManager.resetForTest(
+            customConfig = debugConfig,
+            state = AdsUiState(
+                isAdsConfigured = true,
+                isConsentFlowCompleted = true,
+                canRequestAds = true,
+                privacyOptionsRequired = true
+            )
+        )
+        assertEquals(AdMobConfig.GOOGLE_TEST_INTERSTITIAL_UNIT_ID, AdsManager.resolveInterstitialUnitId())
+        assertTrue(AdsManager.uiState.value.canRequestAds)
+    }
 }

@@ -989,6 +989,27 @@ fun AiPanditSubScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = muhurtham.goldSoftBg,
+                        border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_pandit_disclaimer")
+                    ) {
+                        Text(
+                            text = if (isTelugu) {
+                                "గమనిక: ఇది సాంస్కృతిక & సంప్రదాయ సమాచారం మాత్రమే — వైద్య, న్యాయ లేదా ఆర్థిక సలహా కాదు."
+                            } else {
+                                "Note: Cultural & traditional guidance only — not medical, legal, or financial advice."
+                            },
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+
                     Text(
                         text = "తక్షణ ప్రశ్నలు / Quick Prompts",
                         fontSize = 13.sp,
