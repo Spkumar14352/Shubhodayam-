@@ -24,8 +24,14 @@ fun envOrProperty(name: String): String {
   return ""
 }
 
+fun quoteBuildConfig(value: String): String =
+  "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
 val admobAppIdPattern = Regex("^ca-app-pub-[0-9]{16}~[0-9]{10}$")
 val googleTestAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val googleTestAdMobBannerUnitId = "ca-app-pub-3940256099942544/9214589741"
+val googleTestAdMobInterstitialUnitId = "ca-app-pub-3940256099942544/1033173712"
+val googleTestAdMobNativeUnitId = "ca-app-pub-3940256099942544/2247696110"
 val unconfiguredReleasePlaceholderAppId = "ca-app-pub-0000000000000000~0000000000"
 val configuredAdMobAppId = envOrProperty("ADMOB_APP_ID")
   .takeIf { admobAppIdPattern.matches(it) && it != googleTestAdMobAppId }
@@ -44,10 +50,13 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    // Optional: YOUTUBE_API_KEY=... lets Live TV ask YouTube directly who is live.
-    // Blank means no API calls; channels still show with a "Watch on YouTube" button.
-    // The LIVE_STATUS_URL server (in .env) is preferred when set, since it keeps the key off the device.
-    buildConfigField("String", "YOUTUBE_API_KEY", "\"${envOrProperty("YOUTUBE_API_KEY").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+    // Optional HTTPS backend Edge Function endpoints and public Supabase Auth config (all blank by default for offline builds).
+    // Private Gemini, Cricket, and YouTube API keys remain strictly on the backend and are NEVER shipped in release APKs.
+    buildConfigField("String", "SUPABASE_URL", quoteBuildConfig(envOrProperty("SUPABASE_URL")))
+    buildConfigField("String", "SUPABASE_ANON_KEY", quoteBuildConfig(envOrProperty("SUPABASE_ANON_KEY")))
+    buildConfigField("String", "LIVE_STATUS_URL", quoteBuildConfig(envOrProperty("LIVE_STATUS_URL")))
+    buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(envOrProperty("AI_PROXY_URL")))
+    buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(envOrProperty("CRICKET_PROXY_URL")))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -75,13 +84,30 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       manifestPlaceholders["admobAppId"] = configuredAdMobAppId ?: unconfiguredReleasePlaceholderAppId
       buildConfigField("boolean", "ADMOB_RELEASE_APP_CONFIGURED", (configuredAdMobAppId != null).toString())
+      buildConfigField("String", "ADMOB_APP_ID", quoteBuildConfig(configuredAdMobAppId.orEmpty()))
+      buildConfigField("String", "ADMOB_BANNER_UNIT_ID", quoteBuildConfig(envOrProperty("ADMOB_BANNER_UNIT_ID")))
+      buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", quoteBuildConfig(envOrProperty("ADMOB_INTERSTITIAL_UNIT_ID")))
+      buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", quoteBuildConfig(envOrProperty("ADMOB_NATIVE_UNIT_ID")))
+      // Security: Never embed private Gemini, Cricket, or YouTube API keys in release APK/AAB files.
+      buildConfigField("String", "GEMINI_API_KEY", "\"\"")
+      buildConfigField("String", "CRICKET_API_KEY", "\"\"")
+      buildConfigField("String", "YOUTUBE_API_KEY", "\"\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      manifestPlaceholders["admobAppId"] = configuredAdMobAppId ?: googleTestAdMobAppId
+      // Debug builds MUST exclusively use official Google test AdMob IDs; ignore configured production IDs.
+      manifestPlaceholders["admobAppId"] = googleTestAdMobAppId
       buildConfigField("boolean", "ADMOB_RELEASE_APP_CONFIGURED", "false")
+      buildConfigField("String", "ADMOB_APP_ID", quoteBuildConfig(googleTestAdMobAppId))
+      buildConfigField("String", "ADMOB_BANNER_UNIT_ID", quoteBuildConfig(googleTestAdMobBannerUnitId))
+      buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", quoteBuildConfig(googleTestAdMobInterstitialUnitId))
+      buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", quoteBuildConfig(googleTestAdMobNativeUnitId))
+      // Optional debug-only local dev keys; omitted entirely from release builds.
+      buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig(envOrProperty("GEMINI_API_KEY")))
+      buildConfigField("String", "CRICKET_API_KEY", quoteBuildConfig(envOrProperty("CRICKET_API_KEY")))
+      buildConfigField("String", "YOUTUBE_API_KEY", quoteBuildConfig(envOrProperty("YOUTUBE_API_KEY")))
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       // Preserve AI Studio signing when supplied; otherwise use Android Gradle default debug signing.
@@ -93,6 +119,7 @@ android {
     }
   }
   compileOptions {
+    isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
@@ -108,11 +135,27 @@ android {
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
+// while isolating build-type-specific AdMob and private API key fields above.
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.addAll(
+    listOf(
+      "FIREBASE_APPCHECK_DEBUG_TOKEN",
+      "GEMINI_API_KEY",
+      "CRICKET_API_KEY",
+      "YOUTUBE_API_KEY",
+      "SUPABASE_URL",
+      "SUPABASE_ANON_KEY",
+      "LIVE_STATUS_URL",
+      "AI_PROXY_URL",
+      "CRICKET_PROXY_URL",
+      "ADMOB_APP_ID",
+      "ADMOB_BANNER_UNIT_ID",
+      "ADMOB_INTERSTITIAL_UNIT_ID",
+      "ADMOB_NATIVE_UNIT_ID"
+    )
+  )
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -153,6 +196,7 @@ androidComponents {
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(platform(libs.androidx.compose.bom))
   // Unused Firebase/Room/CameraX dependencies are commented out to shrink APK size and avoid unused SDK bloat.
   // implementation(platform(libs.firebase.bom))

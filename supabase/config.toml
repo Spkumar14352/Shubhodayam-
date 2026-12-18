@@ -1,3 +1,14 @@
-# The endpoint returns only cached public data, so the app calls it without a Supabase key.
+# Supabase Edge Functions security configuration for Shubhodaya.
+# Gateway JWT verification is enabled on every proxy endpoint alongside
+# in-function user verification, atomic Postgres rate limiting, and quota caps.
+# Optional Play Integrity / Firebase App Check enforcement activates when
+# FIREBASE_PROJECT_NUMBER is set in Supabase function secrets.
+
 [functions.live-status]
-verify_jwt = false
+verify_jwt = true
+
+[functions.ai-proxy]
+verify_jwt = true
+
+[functions.cricket-proxy]
+verify_jwt = true

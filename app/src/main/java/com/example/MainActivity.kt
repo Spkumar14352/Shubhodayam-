@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.data.repository.SupabaseSessionProvider.init(applicationContext)
         enableEdgeToEdge()
         com.example.ads.AdsManager.initializeAndRequestConsent(this)
         if (viewModel.uiState.value.userPreferences.hasCompletedOnboarding) {

@@ -4,11 +4,14 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.data.model.Language
 import com.example.data.model.Rasi
+import com.example.data.repository.ProxyAuthHeaders
+import com.example.data.repository.SupabaseSessionProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -34,16 +37,23 @@ sealed interface AiPanditResult {
 }
 
 /**
- * Generates traditional Vedic Panchangam & cultural Q&A responses via Gemini when configured,
- * with Mutex deduplication, HTTP 429 cooldown, strict CancellationException propagation,
- * secret-free logging, and curated bilingual offline fallbacks.
+ * Generates traditional Vedic Panchangam & cultural Q&A responses via the HTTPS AI proxy
+ * (or Gemini directly in debug builds when proxy is unset), with Mutex deduplication,
+ * HTTP 429 cooldown, strict CancellationException propagation, and curated offline fallbacks.
  */
 class AiPanditService(
     private val client: OkHttpClient = defaultClient,
     private val apiKeyProvider: () -> String = {
         runCatching { BuildConfig.GEMINI_API_KEY }.getOrDefault("")
     },
-    private val baseUrl: String = DEFAULT_ENDPOINT
+    private val baseUrl: String = DEFAULT_ENDPOINT,
+    private val proxyUrlProvider: () -> String = {
+        runCatching { BuildConfig.AI_PROXY_URL }.getOrDefault("")
+    },
+    private val authHeadersProvider: suspend () -> ProxyAuthHeaders? = {
+        SupabaseSessionProvider.defaultAuthHeaders()
+    },
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG
 ) {
     private val requestMutex = Mutex()
 
@@ -60,8 +70,13 @@ class AiPanditService(
         val isTelugu = language == Language.TELUGU
         val fallbackAnswer = curatedFallback(trimmedQuestion, isTelugu, userRasi)
 
-        val apiKey = apiKeyProvider().trim()
-        if (apiKey.isBlank() || apiKey == PLACEHOLDER_KEY) {
+        val proxyUrl = resolveHttpsProxy(proxyUrlProvider())
+        val authHeaders = if (proxyUrl != null) authHeadersProvider() else null
+        val canUseProxy = proxyUrl != null && authHeaders != null
+        val rawKey = apiKeyProvider().trim()
+        val debugKey = if (isDebugBuild && rawKey.isNotBlank() && rawKey != PLACEHOLDER_KEY) rawKey else ""
+
+        if (!canUseProxy && debugKey.isBlank()) {
             return@withContext AiPanditResult.OfflineFallback(
                 text = fallbackAnswer,
                 reason = AiPanditFallbackReason.NOT_CONFIGURED
@@ -84,7 +99,11 @@ class AiPanditService(
             }
 
             try {
-                val reply = callGeminiApi(apiKey, trimmedQuestion, language, userRasi, panchangSummary)
+                val reply = if (canUseProxy) {
+                    callProxyApi(proxyUrl!!, authHeaders!!, trimmedQuestion, language, userRasi, panchangSummary)
+                } else {
+                    callGeminiApi(debugKey, trimmedQuestion, language, userRasi, panchangSummary)
+                }
                 val cleaned = cleanReply(reply)
                 if (cleaned.isBlank()) {
                     AiPanditResult.OfflineFallback(fallbackAnswer, AiPanditFallbackReason.FAILED)
@@ -95,12 +114,42 @@ class AiPanditService(
                 throw e
             } catch (_: GeminiRateLimitException) {
                 rateLimitedUntilMs = System.currentTimeMillis() + RATE_LIMIT_COOLDOWN_MS
-                runCatching { Log.w(TAG, "Gemini AI Pandit request rate-limited (HTTP 429)") }
+                runCatching { Log.w(TAG, "AI Pandit request rate-limited (HTTP 429)") }
                 AiPanditResult.OfflineFallback(fallbackAnswer, AiPanditFallbackReason.RATE_LIMITED)
             } catch (e: Exception) {
-                runCatching { Log.w(TAG, "Gemini AI Pandit request failed (${e.javaClass.simpleName})") }
+                runCatching { Log.w(TAG, "AI Pandit request failed (${e.javaClass.simpleName})") }
                 AiPanditResult.OfflineFallback(fallbackAnswer, AiPanditFallbackReason.FAILED)
             }
+        }
+    }
+
+    private fun callProxyApi(
+        proxyUrl: String,
+        authHeaders: ProxyAuthHeaders,
+        question: String,
+        language: Language,
+        userRasi: Rasi,
+        panchangSummary: String
+    ): String {
+        val body = JSONObject()
+            .put("task", "pandit")
+            .put("language", if (language == Language.TELUGU) "te" else "en")
+            .put("question", question)
+            .put("rasiName", if (language == Language.TELUGU) userRasi.nameTe else userRasi.nameEn)
+            .put("panchangSummary", panchangSummary)
+
+        val request = Request.Builder()
+            .url(proxyUrl)
+            .header("Authorization", "Bearer ${authHeaders.bearerJwt}")
+            .apply { authHeaders.anonKey?.takeIf { it.isNotEmpty() }?.let { header("apikey", it) } }
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
+            if (!response.isSuccessful) throw RuntimeException("AI proxy HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            return json.optString("text", "")
         }
     }
 
@@ -183,6 +232,12 @@ class AiPanditService(
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .build()
+        }
+
+        internal fun resolveHttpsProxy(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("MY_")) return null
+            return trimmed.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
         }
 
         internal fun curatedFallback(query: String, isTe: Boolean, userRasi: Rasi): String {

@@ -19,9 +19,9 @@ data class AdMobConfig(
     val hasNativeUnit: Boolean get() = hasUsableAppId && nativeUnitId != null
 
     companion object {
-        // Official Google Mobile Ads sample/test IDs for development only.
+        // Official Google Mobile Ads test IDs — used exclusively for debug builds.
         const val GOOGLE_TEST_APP_ID = "ca-app-pub-3940256099942544~3347511713"
-        const val GOOGLE_TEST_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
+        const val GOOGLE_TEST_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
         const val GOOGLE_TEST_INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
         const val GOOGLE_TEST_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/2247696110"
 
@@ -48,22 +48,21 @@ data class AdMobConfig(
             rawInterstitialUnitId: String?,
             rawNativeUnitId: String?
         ): AdMobConfig {
+            if (isDebugBuild) {
+                // Debug builds MUST ignore configured production IDs and exclusively use Google test IDs.
+                return AdMobConfig(
+                    isDebugBuild = true,
+                    appId = GOOGLE_TEST_APP_ID,
+                    bannerUnitId = GOOGLE_TEST_BANNER_UNIT_ID,
+                    interstitialUnitId = GOOGLE_TEST_INTERSTITIAL_UNIT_ID,
+                    nativeUnitId = GOOGLE_TEST_NATIVE_UNIT_ID
+                )
+            }
+
             val cleanedAppId = rawAppId.orEmpty().trim()
             val cleanedBanner = rawBannerUnitId.orEmpty().trim()
             val cleanedInterstitial = rawInterstitialUnitId.orEmpty().trim()
             val cleanedNative = rawNativeUnitId.orEmpty().trim()
-
-            if (isDebugBuild) {
-                val appId = cleanedAppId.takeIf { isValidAppId(it) && it != UNCONFIGURED_RELEASE_APP_ID }
-                    ?: GOOGLE_TEST_APP_ID
-                return AdMobConfig(
-                    isDebugBuild = true,
-                    appId = appId,
-                    bannerUnitId = resolveDebugUnit(cleanedBanner, GOOGLE_TEST_BANNER_UNIT_ID),
-                    interstitialUnitId = resolveDebugUnit(cleanedInterstitial, GOOGLE_TEST_INTERSTITIAL_UNIT_ID),
-                    nativeUnitId = resolveDebugUnit(cleanedNative, GOOGLE_TEST_NATIVE_UNIT_ID)
-                )
-            }
 
             // Production release: NEVER fall back to Google test IDs or invent IDs.
             if (!isReleaseAppConfigured) {
@@ -93,9 +92,6 @@ data class AdMobConfig(
                 nativeUnitId = cleanedNative.takeIf { isValidProductionUnitId(it) }
             )
         }
-
-        private fun resolveDebugUnit(candidate: String, testDefault: String): String =
-            if (isValidUnitId(candidate)) candidate else testDefault
 
         internal fun isValidAppId(value: String): Boolean =
             APP_ID_PATTERN.matches(value) && value != UNCONFIGURED_RELEASE_APP_ID

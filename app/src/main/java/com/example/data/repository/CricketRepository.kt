@@ -45,7 +45,14 @@ class CricketRepository(
     private val apiKeyProvider: () -> String = {
         runCatching { BuildConfig.CRICKET_API_KEY }.getOrDefault("")
     },
-    private val endpointBaseUrl: String = DEFAULT_ENDPOINT
+    private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
+    private val proxyUrlProvider: () -> String = {
+        runCatching { BuildConfig.CRICKET_PROXY_URL }.getOrDefault("")
+    },
+    private val authHeadersProvider: suspend () -> ProxyAuthHeaders? = {
+        SupabaseSessionProvider.defaultAuthHeaders()
+    },
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG
 ) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("shubhodaya_cricket_cache", Context.MODE_PRIVATE)
@@ -54,8 +61,17 @@ class CricketRepository(
 
     suspend fun getCurrentMatches(forceRefresh: Boolean = false): CricketResult = withContext(Dispatchers.IO) {
         requestMutex.withLock {
+            val rawProxyUrl = proxyUrlProvider().trim()
+            val proxyHttpUrl = rawProxyUrl
+                .takeIf { it.isNotEmpty() && !it.startsWith("MY_") }
+                ?.toHttpUrlOrNull()
+                ?.takeIf { it.isHttps }
+            if (rawProxyUrl.isNotEmpty() && !rawProxyUrl.startsWith("MY_") && proxyHttpUrl == null) {
+                runCatching { Log.w(TAG, "CRICKET_PROXY_URL must be HTTPS; ignoring it") }
+            }
+
             val rawKey = apiKeyProvider().trim()
-            val apiKey = if (rawKey == PLACEHOLDER_KEY || rawKey.isEmpty()) "" else rawKey
+            val debugDirectApiKey = if (isDebugBuild && rawKey != PLACEHOLDER_KEY && rawKey.isNotEmpty()) rawKey else ""
 
             val cachedJson = prefs.getString("matches_json", null)
             val lastFetchTime = prefs.getLong("last_fetch_time", 0L)
@@ -76,38 +92,38 @@ class CricketRepository(
                 }
             }
 
-            // 2. If API Key is missing or empty
-            if (apiKey.isBlank()) {
-                if (cachedJson != null) {
-                    val cachedList = parseMatchesJson(cachedJson)
-                    if (cachedList.isNotEmpty()) {
-                        return@withLock CricketResult.Success(
-                            matches = orderMatches(cachedList),
-                            lastUpdatedMinutesAgo = elapsedMinutes,
-                            isCached = true
-                        )
-                    }
-                }
-                return@withLock CricketResult.MissingApiKey(
-                    message = "Live cricket scores require CRICKET_API_KEY. Showing sample match scores."
-                )
+            // 2. Obtain per-user auth headers if proxy is configured; fallback gracefully offline when absent
+            val authHeaders = if (proxyHttpUrl != null) authHeadersProvider() else null
+            if (proxyHttpUrl != null && authHeaders == null && debugDirectApiKey.isBlank()) {
+                return@withLock missingConfigOrCache(cachedJson, elapsedMinutes)
+            }
+            if (proxyHttpUrl == null && debugDirectApiKey.isBlank()) {
+                return@withLock missingConfigOrCache(cachedJson, elapsedMinutes)
             }
 
-            // 3. Call CricketData.org endpoint cleanly without leaking the key in logs
-            val baseHttpUrl = endpointBaseUrl.toHttpUrlOrNull()
-                ?: return@withLock handleApiError("Invalid cricket endpoint configuration", cachedJson, elapsedMinutes)
-            val url = baseHttpUrl.newBuilder()
-                .addQueryParameter("apikey", apiKey)
-                .addQueryParameter("offset", "0")
-                .build()
-
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "ShubhodayaAndroid/1.0")
-                .build()
+            // 3. Build request: prefer HTTPS backend proxy with bearer JWT; debug-only direct fallback otherwise
+            val requestBuilder = if (proxyHttpUrl != null && authHeaders != null) {
+                Request.Builder()
+                    .url(proxyHttpUrl)
+                    .header("User-Agent", "ShubhodayaAndroid/1.0")
+                    .header("Authorization", "Bearer ${authHeaders.bearerJwt}")
+                    .apply {
+                        authHeaders.anonKey?.takeIf { it.isNotEmpty() }?.let { header("apikey", it) }
+                    }
+            } else {
+                val baseHttpUrl = endpointBaseUrl.toHttpUrlOrNull()
+                    ?: return@withLock handleApiError("Invalid cricket endpoint configuration", cachedJson, elapsedMinutes)
+                val url = baseHttpUrl.newBuilder()
+                    .addQueryParameter("apikey", debugDirectApiKey)
+                    .addQueryParameter("offset", "0")
+                    .build()
+                Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "ShubhodayaAndroid/1.0")
+            }
 
             try {
-                client.newCall(request).execute().use { response ->
+                client.newCall(requestBuilder.build()).execute().use { response ->
                     if (response.code == 429) {
                         return@withLock handleApiError(
                             errorMsg = "Cricket score quota temporarily reached. Showing sample scores.",
@@ -173,6 +189,25 @@ class CricketRepository(
                 )
             }
         }
+    }
+
+    private fun missingConfigOrCache(
+        cachedJson: String?,
+        elapsedMinutes: Long
+    ): CricketResult {
+        if (cachedJson != null) {
+            val cachedList = parseMatchesJson(cachedJson)
+            if (cachedList.isNotEmpty()) {
+                return CricketResult.Success(
+                    matches = orderMatches(cachedList),
+                    lastUpdatedMinutesAgo = elapsedMinutes,
+                    isCached = true
+                )
+            }
+        }
+        return CricketResult.MissingApiKey(
+            message = "Live cricket scores require backend proxy configuration. Showing sample match scores."
+        )
     }
 
     private fun handleApiError(

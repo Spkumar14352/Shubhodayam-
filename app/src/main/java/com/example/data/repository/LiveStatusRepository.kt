@@ -47,12 +47,20 @@ interface LiveStatusSource {
 class LiveStatusRepository(
     serverUrl: String = BuildConfig.LIVE_STATUS_URL,
     apiKey: String = BuildConfig.YOUTUBE_API_KEY,
-    private val client: OkHttpClient = defaultClient
+    private val client: OkHttpClient = defaultClient,
+    private val authHeadersProvider: suspend () -> ProxyAuthHeaders? = {
+        SupabaseSessionProvider.defaultAuthHeaders()
+    },
+    isDebugBuild: Boolean = BuildConfig.DEBUG
 ) : LiveStatusSource {
     private val serverHttpUrl: HttpUrl? = serverUrl.trim()
-        .takeIf { it.isNotEmpty() && it != PLACEHOLDER_URL }
-        ?.let { url -> url.toHttpUrlOrNull()?.takeIf { it.isHttps }.also { if (it == null) Log.w(TAG, "LIVE_STATUS_URL must be HTTPS; ignoring it") } }
-    private val key: String = apiKey.trim().takeIf { it.isNotEmpty() && it != PLACEHOLDER_KEY }.orEmpty()
+        .takeIf { it.isNotEmpty() && !it.startsWith("MY_") }
+        ?.let { url -> url.toHttpUrlOrNull()?.takeIf { it.isHttps }.also { if (it == null) runCatching { Log.w(TAG, "LIVE_STATUS_URL must be HTTPS; ignoring it") } } }
+    private val key: String = if (isDebugBuild) {
+        apiKey.trim().takeIf { it.isNotEmpty() && it != PLACEHOLDER_KEY }.orEmpty()
+    } else {
+        ""
+    }
 
     override val source: LiveSource = when {
         serverHttpUrl != null -> LiveSource.SERVER
@@ -62,38 +70,54 @@ class LiveStatusRepository(
 
     override suspend fun fetchAll(): Map<String, LiveStatus>? {
         val url = serverHttpUrl ?: return null
-        return withContext(Dispatchers.IO) { get(url, "live-status server")?.let { body -> parseServer(body) } }
+        val authHeaders = authHeadersProvider() ?: run {
+            runCatching { Log.w(TAG, "No authenticated Supabase session available for live-status proxy") }
+            return null
+        }
+        return withContext(Dispatchers.IO) {
+            get(url, "live-status server", authHeaders)?.let { body -> parseServer(body) }
+        }
     }
 
     override suspend fun fetchChannel(channelId: String): LiveStatus? {
         if (key.isEmpty() || !CHANNEL_ID.matches(channelId)) return null
-        return withContext(Dispatchers.IO) { get(youTubeSearchUrl(channelId, key), "YouTube API")?.let { body -> parseYouTubeSearch(body, channelId) } }
+        return withContext(Dispatchers.IO) {
+            get(youTubeSearchUrl(channelId, key), "YouTube API")?.let { body -> parseYouTubeSearch(body, channelId) }
+        }
     }
 
     /** Body of a successful response, or null (logged) for any network or HTTP error. Call on Dispatchers.IO. */
-    private fun get(url: HttpUrl, what: String): String? {
+    private fun get(url: HttpUrl, what: String, authHeaders: ProxyAuthHeaders? = null): String? {
         return try {
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            val request = Request.Builder()
+                .url(url)
+                .apply {
+                    if (authHeaders != null) {
+                        header("Authorization", "Bearer ${authHeaders.bearerJwt}")
+                        authHeaders.anonKey?.takeIf { it.isNotEmpty() }?.let { header("apikey", it) }
+                    }
+                }
+                .build()
+            client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
                     body
                 } else {
                     // The URL is never logged because the YouTube one contains the API key.
-                    Log.w(TAG, "$what returned HTTP ${response.code}")
+                    runCatching { Log.w(TAG, "$what returned HTTP ${response.code}") }
                     null
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "$what request failed: ${e.javaClass.simpleName}")
+            runCatching { Log.w(TAG, "$what request failed: ${e.javaClass.simpleName}") }
             null
         }
     }
 
     companion object {
         private const val TAG = "LiveStatusRepository"
-        private const val PLACEHOLDER_URL = "MY_LIVE_STATUS_URL"
         private const val PLACEHOLDER_KEY = "MY_YOUTUBE_API_KEY"
         val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         val CHANNEL_ID = Regex("UC[A-Za-z0-9_-]{22}")

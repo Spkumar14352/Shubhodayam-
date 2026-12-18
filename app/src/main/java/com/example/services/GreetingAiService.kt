@@ -5,6 +5,8 @@ import com.example.BuildConfig
 import com.example.data.model.GreetingCategory
 import com.example.data.model.GreetingTemplate
 import com.example.data.model.Language
+import com.example.data.repository.ProxyAuthHeaders
+import com.example.data.repository.SupabaseSessionProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -23,7 +25,14 @@ class GreetingAiService(
     private val apiKeyProvider: () -> String = {
         runCatching { BuildConfig.GEMINI_API_KEY }.getOrDefault("")
     },
-    private val baseUrl: String = DEFAULT_ENDPOINT
+    private val baseUrl: String = DEFAULT_ENDPOINT,
+    private val proxyUrlProvider: () -> String = {
+        runCatching { BuildConfig.AI_PROXY_URL }.getOrDefault("")
+    },
+    private val authHeadersProvider: suspend () -> ProxyAuthHeaders? = {
+        SupabaseSessionProvider.defaultAuthHeaders()
+    },
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG
 ) {
     private val requestMutex = Mutex()
     @Volatile
@@ -34,32 +43,70 @@ class GreetingAiService(
         language: Language,
         userSenderName: String = ""
     ): String = withContext(Dispatchers.IO) {
-        val apiKey = apiKeyProvider().trim()
+        val proxyUrl = AiPanditService.resolveHttpsProxy(proxyUrlProvider())
+        val authHeaders = if (proxyUrl != null) authHeadersProvider() else null
+        val canUseProxy = proxyUrl != null && authHeaders != null
+        val rawKey = apiKeyProvider().trim()
+        val debugKey = if (isDebugBuild && rawKey.isNotBlank() && rawKey != PLACEHOLDER_KEY) rawKey else ""
 
-        if (apiKey.isNotBlank() && apiKey != PLACEHOLDER_KEY && System.currentTimeMillis() >= rateLimitedUntilMs) {
-            requestMutex.withLock {
+        if ((canUseProxy || debugKey.isNotBlank()) && System.currentTimeMillis() >= rateLimitedUntilMs) {
+            val generated = requestMutex.withLock {
                 if (System.currentTimeMillis() < rateLimitedUntilMs) {
-                    return@withLock null
+                    return@withLock ""
                 }
                 try {
-                    val generated = callGeminiApi(apiKey, template, language)
-                    if (generated.isNotBlank()) {
-                        return@withContext cleanMessage(generated)
+                    if (canUseProxy) {
+                        callProxyApi(proxyUrl!!, authHeaders!!, template, language)
+                    } else {
+                        callGeminiApi(debugKey, template, language)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: GeminiRateLimitException) {
                     rateLimitedUntilMs = System.currentTimeMillis() + 60_000L
-                    Log.w(TAG, "Gemini rate-limited (HTTP 429); backing off 60s and using curated message")
+                    runCatching { Log.w(TAG, "Greeting AI request rate-limited (HTTP 429); backing off 60s and using curated message") }
+                    ""
                 } catch (e: Exception) {
-                    Log.w(TAG, "Gemini request failed (${e.javaClass.simpleName}); using curated messages")
+                    runCatching { Log.w(TAG, "Greeting AI request failed (${e.javaClass.simpleName}); using curated messages") }
+                    ""
                 }
-                null
+            }
+            if (generated.isNotBlank()) {
+                return@withContext cleanMessage(generated)
             }
         }
 
         // Curated fallback message suitable for the category & template (strictly under 25 words, warm & respectful)
         return@withContext getCuratedFallback(template, language)
+    }
+
+    private fun callProxyApi(
+        proxyUrl: String,
+        authHeaders: ProxyAuthHeaders,
+        template: GreetingTemplate,
+        language: Language
+    ): String {
+        val jsonBody = JSONObject()
+            .put("task", "greeting")
+            .put("language", if (language == Language.TELUGU) "te" else "en")
+            .put("category", template.category.titleEn)
+            .put("topic", "${template.titleEn} (${template.titleTe})")
+
+        val request = Request.Builder()
+            .url(proxyUrl)
+            .header("Authorization", "Bearer ${authHeaders.bearerJwt}")
+            .apply { authHeaders.anonKey?.takeIf { it.isNotEmpty() }?.let { header("apikey", it) } }
+            .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
+            if (!response.isSuccessful) {
+                throw RuntimeException("AI proxy HTTP error ${response.code}")
+            }
+            val respBody = response.body?.string().orEmpty()
+            return JSONObject(respBody).optString("text", "")
+        }
     }
 
     private fun callGeminiApi(

@@ -1,54 +1,46 @@
 # Shubhodayam — Remaining Production Release Blockers
 
-The following items are required before submitting a production release APK/AAB to Google Play Store. None of these items were fabricated or bypassed in Phase 2.
+The following items are required before submitting a production release APK/AAB to the Google Play Store. None of these items were fabricated or bypassed.
 
 ---
 
-## 1. Core Library Desugaring (`minSdk = 24` + `java.time.*`) — CRITICAL
-- **Finding:** `:app:lintDebug` reports **554 `[NewApi]` errors** caused by pre-existing `java.time.*` API calls (`LocalDate`, `LocalTime`, `ZonedDateTime`, `ZoneId`, `Duration`) running under `minSdk = 24` without `coreLibraryDesugaring`.
-- **Impact:** On Android 7.0 / 7.1 (`API 24–25`) devices, invoking un-desugared `java.time.*` classes throws `NoClassDefFoundError` at runtime.
-- **Why not added here:** The build container is offline (`com.android.tools:desugar_jdk_libs` is not cached in `/opt/gradle`).
-- **Required Fix (in connected CI / Android Studio):**
-  1. Enable `compileOptions { isCoreLibraryDesugaringEnabled = true }` in `app/build.gradle.kts`.
-  2. Add `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")` to `dependencies`.
-  3. Re-run `./gradlew :app:lintDebug` to verify **0 errors**.
+## 1. Live Supabase Backend Deployment & Anonymous Auth Activation (HIGH)
+- **Implemented in Source:**
+  - `supabase/config.toml` (`verify_jwt = true` on `live-status`, `cricket-proxy`, `ai-proxy`), `supabase/functions/_shared/security.ts`, `supabase/functions/ai-proxy/index.ts`, `supabase/functions/cricket-proxy/index.ts`, `supabase/functions/live-status/index.ts`, and `supabase/migrations/20261218000000_proxy_cache_and_rate_limits.sql`.
+  - Android `SupabaseSessionProvider` establishes per-install Supabase Auth session JWTs (`Authorization: Bearer <jwt>`) without any static token embedded in the APK (`SHUBHODAYA_APP_TOKEN` removed), and `app/build.gradle.kts` strips `GEMINI_API_KEY`, `CRICKET_API_KEY`, and `YOUTUBE_API_KEY` (`""`) from release `BuildConfig`.
+  - When proxy endpoints are unconfigured (`""`), the Android app builds and runs offline cleanly with curated fallbacks.
+- **Remaining Operational Blocker (Not Deployed From This Environment):** This container lacks Supabase project credentials and the `supabase`/`deno` CLI, so live deployment and Deno type-checking were **not** executed:
+  1. Enable **Anonymous Sign-Ins** in Supabase Auth Dashboard.
+  2. Run `supabase db push` to apply `20261109000000_live_status_cache.sql` and `20261218000000_proxy_cache_and_rate_limits.sql`.
+  3. Set backend-only secrets (`GEMINI_API_KEY`, `CRICKET_API_KEY`, `YOUTUBE_API_KEY`, optional `FIREBASE_PROJECT_NUMBER` for App Check enforcement).
+  4. Run `supabase functions deploy live-status cricket-proxy ai-proxy`.
+  5. Configure deployed HTTPS values (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `LIVE_STATUS_URL`, `AI_PROXY_URL`, `CRICKET_PROXY_URL`) when building release AABs. See `docs/PRODUCTION-API-CONFIGURATION.md`.
 
 ---
 
-## 2. Production AdMob Credentials & Play Console Disclosures
-- **Missing Secrets:** `ADMOB_APP_ID`, `ADMOB_BANNER_UNIT_ID`, `ADMOB_INTERSTITIAL_UNIT_ID`, and `ADMOB_NATIVE_UNIT_ID` are not yet set to real production IDs. Until configured, release builds safely keep AdMob disabled (`ADMOB_RELEASE_APP_CONFIGURED = false`).
-- **Required Actions:**
-  1. Provision real AdMob App ID and Ad Unit IDs in AdMob Console and set them in AI Studio Secrets / CI `.env`.
-  2. Configure GDPR/UMP consent message in AdMob Privacy & Messaging for the `com.spk.shubhodaya` app.
-  3. Publish `app-ads.txt` on the app's developer website.
-  4. Complete the Google Play Data Safety & Advertising ID (`AD_ID`) declarations.
+## 2. Production AdMob Consoles & Play Store Disclosures (MEDIUM)
+- **Resolved in Code:** Debug builds exclusively use Google test IDs (`ca-app-pub-3940256099942544~3347511713` and `ca-app-pub-3940256099942544/9214589741`, `1033173712`, `2247696110`); release builds preserve configured production AdMob IDs from `.env` / Secrets / CI environment variables.
+- **Remaining Console Actions:**
+  1. Populate production `ADMOB_APP_ID`, `ADMOB_BANNER_UNIT_ID`, `ADMOB_INTERSTITIAL_UNIT_ID`, and `ADMOB_NATIVE_UNIT_ID` in CI secrets for `:app:bundleRelease`.
+  2. Configure GDPR/UMP consent message in AdMob Privacy & Messaging for `com.spk.shubhodaya`.
+  3. Publish `app-ads.txt` on your developer website and complete Play Data Safety & `AD_ID` disclosures.
 
 ---
 
-## 3. Server-Side Proxying for Third-Party API Keys
-- **Current State:** `GEMINI_API_KEY` and `CRICKET_API_KEY` (and optional `YOUTUBE_API_KEY` when `LIVE_STATUS_URL` is unset) are injected via `BuildConfig` at build time.
-- **Risk:** Client-embedded keys in APK/AAB `BuildConfig` can be extracted via static decompilation.
-- **Recommended Fix:**
-  - Set `LIVE_STATUS_URL` to the deployed HTTPS Supabase Edge Function (`live-status`) and leave `YOUTUBE_API_KEY` blank in release builds.
-  - Proxy Gemini calls (Baby Names, Greetings, Shubhalekha) through Firebase AI Logic + App Check or a backend Edge Function, and proxy CricAPI behind a server cache.
+## 3. Release Signing Keystore & Signed Bundle Verification (HIGH)
+- **Missing Secrets:** Upload keystore (`KEYSTORE_PATH` / `my-upload-key.jks`), `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` are not available in this container.
+- **Required Action:** Run `./gradlew :app:bundleRelease` in a secure environment with upload keystore secrets prior to Play Console upload.
 
 ---
 
-## 4. Release Signing Keystore & Signed Bundle Verification
-- **Missing Secrets:** Upload keystore (`KEYSTORE_PATH` / `my-upload-key.jks`), `STORE_PASSWORD`, and `KEY_PASSWORD` are not available in this container.
-- **Required Action:** Run `./gradlew :app:bundleRelease` in a secure CI/local environment with upload keystore secrets to verify ProGuard/R8, signing, and Play Asset Delivery before uploading to Play Console.
+## 4. Git Repository Push & Remote CI Verification (HIGH)
+- **Blocked in Container:** Workspace lacks `.git` metadata (`fatal: not a git repository`), so changes cannot be pushed to `https://github.com/Spkumar14352/Shubhodayam-` directly via `git` CLI from this shell. Use the GitHub workspace action or your local git clone to push and trigger `.github/workflows/android.yml`.
 
 ---
 
-## 5. Git Repository Sync & Pull Request Workflow
-- **Blocked in Container:** Workspace lacks `.git` metadata, so branch `release/phase-2-pending-functionality` could not be checked out, committed, pushed, or opened as a PR automatically.
-- **Required Action:** Commit changes to branch `release/phase-2-pending-functionality` from your local clone of `https://github.com/Spkumar14352/Shubhodayam-` and open the Pull Request targeting `main` (triggering `.github/workflows/android.yml`).
-
----
-
-## 6. Device / Emulator End-to-End QA
-- Container has no Android Emulator or ADB. Before release, manually test on Android 7.0 (`API 24`), Android 12 (`API 31`), and Android 14–16 (`API 34–36`):
-  - AdMob test banner rendering, UMP consent dialog, Privacy Options re-entry, and zero audio interruption during FM radio playback.
-  - Home-screen widget placement, multi-instance rendering, manual refresh tap, `DEST_PANCHANG` launch, and midnight/timezone rollover.
-  - Scheduled notifications (`DailyMorning`, `RahuKalam`, `FestivalEve`, `Eclipse`) after reboot and deep-link navigation.
-  - Live FM radio audio focus, Live TV YouTube playback/offline fallback, News offline vs cached badges & WebView isolation, and Cricket rate-limit/retry flows.
+## 5. Device / Emulator End-to-End QA (MEDIUM)
+- Container has no Android Emulator or `adb`. Manually verify on physical devices / emulators covering Android 7.0 (`API 24`), Android 12 (`API 31`), and Android 14–16 (`API 34–36`):
+  - AdMob test ads in debug, UMP consent dialog, Privacy Options re-entry, and zero FM radio interruption.
+  - Home-screen widget placement, multi-instance updates, manual refresh tap, `DEST_PANCHANG` launch, and midnight/timezone rollover.
+  - Scheduled notifications (`DailyMorning`, `RahuKalam`, `FestivalEve`, `Eclipse`) after reboot.
+  - Live deployed Supabase proxies (`live-status`, `cricket-proxy`, `ai-proxy`) + anonymous auth JWT refresh + offline fallback behavior.

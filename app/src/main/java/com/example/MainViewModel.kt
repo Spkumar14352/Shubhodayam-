@@ -84,6 +84,10 @@ data class MainUiState(
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+    init {
+        com.example.data.repository.SupabaseSessionProvider.init(application)
+    }
+
     private val repository = UserPreferencesRepository(application)
     private val radioRepository = RadioRepository()
     private val radioPlayerManager = RadioPlayerManager(application)

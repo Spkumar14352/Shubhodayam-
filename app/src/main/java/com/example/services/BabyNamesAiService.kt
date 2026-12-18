@@ -4,6 +4,8 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.data.model.BabyGender
 import com.example.data.model.Language
+import com.example.data.repository.ProxyAuthHeaders
+import com.example.data.repository.SupabaseSessionProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -30,8 +32,17 @@ class GeminiRateLimitException : RuntimeException("Gemini HTTP 429 rate limited"
 
 class BabyNamesAiService(
     private val client: OkHttpClient = defaultClient,
-    private val apiKeyProvider: () -> String = { BuildConfig.GEMINI_API_KEY },
-    private val baseUrl: String = DEFAULT_ENDPOINT
+    private val apiKeyProvider: () -> String = {
+        runCatching { BuildConfig.GEMINI_API_KEY }.getOrDefault("")
+    },
+    private val baseUrl: String = DEFAULT_ENDPOINT,
+    private val proxyUrlProvider: () -> String = {
+        runCatching { BuildConfig.AI_PROXY_URL }.getOrDefault("")
+    },
+    private val authHeadersProvider: suspend () -> ProxyAuthHeaders? = {
+        SupabaseSessionProvider.defaultAuthHeaders()
+    },
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG
 ) {
     private val requestMutex = Mutex()
     private val cache = mutableMapOf<String, List<AiBabyName>>()
@@ -41,8 +52,13 @@ class BabyNamesAiService(
         gender: BabyGender?,
         language: Language
     ): BabyNamesAiResult = withContext(Dispatchers.IO) {
-        val apiKey = apiKeyProvider().trim()
-        if (apiKey.isBlank() || apiKey == PLACEHOLDER_KEY) {
+        val proxyUrl = AiPanditService.resolveHttpsProxy(proxyUrlProvider())
+        val authHeaders = if (proxyUrl != null) authHeadersProvider() else null
+        val canUseProxy = proxyUrl != null && authHeaders != null
+        val rawKey = apiKeyProvider().trim()
+        val debugKey = if (isDebugBuild && rawKey.isNotBlank() && rawKey != PLACEHOLDER_KEY) rawKey else ""
+
+        if (!canUseProxy && debugKey.isBlank()) {
             return@withContext BabyNamesAiResult.NotConfigured
         }
 
@@ -53,7 +69,11 @@ class BabyNamesAiService(
             }
 
             try {
-                val text = callGemini(apiKey, buildPrompt(syllable, gender, language))
+                val text = if (canUseProxy) {
+                    callProxy(proxyUrl!!, authHeaders!!, syllable, gender, language)
+                } else {
+                    callGemini(debugKey, buildPrompt(syllable, gender, language))
+                }
                 val names = parseNames(text).filter { startsWithSyllableConsonant(it.name, syllable) }
                 if (names.isEmpty()) {
                     BabyNamesAiResult.Failed
@@ -64,12 +84,45 @@ class BabyNamesAiService(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: GeminiRateLimitException) {
-                Log.w(TAG, "Gemini baby name request rate-limited (HTTP 429)")
+                runCatching { Log.w(TAG, "Baby name AI request rate-limited (HTTP 429)") }
                 BabyNamesAiResult.RateLimited
             } catch (e: Exception) {
-                Log.w(TAG, "Gemini baby name request failed (${e.javaClass.simpleName})")
+                runCatching { Log.w(TAG, "Baby name AI request failed (${e.javaClass.simpleName})") }
                 BabyNamesAiResult.Failed
             }
+        }
+    }
+
+    private fun callProxy(
+        proxyUrl: String,
+        authHeaders: ProxyAuthHeaders,
+        syllable: String,
+        gender: BabyGender?,
+        language: Language
+    ): String {
+        val who = when (gender) {
+            BabyGender.BOY -> "boys"
+            BabyGender.GIRL -> "girls"
+            BabyGender.UNISEX -> "either boys or girls (unisex names)"
+            null -> "boys or girls"
+        }
+        val body = JSONObject()
+            .put("task", "baby_names")
+            .put("language", if (language == Language.TELUGU) "te" else "en")
+            .put("syllable", syllable.trim())
+            .put("gender", who)
+
+        val request = Request.Builder()
+            .url(proxyUrl)
+            .header("Authorization", "Bearer ${authHeaders.bearerJwt}")
+            .apply { authHeaders.anonKey?.takeIf { it.isNotEmpty() }?.let { header("apikey", it) } }
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code == 429) throw GeminiRateLimitException()
+            if (!response.isSuccessful) throw RuntimeException("AI proxy HTTP ${response.code}")
+            return JSONObject(response.body?.string().orEmpty()).optString("text", "")
         }
     }
 

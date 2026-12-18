@@ -1,0 +1,198 @@
+package com.example.data.repository
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import com.example.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class ProxyAuthHeaders(
+    val bearerJwt: String,
+    val anonKey: String? = null
+)
+
+/**
+ * Establishes and refreshes a per-install Supabase Auth session JWT (`Authorization: Bearer <jwt>`)
+ * when optional HTTPS [SUPABASE_URL] and public [SUPABASE_ANON_KEY] are configured.
+ *
+ * When unconfigured (blank), returns `null` immediately with zero network calls so all callers
+ * operate smoothly via offline fallbacks. Never uses static secrets embedded in APK bytecode.
+ */
+class SupabaseSessionProvider(
+    private val prefs: SharedPreferences? = null,
+    private val client: OkHttpClient = defaultClient,
+    private val supabaseUrlProvider: () -> String = {
+        runCatching { BuildConfig.SUPABASE_URL }.getOrDefault("")
+    },
+    private val anonKeyProvider: () -> String = {
+        runCatching { BuildConfig.SUPABASE_ANON_KEY }.getOrDefault("")
+    },
+    private val nowMs: () -> Long = System::currentTimeMillis
+) {
+    private val mutex = Mutex()
+
+    @Volatile
+    private var cachedAccessToken: String? = null
+
+    @Volatile
+    private var cachedRefreshToken: String? = null
+
+    @Volatile
+    private var cachedExpiresAtMs: Long = 0L
+
+    suspend fun getAuthHeaders(): ProxyAuthHeaders? = withContext(Dispatchers.IO) {
+        val baseUrl = resolveHttpsBaseUrl(supabaseUrlProvider()) ?: return@withContext null
+        val anonKey = anonKeyProvider().trim().takeIf {
+            it.isNotEmpty() && !it.startsWith("MY_")
+        } ?: return@withContext null
+
+        mutex.withLock {
+            loadFromPrefsIfNeeded()
+
+            val currentToken = cachedAccessToken
+            if (!currentToken.isNullOrBlank() && nowMs() + EXPIRY_LEEWAY_MS < cachedExpiresAtMs) {
+                return@withLock ProxyAuthHeaders(bearerJwt = currentToken, anonKey = anonKey)
+            }
+
+            val refresh = cachedRefreshToken
+            val refreshed = if (!refresh.isNullOrBlank()) {
+                requestSession(
+                    url = baseUrl.newBuilder()
+                        .addPathSegments("auth/v1/token")
+                        .addQueryParameter("grant_type", "refresh_token")
+                        .build(),
+                    anonKey = anonKey,
+                    payload = JSONObject().put("refresh_token", refresh)
+                )
+            } else {
+                null
+            }
+
+            val session = refreshed ?: requestSession(
+                url = baseUrl.newBuilder()
+                    .addPathSegments("auth/v1/signup")
+                    .build(),
+                anonKey = anonKey,
+                payload = JSONObject()
+            )
+
+            if (session != null) {
+                persistSession(session)
+                ProxyAuthHeaders(bearerJwt = session.accessToken, anonKey = anonKey)
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun loadFromPrefsIfNeeded() {
+        if (cachedAccessToken != null || prefs == null) return
+        cachedAccessToken = prefs.getString(KEY_ACCESS_TOKEN, null)
+        cachedRefreshToken = prefs.getString(KEY_REFRESH_TOKEN, null)
+        cachedExpiresAtMs = prefs.getLong(KEY_EXPIRES_AT_MS, 0L)
+    }
+
+    private fun persistSession(session: SessionTokens) {
+        cachedAccessToken = session.accessToken
+        cachedRefreshToken = session.refreshToken
+        cachedExpiresAtMs = session.expiresAtMs
+        prefs?.edit()
+            ?.putString(KEY_ACCESS_TOKEN, session.accessToken)
+            ?.putString(KEY_REFRESH_TOKEN, session.refreshToken)
+            ?.putLong(KEY_EXPIRES_AT_MS, session.expiresAtMs)
+            ?.apply()
+    }
+
+    private fun requestSession(
+        url: HttpUrl,
+        anonKey: String,
+        payload: JSONObject
+    ): SessionTokens? {
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .header("apikey", anonKey)
+                .header("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    runCatching { Log.w(TAG, "Auth session request returned HTTP ${response.code}") }
+                    return null
+                }
+                val json = JSONObject(response.body?.string().orEmpty())
+                val accessToken = json.optString("access_token").trim()
+                if (accessToken.isEmpty()) return null
+                val refreshToken = json.optString("refresh_token").trim().ifEmpty { null }
+                val expiresInSec = json.optLong("expires_in", 3600L).coerceAtLeast(60L)
+                SessionTokens(
+                    accessToken = accessToken,
+                    refreshToken = refreshToken,
+                    expiresAtMs = nowMs() + expiresInSec * 1000L
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "Auth session request failed (${e.javaClass.simpleName})") }
+            null
+        }
+    }
+
+    private data class SessionTokens(
+        val accessToken: String,
+        val refreshToken: String?,
+        val expiresAtMs: Long
+    )
+
+    companion object {
+        private const val TAG = "SupabaseSessionProvider"
+        private const val PREFS_NAME = "shubhodaya_supabase_session"
+        private const val KEY_ACCESS_TOKEN = "access_token"
+        private const val KEY_REFRESH_TOKEN = "refresh_token"
+        private const val KEY_EXPIRES_AT_MS = "expires_at_ms"
+        private const val EXPIRY_LEEWAY_MS = 60_000L
+
+        @Volatile
+        private var sharedInstance: SupabaseSessionProvider? = null
+
+        private val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+        }
+
+        fun init(context: Context) {
+            if (sharedInstance != null) return
+            val appPrefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            sharedInstance = SupabaseSessionProvider(prefs = appPrefs)
+        }
+
+        suspend fun defaultAuthHeaders(): ProxyAuthHeaders? =
+            (sharedInstance ?: SupabaseSessionProvider()).getAuthHeaders()
+
+        internal fun resetForTest() {
+            sharedInstance = null
+        }
+
+        internal fun resolveHttpsBaseUrl(raw: String): HttpUrl? {
+            val trimmed = raw.trim().trimEnd('/')
+            if (trimmed.isEmpty() || trimmed.startsWith("MY_")) return null
+            return trimmed.toHttpUrlOrNull()?.takeIf { it.isHttps }
+        }
+    }
+}

@@ -5,18 +5,22 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.invitation.Invitation
 import com.example.data.invitation.Occasion
 import com.example.data.model.BabyGender
+import com.example.data.model.GreetingTemplatesData
 import com.example.data.model.Language
 import com.example.data.repository.CricketRepository
 import com.example.data.repository.CricketResult
 import com.example.data.repository.NewsRepository
 import com.example.data.repository.NewsSourceType
+import com.example.data.repository.ProxyAuthHeaders
 import com.example.data.repository.RadioRepository
+import com.example.data.repository.SupabaseSessionProvider
 import com.example.data.model.RasiData
 import com.example.services.AiPanditFallbackReason
 import com.example.services.AiPanditResult
 import com.example.services.AiPanditService
 import com.example.services.BabyNamesAiResult
 import com.example.services.BabyNamesAiService
+import com.example.services.GreetingAiService
 import com.example.services.InvitationAiResult
 import com.example.services.InvitationAiService
 import kotlinx.coroutines.CancellationException
@@ -29,6 +33,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,6 +54,8 @@ class RepositoryHardeningTest {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("shubhodaya_news_cache", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("shubhodaya_cricket_cache", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("shubhodaya_supabase_session", Context.MODE_PRIVATE).edit().clear().commit()
+        SupabaseSessionProvider.resetForTest()
     }
 
     private fun fakeClient(statusCode: Int, jsonBody: String): OkHttpClient =
@@ -320,5 +327,273 @@ class RepositoryHardeningTest {
         val successRes = successService.ask("Tell me about Abhijit Muhurtham", Language.ENGLISH, rasi)
         assertTrue(successRes is AiPanditResult.Success)
         assertEquals("Abhijit Muhurtham is auspicious around midday.", successRes.text)
+    }
+
+    @Test
+    fun releaseBuildNeverUsesDirectApiKeysWhenProxyIsUnset() = runTest {
+        var networkCalled = false
+        val forbidNetworkClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                networkCalled = true
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(500)
+                    .message("Forbidden")
+                    .body("{}".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val cricketRes = CricketRepository(
+            context = context,
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-cricket-key" },
+            proxyUrlProvider = { "" },
+            isDebugBuild = false
+        ).getCurrentMatches(forceRefresh = true)
+        assertTrue(cricketRes is CricketResult.MissingApiKey)
+
+        val panditRes = AiPanditService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "" },
+            isDebugBuild = false
+        ).ask("What is Rahu Kalam?", Language.ENGLISH, RasiData.allRasis.first())
+        assertTrue(panditRes is AiPanditResult.OfflineFallback)
+        assertEquals(AiPanditFallbackReason.NOT_CONFIGURED, (panditRes as AiPanditResult.OfflineFallback).reason)
+
+        val babyRes = BabyNamesAiService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "" },
+            isDebugBuild = false
+        ).suggestNames("Ka", BabyGender.BOY, Language.ENGLISH)
+        assertEquals(BabyNamesAiResult.NotConfigured, babyRes)
+
+        val greetingTemplate = GreetingTemplatesData.templates.first()
+        val greetingMsg = GreetingAiService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "" },
+            isDebugBuild = false
+        ).generateGreetingMessage(greetingTemplate, Language.ENGLISH)
+        assertTrue(greetingMsg.isNotBlank())
+
+        val inviteRes = InvitationAiService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "" },
+            isDebugBuild = false
+        ).write(Invitation(occasion = Occasion.WEDDING, primaryName = "Rama"), telugu = false)
+        assertEquals(InvitationAiResult.NotConfigured, inviteRes)
+
+        // Cleartext http:// proxy URLs must also be rejected without network calls
+        val httpCricketRes = CricketRepository(
+            context = context,
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-cricket-key" },
+            proxyUrlProvider = { "http://insecure.proxy.local/cricket-proxy" },
+            isDebugBuild = false
+        ).getCurrentMatches(forceRefresh = true)
+        assertTrue(httpCricketRes is CricketResult.MissingApiKey)
+
+        val httpPanditRes = AiPanditService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "http://insecure.proxy.local/ai-proxy" },
+            isDebugBuild = false
+        ).ask("Test", Language.ENGLISH, RasiData.allRasis.first())
+        assertEquals(AiPanditFallbackReason.NOT_CONFIGURED, (httpPanditRes as AiPanditResult.OfflineFallback).reason)
+
+        // Even when proxy URLs are configured, release mode without a verified user session JWT falls back cleanly offline.
+        val missingSessionCricket = CricketRepository(
+            context = context,
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-cricket-key" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/cricket-proxy" },
+            authHeadersProvider = { null },
+            isDebugBuild = false
+        ).getCurrentMatches(forceRefresh = true)
+        assertTrue(missingSessionCricket is CricketResult.MissingApiKey)
+
+        val missingSessionPandit = AiPanditService(
+            client = forbidNetworkClient,
+            apiKeyProvider = { "secret-gemini-key" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            authHeadersProvider = { null },
+            isDebugBuild = false
+        ).ask("Test", Language.ENGLISH, RasiData.allRasis.first())
+        assertEquals(AiPanditFallbackReason.NOT_CONFIGURED, (missingSessionPandit as AiPanditResult.OfflineFallback).reason)
+
+        assertFalse("Release mode without valid HTTPS proxy and session JWT must never make HTTP calls", networkCalled)
+    }
+
+    @Test
+    fun releaseBuildRoutesRequestsThroughHttpsProxiesWithBearerJwtAndNoStaticAppSecret() = runTest {
+        val capturedRequests = mutableListOf<okhttp3.Request>()
+        val proxyClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                capturedRequests.add(req)
+                val bodyJson = when {
+                    req.url.encodedPath.contains("cricket-proxy") ->
+                        """{"status":"success","data":[{"id":"m1","name":"IND vs AUS","matchType":"odi","status":"Live","venue":"Hyd","date":"2026-05-10","dateTimeGMT":"2026-05-10T09:00:00","matchStarted":true,"matchEnded":false,"teams":["IND","AUS"],"teamInfo":[],"score":[{"r":120,"w":1,"o":18.0,"inning":"IND"}]}]}"""
+                    req.url.encodedPath.contains("ai-proxy") -> {
+                        val buffer = okio.Buffer()
+                        req.body?.writeTo(buffer)
+                        val reqText = buffer.readUtf8()
+                        if (reqText.contains("\"baby_names\"")) {
+                            """{"text":"[{\"name\":\"Karthik\",\"telugu\":\"కార్తీక్\",\"meaning\":\"Bestower of courage\"}]"}"""
+                        } else {
+                            """{"text":"Warm auspicious blessings from backend proxy."}"""
+                        }
+                    }
+                    else -> "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(bodyJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val testAuth: suspend () -> ProxyAuthHeaders = {
+            ProxyAuthHeaders(bearerJwt = "header.payload.signature", anonKey = "public-anon-key")
+        }
+
+        val cricketRes = CricketRepository(
+            context = context,
+            client = proxyClient,
+            apiKeyProvider = { "" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/cricket-proxy" },
+            authHeadersProvider = testAuth,
+            isDebugBuild = false
+        ).getCurrentMatches(forceRefresh = true)
+        assertTrue(cricketRes is CricketResult.Success)
+
+        val panditRes = AiPanditService(
+            client = proxyClient,
+            apiKeyProvider = { "" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            authHeadersProvider = testAuth,
+            isDebugBuild = false
+        ).ask("What is Ekadashi?", Language.ENGLISH, RasiData.allRasis.first())
+        assertTrue(panditRes is AiPanditResult.Success)
+
+        val babyRes = BabyNamesAiService(
+            client = proxyClient,
+            apiKeyProvider = { "" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            authHeadersProvider = testAuth,
+            isDebugBuild = false
+        ).suggestNames("Ka", BabyGender.BOY, Language.ENGLISH)
+        assertTrue(babyRes is BabyNamesAiResult.Success)
+
+        val greetingRes = GreetingAiService(
+            client = proxyClient,
+            apiKeyProvider = { "" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            authHeadersProvider = testAuth,
+            isDebugBuild = false
+        ).generateGreetingMessage(
+            GreetingTemplatesData.templates.first(),
+            Language.ENGLISH
+        )
+        assertEquals("Warm auspicious blessings from backend proxy.", greetingRes)
+
+        val inviteRes = InvitationAiService(
+            client = proxyClient,
+            apiKeyProvider = { "" },
+            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            authHeadersProvider = testAuth,
+            isDebugBuild = false
+        ).write(Invitation(occasion = Occasion.WEDDING, primaryName = "Rama"), telugu = false)
+        assertTrue(inviteRes is InvitationAiResult.Success)
+
+        assertEquals(5, capturedRequests.size)
+        capturedRequests.forEach { req ->
+            assertEquals("https", req.url.scheme)
+            assertEquals("example.supabase.co", req.url.host)
+            assertNull("Proxy URL must not expose apikey query param", req.url.queryParameter("apikey"))
+            assertNull("Proxy request must not send client-side x-goog-api-key", req.header("x-goog-api-key"))
+            assertNull("Static x-app-client-token header must not be sent", req.header("x-app-client-token"))
+            assertEquals("Bearer header.payload.signature", req.header("Authorization"))
+            assertEquals("public-anon-key", req.header("apikey"))
+        }
+    }
+
+    @Test
+    fun supabaseSessionProviderHandlesUnconfiguredCacheAndRefresh() = runTest {
+        var callCount = 0
+        var clockMs = 1_000_000L
+        val authPaths = mutableListOf<String>()
+        val authClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                callCount++
+                authPaths.add(req.url.encodedPath)
+                val body = if (req.url.encodedPath.endsWith("/token")) {
+                    """{"access_token":"refreshed.jwt.token","refresh_token":"refresh-2","expires_in":3600}"""
+                } else {
+                    """{"access_token":"initial.jwt.token","refresh_token":"refresh-1","expires_in":3600}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        // Blank config -> null without network calls
+        val blankProvider = SupabaseSessionProvider(
+            prefs = context.getSharedPreferences("shubhodaya_supabase_session", Context.MODE_PRIVATE),
+            client = authClient,
+            supabaseUrlProvider = { "" },
+            anonKeyProvider = { "" },
+            nowMs = { clockMs }
+        )
+        assertNull(blankProvider.getAuthHeaders())
+        assertEquals(0, callCount)
+
+        // Cleartext http:// URL -> rejected without network calls
+        val insecureProvider = SupabaseSessionProvider(
+            prefs = context.getSharedPreferences("shubhodaya_supabase_session", Context.MODE_PRIVATE),
+            client = authClient,
+            supabaseUrlProvider = { "http://example.supabase.co" },
+            anonKeyProvider = { "public-anon-key" },
+            nowMs = { clockMs }
+        )
+        assertNull(insecureProvider.getAuthHeaders())
+        assertEquals(0, callCount)
+
+        // Valid HTTPS config -> signs up once, caches token, and refreshes after expiry
+        val provider = SupabaseSessionProvider(
+            prefs = context.getSharedPreferences("shubhodaya_supabase_session", Context.MODE_PRIVATE),
+            client = authClient,
+            supabaseUrlProvider = { "https://example.supabase.co" },
+            anonKeyProvider = { "public-anon-key" },
+            nowMs = { clockMs }
+        )
+        val first = provider.getAuthHeaders()
+        assertEquals("initial.jwt.token", first?.bearerJwt)
+        assertEquals(1, callCount)
+        assertEquals("/auth/v1/signup", authPaths.last())
+
+        val second = provider.getAuthHeaders()
+        assertEquals("initial.jwt.token", second?.bearerJwt)
+        assertEquals(1, callCount)
+
+        clockMs += 3_600_000L
+        val third = provider.getAuthHeaders()
+        assertEquals("refreshed.jwt.token", third?.bearerJwt)
+        assertEquals(2, callCount)
+        assertEquals("/auth/v1/token", authPaths.last())
     }
 }

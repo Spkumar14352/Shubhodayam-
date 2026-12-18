@@ -1,28 +1,27 @@
 # Shubhodayam — Phase 2 Test & Verification Evidence
 
-All verification results below reflect commands actually executed in this build environment after the final Phase 2 edits. Items requiring an emulator, physical Android device, upload keystore, Maven Central access, or `.git` workspace metadata are explicitly documented as **Blocked** or **Not Executed**.
+All verification results below reflect commands actually executed after the **Phase 2 Final Corrections** (`AdMobConfig` debug isolation, Core Library Desugaring, GitHub Actions CI & `gradlew.bat` restoration, and release API key stripping + backend proxy clients). Items requiring a live Supabase deployment, upload keystore, physical device/emulator (`adb`), or `.git` workspace metadata are explicitly documented as **Blocked** or **Not Executed**.
 
 ---
 
 ## 1. Executed Build & Toolchain Verification
 
-### Gradle & Wrapper Verification (`./gradlew --version`)
-- **Status:** **PASSED**
-```text
-Gradle 9.3.1
-Kotlin: 2.2.21
-Groovy: 4.0.29
-Launcher JVM: 21.0.13.1 (Eclipse Adoptium 21.0.13.1+2-LTS)
-Daemon JVM: Compatible with Java 25, any vendor (from gradle/gradle-daemon-jvm.properties)
-```
+### Gradle Wrapper & Toolchain Verification
+- **`gradlew` & `gradlew.bat`:** Restored via `./gradlew wrapper --gradle-version 9.3.1 --no-daemon` (`BUILD SUCCESSFUL`).
+- **Gradle & Daemon JVM:** Gradle `9.3.1`, Kotlin `2.2.21`, Daemon JVM Java `25` (`gradle/gradle-daemon-jvm.properties`), Launcher JVM Java `21`.
 
-### Debug Build (`:app:assembleDebug`)
+### Debug APK Build (`:app:assembleDebug`)
 - **Command:** `./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon`
 - **Status:** **PASSED (exit code `0`)**
-- **Artifact:** `app/build/outputs/apk/debug/app-debug.apk` (`30M`)
+- **Artifact:** `app/build/outputs/apk/debug/app-debug.apk`
 - **Kotlin Compiler Warnings (pre-existing non-blocking):**
   - `HomeScreen.kt:1557:35`: `Condition is always 'true'`
   - `NumberWordsTool.kt:58:21`: Deprecated `LocalClipboardManager`
+
+### Build-Variant `BuildConfig` & Manifest Verification (`:app:generateDebugBuildConfig` / `:app:generateReleaseBuildConfig`)
+Verified empirically both with default workspace environment and with `-PADMOB_*` + `-PGEMINI_API_KEY` / `-PCRICKET_API_KEY` / `-PYOUTUBE_API_KEY` Gradle properties:
+- **Debug (`BuildConfig.java` & merged `AndroidManifest.xml`):** Unconditionally sets `ADMOB_RELEASE_APP_CONFIGURED = false`, `ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"`, `ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"`, `ADMOB_INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"`, `ADMOB_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/2247696110"`.
+- **Release (`BuildConfig.java`):** Preserves configured production `ADMOB_*` values (`ADMOB_RELEASE_APP_CONFIGURED = true` when valid non-test App ID is provided) while unconditionally setting `GEMINI_API_KEY = ""`, `CRICKET_API_KEY = ""`, and `YOUTUBE_API_KEY = ""`.
 
 ---
 
@@ -30,26 +29,27 @@ Daemon JVM: Compatible with Java 25, any vendor (from gradle/gradle-daemon-jvm.p
 
 - **Command:** `./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon`
 - **Status:** **PASSED (exit code `0`)**
-- **Totals (parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml`):**
-  - **Total:** `121`
-  - **Passed:** `121`
+- **Reconciled Totals (parsed directly from `app/build/test-results/testDebugUnitTest/TEST-*.xml`):**
+  - **Total:** `127` across `20` test suites
+  - **Passed:** `127`
   - **Failed:** `0`
   - **Skipped:** `0`
 
 | Test Suite | Total | Passed | Failed | Coverage Focus |
 | --- | ---: | ---: | ---: | --- |
-| `com.example.ads.AdsManagerTest` | 7 | 7 | 0 | Debug test fallback, release null/test-ID rejection, UMP consent/privacy-options transitions, radio-safe interstitial cooldown |
-| `com.example.widget.PanchangWidgetProviderTest` | 5 | 5 | 0 | Offline fallback on missing/stale cache, EN/TE labels, multi-instance refresh, midnight `tomorrow` rollover & `ACTION_DATE_CHANGED` recomputation |
-| `com.example.widget.WidgetUpdaterTest` | 3 | 3 | 0 | Pre-existing widget JSON formatting & festival lookup |
+| `com.example.ads.AdsManagerTest` | 8 | 8 | 0 | Debug exclusively uses Google test IDs (`3347511713` / `9214589741` / `1033173712` / `2247696110`) even when prod IDs are supplied, release null/test-ID rejection, UMP consent/privacy-options, radio-safe interstitial cooldown |
+| `com.example.JavaTimeDesugaringTest` | 2 | 2 | 0 | Verifies `java.time` APIs (`LocalDate`, `LocalTime`, `ZonedDateTime`, `Duration`, `ChronoUnit`, `DateTimeFormatter`) and `PanchangProvider`/`LunarCalendar` on Robolectric **API 24 & API 25** (`minSdk = 24`) |
+| `com.example.data.RepositoryHardeningTest` | 9 | 9 | 0 | `SupabaseSessionProvider` unconfigured/cache/refresh JWT flow, release mode blocks direct client-side keys & missing session calls, rejects `http://` proxies, sends `Authorization: Bearer <jwt>` without static app secrets, timeout/429 fallbacks, `CancellationException` propagation |
+| `com.example.LiveStatusTest` | 10 | 10 | 0 | Server & YouTube API parsing, release-mode direct `YOUTUBE_API_KEY` exclusion, HTTPS enforcement, and missing-session offline guard |
+| `com.example.widget.PanchangWidgetProviderTest` | 5 | 5 | 0 | Offline fallback, EN/TE labels, multi-instance refresh, midnight `tomorrow` rollover & `ACTION_DATE_CHANGED` |
+| `com.example.widget.WidgetUpdaterTest` | 3 | 3 | 0 | Widget JSON formatting & festival lookup |
 | `com.example.NotificationSchedulersTest` | 6 | 6 | 0 | Morning dedup, Rahu Kalam scheduling/city offset, festival eve gating, boot resync |
 | `com.example.DailyMorningReminderTest` | 7 | 7 | 0 | Morning time parsing, delay calculation, WorkManager schedule/cancel sync |
-| `com.example.data.RepositoryHardeningTest` | 6 | 6 | 0 | HTTPS stream filtering, News Live/Cached/Sample attribution, `SocketTimeoutException` timeouts, Cricket/AI 429 & `CancellationException` propagation, `AiPanditService` |
-| `com.example.ui.BilingualUiRegressionTest` | 5 | 5 | 0 | Jetpack Compose Robolectric UI verification in EN/TE (`NewsScreen`, `RadioScreen`, `CricketSubScreen`, `SettingsSubScreen` Ad Privacy, `AiPanditSubScreen` disclaimer) |
+| `com.example.ui.BilingualUiRegressionTest` | 5 | 5 | 0 | Compose Robolectric UI verification in EN/TE (`NewsScreen`, `RadioScreen`, `CricketSubScreen`, `SettingsSubScreen` Ad Privacy, `AiPanditSubScreen`) |
 | `com.example.BabyNamesTest` | 7 | 7 | 0 | Baby names lookup & filtering |
 | `com.example.FestivalCalendarTest` | 6 | 6 | 0 | Telugu festival calculations |
 | `com.example.FestivalDatesTest` | 8 | 8 | 0 | Festival date accuracy |
 | `com.example.GrahanamMuhurthamTest` | 7 | 7 | 0 | Eclipse & Muhurtham windows |
-| `com.example.LiveStatusTest` | 10 | 10 | 0 | Server & YouTube API parsing |
 | `com.example.LiveTvViewModelTest` | 7 | 7 | 0 | Channel polling & error handling |
 | `com.example.NumerologyCalculatorTest` | 5 | 5 | 0 | Numerology formulas |
 | `com.example.RadioPlayerTest` | 4 | 4 | 0 | Curated stations & player state |
@@ -58,37 +58,32 @@ Daemon JVM: Compatible with Java 25, any vendor (from gradle/gradle-daemon-jvm.p
 | `com.example.utilities.ToolRegistryTest` | 3 | 3 | 0 | Utilities registry |
 | `com.example.ExampleUnitTest` | 4 | 4 | 0 | Baseline checks |
 
-> **Container Note on Robolectric SDK:** Existing and Phase 2 Robolectric suites pin `@Config(sdk = [34])` because the offline build container caches Android SDK 34's `android-all` JAR and cannot reach Maven Central to download SDK 36 (`MavenArtifactFetcher` `IOException`).
-
 ---
 
 ## 3. Android Lint Verification (`:app:lintDebug`)
 
 - **Command:** `./gradlew :app:lintDebug --no-daemon`
-- **Status:** **FAILED (exit code `1`)**
-- **Summary (`app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt`):**
-  - **Errors:** `554` total (`554 [NewApi]`, `0 [FullBackupContent]`, `0 [UnsafeOptInUsageError]`)
-  - **Warnings:** `114`
+- **Status:** **PASSED (exit code `0`)**
+- **Summary (parsed from `app/build/reports/lint-results-debug.xml`):**
+  - **Errors:** `0` (**`0 [NewApi]`**, down from `554` via `isCoreLibraryDesugaringEnabled = true` + `com.android.tools:desugar_jdk_libs:2.1.5` at `minSdk = 24`, with zero `[NewApi]` suppressions)
+  - **Warnings:** `115`
   - **Hints:** `3`
-- **Root Cause Analysis:**
-  - All `16` non-`NewApi` lint errors resolved (`12` `FullBackupContent` issues in `backup_rules.xml`/`data_extraction_rules.xml` and `4` `UnsafeOptInUsageError` calls in `RadioPlaybackService.kt`).
-  - Remaining `554` errors are `[NewApi]` caused by pre-existing `java.time.*` calls across the app under `minSdk = 24` without `coreLibraryDesugaring` (`com.android.tools:desugar_jdk_libs` is unavailable in this offline container). See `docs/RELEASE-BLOCKERS.md`.
 
 ---
 
-## 4. Section 9 Complete Verification Matrix
+## 4. Phase 2 Final Verification Matrix
 
 | Verification Requirement | Status | Evidence / Blocker |
 | --- | --- | --- |
-| Gradle wrapper & `--version` | **Passed** | `./gradlew --version` -> Gradle `9.3.1`, Kotlin `2.2.21` |
-| Debug APK build (`:app:assembleDebug`) | **Passed** | Exit code `0`, `app/build/outputs/apk/debug/app-debug.apk` (`30M`) |
-| Unit & Robolectric test suite (`:app:testDebugUnitTest`) | **Passed** | `121/121` passed across 19 test classes (`0` failed, `0` skipped) |
-| Widget rendering, EN/TE localization, multi-instance & date rollover | **Passed** | `PanchangWidgetProviderTest` (5 tests) & `WidgetUpdaterTest` (3 tests) |
-| Notification scheduling, dedup, WorkManager sync & boot resync | **Passed** | `NotificationSchedulersTest` (6 tests) & `DailyMorningReminderTest` (7 tests) |
-| AdMob debug/release ID separation, consent gate & radio-safe interstitial | **Passed** | `AdsManagerTest` (7 tests) |
-| API timeout (`SocketTimeoutException`), 429 rate-limit, News/Cricket/AI fallbacks & HTTPS radio | **Passed** | `RepositoryHardeningTest` (6 tests) |
-| Telugu & English Compose UI regression & consent/error-banner checks | **Passed** | `BilingualUiRegressionTest` (5 tests) |
-| Android Lint (`:app:lintDebug`) | **Failed (Pre-existing `[NewApi]` blocker)** | `554 [NewApi]` errors (`java.time.*` on `minSdk 24` without online `desugar_jdk_libs`); `0` non-`NewApi` errors |
+| Gradle wrapper (`gradlew` / `gradlew.bat`) | **Passed** | Restored via `./gradlew wrapper --gradle-version 9.3.1 --no-daemon` |
+| Debug APK build (`:app:assembleDebug`) | **Passed** | Exit code `0`, `l8DexDesugarLibDebug` & `assembleDebug` succeeded |
+| Unit & Robolectric test suite (`:app:testDebugUnitTest`) | **Passed** | `127/127` passed across `20` test suites (`0` failed, `0` skipped) |
+| `java.time` compatibility on Android API 24 & 25 | **Passed** | `JavaTimeDesugaringTest` (`@Config(sdk = [24, 25])`, `2/2` passed) |
+| Android Lint (`:app:lintDebug`) | **Passed** | Exit code `0`; `0` errors (`0 [NewApi]`), `115` warnings, `3` hints |
+| Debug vs Release `BuildConfig` AdMob & key separation | **Passed** | Verified via `:app:generateDebugBuildConfig` & `:app:generateReleaseBuildConfig` (`SHUBHODAYA_APP_TOKEN` removed; `GEMINI_API_KEY`/`CRICKET_API_KEY`/`YOUTUBE_API_KEY` empty `""` in release) |
+| Supabase Edge Function TypeScript check & live deploy | **Not Executed / Blocked** | `deno` and `supabase` CLIs and live project credentials are absent in container |
+| GitHub Actions CI run (`50099683814` & `50229163117` root-cause fix) | **Updated Locally / Pending Remote CI Trigger** | Fixed `.github/workflows/android.yml` (`setup-android@v4`, `setup-java@v5`, `platforms;android-36.1`, Node 24 actions); cannot trigger remotely until pushed to GitHub |
+| Git branch push & Pull Request update | **Blocked** | Container workspace lacks `.git` repository metadata |
+| Live Supabase Edge Function deployment (`ai-proxy`, `cricket-proxy`, `live-status`) | **Blocked** | No live Supabase project credentials/CLI session in container |
 | Signed release build (`:app:bundleRelease`) | **Blocked** | Upload keystore (`my-upload-key.jks`), `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD` absent in container |
-| Git branch `release/phase-2-pending-functionality` & Draft PR | **Blocked** | Container workspace contains no `.git` repository (`fatal: not a git repository`) |
-| Live emulator/device E2E verification (AdMob SDK ad fill, UMP GDPR UI, physical widget pinning, boot reboot, ExoPlayer audio focus, live YouTube/RSS/CricAPI calls) | **Not Executed** | No Android Emulator (`adb`) or live Play Services runtime in container |
+| Live emulator/device E2E QA (`adb`) | **Not Executed** | No Android Emulator or `adb` in container |

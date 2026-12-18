@@ -84,8 +84,10 @@ class LiveStatusTest {
         assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "MY_LIVE_STATUS_URL", apiKey = "  ").source)
         // A malformed URL is ignored instead of crashing OkHttp later.
         assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "not a url", apiKey = "").source)
-        assertEquals(LiveSource.YOUTUBE_API, LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey").source)
-        assertEquals(LiveSource.SERVER, LiveStatusRepository(serverUrl = "https://x.supabase.co/functions/v1/live-status", apiKey = "AIzaKey").source)
+        assertEquals(LiveSource.YOUTUBE_API, LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey", isDebugBuild = true).source)
+        assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey", isDebugBuild = false).source)
+        assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "http://insecure.example/live-status", apiKey = "", isDebugBuild = false).source)
+        assertEquals(LiveSource.SERVER, LiveStatusRepository(serverUrl = "https://x.supabase.co/functions/v1/live-status", apiKey = "AIzaKey", isDebugBuild = false).source)
     }
 
     @Test
@@ -93,6 +95,14 @@ class LiveStatusTest {
         assertNull(LiveStatusRepository(serverUrl = "", apiKey = "").fetchChannel("UCSzOZ97LOpU-_AVlGfmD4rQ"))
         assertNull(LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey").fetchChannel(""))
         assertNull(LiveStatusRepository(serverUrl = "", apiKey = "").fetchAll())
+        assertNull(
+            LiveStatusRepository(
+                serverUrl = "https://x.supabase.co/functions/v1/live-status",
+                apiKey = "",
+                authHeadersProvider = { null },
+                isDebugBuild = false
+            ).fetchAll()
+        )
     }
 
     @Test

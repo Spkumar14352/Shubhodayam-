@@ -3,6 +3,7 @@ package com.example.ads
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,35 @@ class AdsManagerTest {
     @After
     fun tearDown() {
         AdsManager.resetForTest()
+    }
+
+    @Test
+    fun debugBuildExclusivelyUsesGoogleTestIdsEvenWhenProductionIdsAreConfigured() {
+        val prodAppId = "ca-app-pub-1234567890123456~9876543210"
+        val prodBannerId = "ca-app-pub-1234567890123456/1111111111"
+        val prodInterstitialId = "ca-app-pub-1234567890123456/2222222222"
+        val prodNativeId = "ca-app-pub-1234567890123456/3333333333"
+
+        val config = AdMobConfig.resolve(
+            isDebugBuild = true,
+            isReleaseAppConfigured = true,
+            rawAppId = prodAppId,
+            rawBannerUnitId = prodBannerId,
+            rawInterstitialUnitId = prodInterstitialId,
+            rawNativeUnitId = prodNativeId
+        )
+
+        assertTrue(config.hasUsableAppId)
+        assertEquals(AdMobConfig.GOOGLE_TEST_APP_ID, config.appId)
+        assertEquals(AdMobConfig.GOOGLE_TEST_BANNER_UNIT_ID, config.bannerUnitId)
+        assertEquals("ca-app-pub-3940256099942544/9214589741", config.bannerUnitId)
+        assertEquals(AdMobConfig.GOOGLE_TEST_INTERSTITIAL_UNIT_ID, config.interstitialUnitId)
+        assertEquals(AdMobConfig.GOOGLE_TEST_NATIVE_UNIT_ID, config.nativeUnitId)
+
+        assertNotEquals(prodAppId, config.appId)
+        assertNotEquals(prodBannerId, config.bannerUnitId)
+        assertNotEquals(prodInterstitialId, config.interstitialUnitId)
+        assertNotEquals(prodNativeId, config.nativeUnitId)
     }
 
     @Test

@@ -1,4 +1,9 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  authenticateRequest,
+  enforceRateAndQuota,
+  jsonResponse,
+  readPositiveIntEnv,
+} from "../_shared/security.ts";
 
 const CACHE_MS = 10 * 60 * 1000;
 const RECENT_UPLOADS = 10;
@@ -39,7 +44,9 @@ async function youtube(
   apiKey: string,
 ): Promise<YouTubeList | null> {
   const query = new URLSearchParams({ ...params, key: apiKey });
-  const response = await fetch(`${YOUTUBE_API}/${resource}?${query}`);
+  const response = await fetch(`${YOUTUBE_API}/${resource}?${query}`, {
+    signal: AbortSignal.timeout(12_000),
+  });
   if (response.status === 404) {
     await response.body?.cancel();
     return null;
@@ -85,44 +92,94 @@ async function checkChannel(channelId: string, apiKey: string): Promise<ChannelS
   };
 }
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
+Deno.serve(async (req) => {
+  if (req.method !== "GET") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET" });
+  }
 
-Deno.serve(async () => {
-  // The cache is a table because each function instance has its own memory.
-  const db = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  const url = new URL(req.url);
+  if ([...url.searchParams.keys()].length > 0) {
+    return jsonResponse({ error: "Unexpected query parameters" }, 400);
+  }
+
+  const auth = await authenticateRequest(req);
+  if (!auth.ok) return auth.response;
+
+  const readLimitCheck = await enforceRateAndQuota(
+    auth.ctx,
+    {
+      scope: "live_status_read",
+      perUserPerMinute: readPositiveIntEnv("LIVE_STATUS_RATE_LIMIT_USER_PER_MIN", 12),
+      perIpPerMinute: readPositiveIntEnv("LIVE_STATUS_RATE_LIMIT_IP_PER_MIN", 30),
+    },
+    { checkGlobalUpstreamQuota: false },
   );
-  const { data: cached } = await db
+
+  // The cache is a table because each function instance has its own memory.
+  const { data: cached } = await auth.ctx.db
     .from("live_status_cache")
     .select("payload, fetched_at")
     .eq("id", 1)
     .maybeSingle();
 
   if (cached && Date.now() - Date.parse(cached.fetched_at) < CACHE_MS) {
-    return json(cached.payload);
+    if (!readLimitCheck.allowed) {
+      return jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
+    }
+    return jsonResponse(cached.payload, 200, {
+      "Cache-Control": "private, max-age=120",
+      "X-Cache": "HIT",
+    });
   }
 
-  const apiKey = Deno.env.get("YOUTUBE_API_KEY");
-  if (!apiKey) return json({ error: "YOUTUBE_API_KEY is not set" }, 500);
+  if (!readLimitCheck.allowed) {
+    return cached
+      ? jsonResponse(cached.payload, 200, { "Cache-Control": "private, max-age=120", "X-Cache": "STALE" })
+      : jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
+  }
+
+  // Global daily upstream YouTube quota guard on cache misses.
+  const upstreamQuotaCheck = await enforceRateAndQuota(
+    auth.ctx,
+    {
+      scope: "live_status_upstream",
+      perUserPerMinute: readPositiveIntEnv("LIVE_STATUS_RATE_LIMIT_USER_PER_MIN", 12),
+      perIpPerMinute: readPositiveIntEnv("LIVE_STATUS_RATE_LIMIT_IP_PER_MIN", 30),
+      globalPerDay: readPositiveIntEnv("YOUTUBE_DAILY_UPSTREAM_LIMIT", 120),
+    },
+    { checkGlobalUpstreamQuota: true },
+  );
+
+  if (!upstreamQuotaCheck.allowed) {
+    return cached
+      ? jsonResponse(cached.payload, 200, { "Cache-Control": "private, max-age=300", "X-Cache": "STALE" })
+      : jsonResponse({ error: "Live status quota temporarily reached" }, 429, { "Retry-After": "300" });
+  }
+
+  const apiKey = Deno.env.get("YOUTUBE_API_KEY")?.trim();
+  if (!apiKey) {
+    return cached
+      ? jsonResponse(cached.payload, 200, { "X-Cache": "STALE" })
+      : jsonResponse({ error: "Live status service is not configured on backend" }, 503);
+  }
 
   try {
     const payload = await Promise.all(CHANNEL_IDS.map((id) => checkChannel(id, apiKey)));
-    const { error } = await db.from("live_status_cache").upsert({
+    const { error } = await auth.ctx.db.from("live_status_cache").upsert({
       id: 1,
       payload,
       fetched_at: new Date().toISOString(),
     });
     if (error) console.error("Could not save live status cache", error.message);
-    return json(payload);
+    return jsonResponse(payload, 200, {
+      "Cache-Control": "private, max-age=120",
+      "X-Cache": "MISS",
+    });
   } catch (error) {
     console.error("Live status refresh failed", error instanceof Error ? error.message : error);
     // Older data beats none, and a failed check must never be reported as "Offline".
-    return cached ? json(cached.payload) : json({ error: "Live status unavailable" }, 502);
+    return cached
+      ? jsonResponse(cached.payload, 200, { "Cache-Control": "private, max-age=120", "X-Cache": "STALE" })
+      : jsonResponse({ error: "Live status temporarily unavailable" }, 502);
   }
 });
