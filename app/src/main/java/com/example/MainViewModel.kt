@@ -82,7 +82,9 @@ data class MainUiState(
     val isPanditThinking: Boolean = false,
     val snackbarMessage: String? = null,
     val isShareSheetVisible: Boolean = false,
-    val shareTargetDate: LocalDate = LocalDate.now()
+    val shareTargetDate: LocalDate = LocalDate.now(),
+    val devotionalUserState: com.example.data.repository.DevotionalUserState = com.example.data.repository.DevotionalUserState(),
+    val selectedDevotionalId: String? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -91,6 +93,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val repository = UserPreferencesRepository(application)
+    private val devotionalRepository = com.example.data.repository.DevotionalPreferencesRepository(application)
     private val radioRepository = RadioRepository()
     private val radioPlayerManager = RadioPlayerManager(application)
     private val newsRepository = com.example.data.repository.NewsRepository(application)
@@ -131,6 +134,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             radioPlayerManager.playerState.collect { pState ->
                 _uiState.value = _uiState.value.copy(radioPlayerState = pState)
+            }
+        }
+
+        // Collect devotional preferences & reading history
+        viewModelScope.launch {
+            devotionalRepository.state.collect { dState ->
+                _uiState.value = _uiState.value.copy(devotionalUserState = dState)
             }
         }
 
@@ -345,7 +355,70 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateBackFromMore() {
-        _uiState.value = _uiState.value.copy(moreDestination = MoreDestination.NONE)
+        _uiState.value = _uiState.value.copy(
+            moreDestination = MoreDestination.NONE,
+            selectedDevotionalId = null
+        )
+    }
+
+    // --- Devotional Library & Reader Methods (Phase 4A) ---
+    fun openDevotionalLibrary() {
+        _uiState.value = _uiState.value.copy(
+            currentTab = TabItem.MORE,
+            moreDestination = MoreDestination.DEVOTIONAL,
+            selectedDevotionalId = null
+        )
+    }
+
+    fun openDevotionalEntry(entryId: String) {
+        devotionalRepository.recordViewed(entryId)
+        _uiState.value = _uiState.value.copy(
+            currentTab = TabItem.MORE,
+            moreDestination = MoreDestination.DEVOTIONAL,
+            selectedDevotionalId = entryId
+        )
+    }
+
+    fun closeDevotionalEntry() {
+        _uiState.value = _uiState.value.copy(selectedDevotionalId = null)
+    }
+
+    fun toggleDevotionalFavorite(entryId: String) {
+        devotionalRepository.toggleFavorite(entryId)
+    }
+
+    fun setDevotionalTextSize(sizeSp: Float) {
+        devotionalRepository.setTextSizeSp(sizeSp)
+    }
+
+    fun setDevotionalReadingMode(enabled: Boolean) {
+        devotionalRepository.setReadingMode(enabled)
+    }
+
+    fun playDevotionalTrack(
+        track: com.example.services.AudioTrackItem,
+        queue: List<com.example.services.AudioTrackItem> = listOf(track)
+    ) {
+        if (track.isValidPlayable()) {
+            devotionalRepository.recordAudioPlayed(track.id)
+        }
+        radioPlayerManager.playDevotionalTrack(track, queue)
+    }
+
+    fun seekAudioTo(positionMs: Long) {
+        radioPlayerManager.seekTo(positionMs)
+    }
+
+    fun nextAudioTrack() {
+        radioPlayerManager.nextTrack()
+    }
+
+    fun previousAudioTrack() {
+        radioPlayerManager.previousTrack()
+    }
+
+    fun setAudioSleepTimer(minutes: Int?) {
+        radioPlayerManager.setSleepTimerMinutes(minutes)
     }
 
     fun setOnboardingStep(step: Int) {

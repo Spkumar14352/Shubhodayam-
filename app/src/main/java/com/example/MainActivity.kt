@@ -159,8 +159,15 @@ class MainActivity : ComponentActivity() {
                                             onStop = { viewModel.stopRadio() },
                                             onClearError = { viewModel.clearRadioError() },
                                             onOpenRadioScreen = {
-                                                viewModel.selectTab(com.example.data.model.TabItem.MORE)
-                                                viewModel.navigateToMoreDestination(com.example.data.model.MoreDestination.RADIO)
+                                                val pState = uiState.radioPlayerState
+                                                if (pState.audioMode == com.example.services.AudioPlaybackMode.DEVOTIONAL &&
+                                                    pState.currentTrack != null
+                                                ) {
+                                                    viewModel.openDevotionalEntry(pState.currentTrack.id)
+                                                } else {
+                                                    viewModel.selectTab(com.example.data.model.TabItem.MORE)
+                                                    viewModel.navigateToMoreDestination(com.example.data.model.MoreDestination.RADIO)
+                                                }
                                             }
                                         )
                                         BottomNavBar(
@@ -210,6 +217,13 @@ class MainActivity : ComponentActivity() {
                                             liveNewsArticles = uiState.newsArticles,
                                             onOpenRssArticle = { article ->
                                                 viewModel.openArticle(article)
+                                            },
+                                            devotionalFavoriteIds = uiState.devotionalUserState.favoriteIds,
+                                            onToggleDevotionalFavorite = { id ->
+                                                viewModel.toggleDevotionalFavorite(id)
+                                            },
+                                            onOpenDevotionalEntry = { id ->
+                                                viewModel.openDevotionalEntry(id)
                                             }
                                         )
 
@@ -276,11 +290,14 @@ class MainActivity : ComponentActivity() {
                                             isPanditThinking = uiState.isPanditThinking,
                                             onNavigate = { dest -> viewModel.navigateToMoreDestination(dest) },
                                             onBack = {
+                                                val wasDevotional = uiState.moreDestination == MoreDestination.DEVOTIONAL
                                                 viewModel.navigateBackFromMore()
-                                                com.example.ads.AdsManager.recordActionAndMaybeShowInterstitial(
-                                                    activity = this@MainActivity,
-                                                    isRadioPlaying = uiState.radioPlayerState.isPlaying
-                                                )
+                                                if (!wasDevotional) {
+                                                    com.example.ads.AdsManager.recordActionAndMaybeShowInterstitial(
+                                                        activity = this@MainActivity,
+                                                        isRadioPlaying = uiState.radioPlayerState.isPlaying
+                                                    )
+                                                }
                                             },
                                             onLanguageChange = { viewModel.setLanguage(it) },
                                             onCityChange = { viewModel.setCity(it) },
@@ -318,7 +335,19 @@ class MainActivity : ComponentActivity() {
                                             onSelectNumerologyProfile = { viewModel.selectNumerologyProfile(it) },
                                             onNumerologyCardShared = { viewModel.onCardShared() },
                                             eclipses = uiState.eclipses,
-                                            onOpenLiveTv = { viewModel.selectTab(TabItem.LIVE_TV) }
+                                            onOpenLiveTv = { viewModel.selectTab(TabItem.LIVE_TV) },
+                                            devotionalUserState = uiState.devotionalUserState,
+                                            selectedDevotionalId = uiState.selectedDevotionalId,
+                                            onSelectDevotionalEntry = { id -> viewModel.openDevotionalEntry(id) },
+                                            onCloseDevotionalEntry = { viewModel.closeDevotionalEntry() },
+                                            onToggleDevotionalFavorite = { id -> viewModel.toggleDevotionalFavorite(id) },
+                                            onDevotionalTextSizeChange = { sp -> viewModel.setDevotionalTextSize(sp) },
+                                            onDevotionalReadingModeChange = { enabled -> viewModel.setDevotionalReadingMode(enabled) },
+                                            onPlayDevotionalAudio = { track, queue -> viewModel.playDevotionalTrack(track, queue) },
+                                            onSeekAudioTo = { ms -> viewModel.seekAudioTo(ms) },
+                                            onNextAudioTrack = { viewModel.nextAudioTrack() },
+                                            onPreviousAudioTrack = { viewModel.previousAudioTrack() },
+                                            onSetAudioSleepTimer = { mins -> viewModel.setAudioSleepTimer(mins) }
                                         )
                                     }
 

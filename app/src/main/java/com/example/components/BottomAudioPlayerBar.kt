@@ -66,7 +66,9 @@ fun BottomAudioPlayerBar(
     modifier: Modifier = Modifier
 ) {
     val station = playerState.currentStation
-    val isVisible = station != null || playerState.errorMessage != null
+    val track = playerState.currentTrack
+    val isDevotional = playerState.audioMode == com.example.services.AudioPlaybackMode.DEVOTIONAL && track != null
+    val isVisible = playerState.hasActiveMedia || playerState.errorMessage != null
     val muhurtham = MaterialTheme.muhurthamColors
 
     AnimatedVisibility(
@@ -108,7 +110,7 @@ fun BottomAudioPlayerBar(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = Translations.tr("station_unavailable", language),
+                                text = if (isDevotional) it else Translations.tr("station_unavailable", language),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = muhurtham.inauspiciousRed,
@@ -133,7 +135,32 @@ fun BottomAudioPlayerBar(
             }
 
             // Persistent Temple Teal & Gold Mini-Player Bar
-            if (station != null) {
+            val devotionalTrack = if (isDevotional) track else null
+            if (station != null || devotionalTrack != null) {
+                val primaryTitle = if (devotionalTrack != null) {
+                    if (language == Language.TELUGU) devotionalTrack.titleTe else devotionalTrack.titleEn
+                } else {
+                    if (language == Language.TELUGU && station?.teluguName?.isNotBlank() == true) {
+                        station.teluguName
+                    } else {
+                        station?.name.orEmpty()
+                    }
+                }
+                val secondarySubtitle = if (devotionalTrack != null) {
+                    if (language == Language.TELUGU) {
+                        devotionalTrack.subtitleTe.ifBlank { devotionalTrack.titleEn }
+                    } else {
+                        devotionalTrack.subtitleEn.ifBlank { devotionalTrack.titleTe }
+                    }
+                } else {
+                    if (language == Language.TELUGU && station?.teluguName?.isNotBlank() == true) {
+                        station.name
+                    } else {
+                        station?.frequencyOrCity?.ifBlank { "${station.bitrate} kbps" }.orEmpty()
+                    }
+                }
+                val badgeText = if (devotionalTrack != null) "ॐ" else station?.getInitials().orEmpty()
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -151,7 +178,7 @@ fun BottomAudioPlayerBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Station Emblem + Bilingual Title
+                        // Station / Track Emblem + Bilingual Title
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
@@ -164,7 +191,7 @@ fun BottomAudioPlayerBar(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = station.getInitials(),
+                                        text = badgeText,
                                         fontFamily = RobotoFontFamily,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
@@ -177,11 +204,7 @@ fun BottomAudioPlayerBar(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (language == Language.TELUGU && station.teluguName.isNotBlank()) {
-                                        station.teluguName
-                                    } else {
-                                        station.name
-                                    },
+                                    text = primaryTitle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -189,11 +212,7 @@ fun BottomAudioPlayerBar(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (language == Language.TELUGU && station.teluguName.isNotBlank()) {
-                                        station.name
-                                    } else {
-                                        station.frequencyOrCity.ifBlank { "${station.bitrate} kbps" }
-                                    },
+                                    text = secondarySubtitle,
                                     fontFamily = RobotoFontFamily,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 10.sp,
@@ -205,12 +224,14 @@ fun BottomAudioPlayerBar(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        // LIVE Pill + Equalizer + Play/Pause + Stop Controls
+                        // LIVE / Audio Pill + Equalizer + Play/Pause + Stop Controls
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            LiveStatusPill(isLive = playerState.isPlaying || playerState.isLoading)
+                            if (!isDevotional) {
+                                LiveStatusPill(isLive = playerState.isPlaying || playerState.isLoading)
+                            }
 
                             if (playerState.isPlaying) {
                                 MiniEqualizerBars(barColor = muhurtham.auspiciousGreen)

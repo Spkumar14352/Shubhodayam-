@@ -115,10 +115,16 @@ fun HomeScreen(
     eclipses: List<com.example.data.eclipses.Eclipse> = emptyList(),
     liveNewsArticles: List<RssArticle> = emptyList(),
     onOpenRssArticle: (RssArticle) -> Unit = {},
+    devotionalFavoriteIds: Set<String> = emptySet(),
+    onToggleDevotionalFavorite: (String) -> Unit = {},
+    onOpenDevotionalEntry: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val today = remember { LocalDate.now() }
+    val dailyDevotional = remember(today) {
+        com.example.data.devotional.DevotionalCatalog.dailyEntryFor(today)
+    }
     val upcomingFestival = remember(today, selectedCity) {
         FestivalCalendar.nextMajor(context, today, selectedCity.latitude, selectedCity.longitude)
             ?.toHomeFestival(today)
@@ -172,6 +178,18 @@ fun HomeScreen(
                 panchang = panchangData,
                 onViewFullPanchang = { onNavigateTab(TabItem.PANCHANG) },
                 onSharePanchang = onSharePanchang
+            )
+        }
+
+        // 4b. Daily Devotional Card (deterministic offline selection by date, ad-free)
+        item {
+            com.example.components.DailyDevotionalCard(
+                entry = dailyDevotional,
+                language = language,
+                isFavorite = devotionalFavoriteIds.contains(dailyDevotional.id),
+                onToggleFavorite = { onToggleDevotionalFavorite(dailyDevotional.id) },
+                onReadFull = { onOpenDevotionalEntry(dailyDevotional.id) },
+                onExploreLibrary = { onNavigateMore(MoreDestination.DEVOTIONAL) }
             )
         }
 

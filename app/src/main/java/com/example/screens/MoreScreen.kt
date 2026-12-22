@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Psychology
@@ -150,9 +151,39 @@ fun MoreScreen(
     onNumerologyCardShared: () -> Unit = {},
     eclipses: List<com.example.data.eclipses.Eclipse>? = null,
     onOpenLiveTv: () -> Unit = {},
+    devotionalUserState: com.example.data.repository.DevotionalUserState = com.example.data.repository.DevotionalUserState(),
+    selectedDevotionalId: String? = null,
+    onSelectDevotionalEntry: (String) -> Unit = {},
+    onCloseDevotionalEntry: () -> Unit = {},
+    onToggleDevotionalFavorite: (String) -> Unit = {},
+    onDevotionalTextSizeChange: (Float) -> Unit = {},
+    onDevotionalReadingModeChange: (Boolean) -> Unit = {},
+    onPlayDevotionalAudio: (com.example.services.AudioTrackItem, List<com.example.services.AudioTrackItem>) -> Unit = { _, _ -> },
+    onSeekAudioTo: (Long) -> Unit = {},
+    onNextAudioTrack: () -> Unit = {},
+    onPreviousAudioTrack: () -> Unit = {},
+    onSetAudioSleepTimer: (Int?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
+        MoreDestination.DEVOTIONAL -> DevotionalLibraryScreen(
+            language = language,
+            userState = devotionalUserState,
+            selectedEntryId = selectedDevotionalId,
+            playerState = radioPlayerState,
+            onSelectEntry = onSelectDevotionalEntry,
+            onCloseEntry = onCloseDevotionalEntry,
+            onToggleFavorite = onToggleDevotionalFavorite,
+            onTextSizeChange = onDevotionalTextSizeChange,
+            onReadingModeChange = onDevotionalReadingModeChange,
+            onPlayAudio = onPlayDevotionalAudio,
+            onTogglePlay = onToggleRadioPlay,
+            onSeekTo = onSeekAudioTo,
+            onNextTrack = onNextAudioTrack,
+            onPreviousTrack = onPreviousAudioTrack,
+            onSetSleepTimer = onSetAudioSleepTimer,
+            onBack = onBack
+        )
         MoreDestination.RADIO -> RadioScreen(
             language = language,
             selectedCategory = selectedRadioCategory,
@@ -295,6 +326,19 @@ private fun MoreHubContent(
 
     val allTiles = remember {
         listOf(
+            MoreFeatureTile(
+                id = "devotional",
+                destination = MoreDestination.DEVOTIONAL,
+                titleTe = "భక్తి గ్రంథాలయం",
+                titleEn = "Devotional Library",
+                keywords = "slokas mantras stotrams suprabhatam ashtottara bhajans harathi stories",
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                lightBg = Color(0xFFFFF4E0),
+                darkBg = Color(0xFF232018),
+                iconTintLight = Color(0xFF9C5D00),
+                iconTintDark = Color(0xFFF5C451),
+                testTag = "more_grid_devotional"
+            ),
             MoreFeatureTile(
                 id = "radio",
                 destination = MoreDestination.RADIO,

@@ -30,10 +30,32 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+import android.os.Handler
+import android.os.Looper
+
 class RadioPlaybackService : MediaSessionService() {
 
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var sleepTimerRunnable: Runnable? = null
+    private val positionUpdateRunnable = object : Runnable {
+        override fun run() {
+            val player = exoPlayer
+            val state = _servicePlayerState.value
+            if (player != null && state.audioMode == AudioPlaybackMode.DEVOTIONAL && state.currentTrack != null) {
+                val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+                _servicePlayerState.value = state.copy(
+                    positionMs = player.currentPosition.coerceAtLeast(0L),
+                    durationMs = dur,
+                    isSeekable = player.isCurrentMediaItemSeekable && state.currentTrack.isSeekable
+                )
+                if (player.isPlaying) {
+                    mainHandler.postDelayed(this, 1000L)
+                }
+            }
+        }
+    }
 
     companion object {
         private const val TAG = "RadioPlaybackService"
@@ -45,6 +67,11 @@ class RadioPlaybackService : MediaSessionService() {
         const val ACTION_PAUSE = "com.example.services.ACTION_PAUSE"
         const val ACTION_RESUME = "com.example.services.ACTION_RESUME"
         const val ACTION_STOP = "com.example.services.ACTION_STOP"
+        const val ACTION_PLAY_TRACK = "com.example.services.ACTION_PLAY_TRACK"
+        const val ACTION_SEEK_TO = "com.example.services.ACTION_SEEK_TO"
+        const val ACTION_NEXT_TRACK = "com.example.services.ACTION_NEXT_TRACK"
+        const val ACTION_PREVIOUS_TRACK = "com.example.services.ACTION_PREVIOUS_TRACK"
+        const val ACTION_SET_SLEEP_TIMER = "com.example.services.ACTION_SET_SLEEP_TIMER"
 
         const val EXTRA_STATION_UUID = "extra_station_uuid"
         const val EXTRA_STATION_NAME = "extra_station_name"
@@ -55,8 +82,21 @@ class RadioPlaybackService : MediaSessionService() {
         const val EXTRA_CATEGORY = "extra_category"
         const val EXTRA_FREQUENCY = "extra_frequency"
 
+        const val EXTRA_TRACK_ID = "extra_track_id"
+        const val EXTRA_TRACK_TITLE_TE = "extra_track_title_te"
+        const val EXTRA_TRACK_TITLE_EN = "extra_track_title_en"
+        const val EXTRA_TRACK_SUBTITLE_TE = "extra_track_subtitle_te"
+        const val EXTRA_TRACK_SUBTITLE_EN = "extra_track_subtitle_en"
+        const val EXTRA_TRACK_URL = "extra_track_url"
+        const val EXTRA_TRACK_SEEKABLE = "extra_track_seekable"
+        const val EXTRA_TRACK_AUTHORIZED = "extra_track_authorized"
+        const val EXTRA_SEEK_POSITION_MS = "extra_seek_position_ms"
+        const val EXTRA_SLEEP_TIMER_MINUTES = "extra_sleep_timer_minutes"
+
         private val _servicePlayerState = MutableStateFlow(RadioPlayerState())
         val servicePlayerState: StateFlow<RadioPlayerState> = _servicePlayerState.asStateFlow()
+
+        private var pendingQueue: List<AudioTrackItem> = emptyList()
 
         var activeInstance: RadioPlaybackService? = null
             private set
@@ -78,6 +118,97 @@ class RadioPlaybackService : MediaSessionService() {
                     putExtra(EXTRA_FREQUENCY, station.frequencyOrCity)
                 }
                 startServiceCompat(context, intent)
+            }
+        }
+
+        fun playTrack(context: Context, track: AudioTrackItem, queue: List<AudioTrackItem> = listOf(track)) {
+            if (!track.isValidPlayable()) {
+                _servicePlayerState.value = _servicePlayerState.value.copy(
+                    isPlaying = false,
+                    isLoading = false,
+                    errorMessage = "Authorized HTTPS audio recording required"
+                )
+                return
+            }
+            val safeQueue = queue.filter { it.isValidPlayable() }.ifEmpty { listOf(track) }
+            pendingQueue = safeQueue
+            val instance = activeInstance
+            if (instance != null) {
+                instance.playTrackInternal(track, safeQueue)
+            } else {
+                val intent = Intent(context, RadioPlaybackService::class.java).apply {
+                    action = ACTION_PLAY_TRACK
+                    putExtra(EXTRA_TRACK_ID, track.id)
+                    putExtra(EXTRA_TRACK_TITLE_TE, track.titleTe)
+                    putExtra(EXTRA_TRACK_TITLE_EN, track.titleEn)
+                    putExtra(EXTRA_TRACK_SUBTITLE_TE, track.subtitleTe)
+                    putExtra(EXTRA_TRACK_SUBTITLE_EN, track.subtitleEn)
+                    putExtra(EXTRA_TRACK_URL, track.streamUrl)
+                    putExtra(EXTRA_TRACK_SEEKABLE, track.isSeekable)
+                    putExtra(EXTRA_TRACK_AUTHORIZED, track.isAuthorized)
+                }
+                startServiceCompat(context, intent)
+            }
+        }
+
+        fun seekTo(context: Context, positionMs: Long) {
+            val clamped = positionMs.coerceAtLeast(0L)
+            val instance = activeInstance
+            if (instance != null) {
+                instance.seekInternal(clamped)
+            } else {
+                startServiceCompat(
+                    context,
+                    Intent(context, RadioPlaybackService::class.java).apply {
+                        action = ACTION_SEEK_TO
+                        putExtra(EXTRA_SEEK_POSITION_MS, clamped)
+                    }
+                )
+            }
+        }
+
+        fun nextTrack(context: Context) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.skipRelativeInternal(+1)
+            } else {
+                startServiceCompat(
+                    context,
+                    Intent(context, RadioPlaybackService::class.java).apply {
+                        action = ACTION_NEXT_TRACK
+                    }
+                )
+            }
+        }
+
+        fun previousTrack(context: Context) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.skipRelativeInternal(-1)
+            } else {
+                startServiceCompat(
+                    context,
+                    Intent(context, RadioPlaybackService::class.java).apply {
+                        action = ACTION_PREVIOUS_TRACK
+                    }
+                )
+            }
+        }
+
+        fun setSleepTimer(context: Context, minutes: Int?) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.setSleepTimerInternal(minutes)
+            } else if (minutes != null && minutes > 0) {
+                startServiceCompat(
+                    context,
+                    Intent(context, RadioPlaybackService::class.java).apply {
+                        action = ACTION_SET_SLEEP_TIMER
+                        putExtra(EXTRA_SLEEP_TIMER_MINUTES, minutes)
+                    }
+                )
+            } else {
+                _servicePlayerState.value = _servicePlayerState.value.copy(sleepTimerEndMs = null)
             }
         }
 
@@ -197,22 +328,33 @@ class RadioPlaybackService : MediaSessionService() {
                         updateForegroundNotification()
                     }
                     Player.STATE_READY -> {
+                        val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
                         _servicePlayerState.value = _servicePlayerState.value.copy(
                             isLoading = false,
                             isPlaying = player.isPlaying,
+                            durationMs = dur,
+                            positionMs = player.currentPosition.coerceAtLeast(0L),
+                            isSeekable = player.isCurrentMediaItemSeekable && (_servicePlayerState.value.currentTrack?.isSeekable == true),
                             errorMessage = null
                         )
+                        schedulePositionUpdatesIfNeeded()
                         updateForegroundNotification()
                     }
                     Player.STATE_ENDED -> {
-                        _servicePlayerState.value = _servicePlayerState.value.copy(
-                            isLoading = false,
-                            isPlaying = false
-                        )
-                        updateForegroundNotification()
+                        val state = _servicePlayerState.value
+                        if (state.audioMode == AudioPlaybackMode.DEVOTIONAL && state.hasNextTrack) {
+                            skipRelativeInternal(+1)
+                        } else {
+                            _servicePlayerState.value = state.copy(
+                                isLoading = false,
+                                isPlaying = false
+                            )
+                            mainHandler.removeCallbacks(positionUpdateRunnable)
+                            updateForegroundNotification()
+                        }
                     }
                     Player.STATE_IDLE -> {
-                        // Idle state
+                        mainHandler.removeCallbacks(positionUpdateRunnable)
                     }
                 }
             }
@@ -222,15 +364,21 @@ class RadioPlaybackService : MediaSessionService() {
                     isPlaying = isPlaying,
                     isLoading = false
                 )
+                schedulePositionUpdatesIfNeeded()
                 updateForegroundNotification()
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "Playback error: ${error.errorCodeName} (code=${error.errorCode}) - ${error.message}", error)
+                mainHandler.removeCallbacks(positionUpdateRunnable)
                 _servicePlayerState.value = _servicePlayerState.value.copy(
                     isPlaying = false,
                     isLoading = false,
-                    errorMessage = "Station unavailable, try another"
+                    errorMessage = if (_servicePlayerState.value.audioMode == AudioPlaybackMode.DEVOTIONAL) {
+                        "Audio unavailable; reading mode remains ready"
+                    } else {
+                        "Station unavailable, try another"
+                    }
                 )
                 updateForegroundNotification()
             }
@@ -287,6 +435,26 @@ class RadioPlaybackService : MediaSessionService() {
                     frequencyOrCity = frequency
                 )
                 playStationInternal(station)
+            }
+            ACTION_PLAY_TRACK -> {
+                val track = AudioTrackItem(
+                    id = intent.getStringExtra(EXTRA_TRACK_ID).orEmpty(),
+                    titleTe = intent.getStringExtra(EXTRA_TRACK_TITLE_TE).orEmpty(),
+                    titleEn = intent.getStringExtra(EXTRA_TRACK_TITLE_EN).orEmpty(),
+                    subtitleTe = intent.getStringExtra(EXTRA_TRACK_SUBTITLE_TE).orEmpty(),
+                    subtitleEn = intent.getStringExtra(EXTRA_TRACK_SUBTITLE_EN).orEmpty(),
+                    streamUrl = intent.getStringExtra(EXTRA_TRACK_URL).orEmpty(),
+                    isSeekable = intent.getBooleanExtra(EXTRA_TRACK_SEEKABLE, true),
+                    isAuthorized = intent.getBooleanExtra(EXTRA_TRACK_AUTHORIZED, false)
+                )
+                playTrackInternal(track, pendingQueue.ifEmpty { listOf(track) })
+            }
+            ACTION_SEEK_TO -> seekInternal(intent.getLongExtra(EXTRA_SEEK_POSITION_MS, 0L))
+            ACTION_NEXT_TRACK -> skipRelativeInternal(+1)
+            ACTION_PREVIOUS_TRACK -> skipRelativeInternal(-1)
+            ACTION_SET_SLEEP_TIMER -> {
+                val mins = intent.getIntExtra(EXTRA_SLEEP_TIMER_MINUTES, 0)
+                setSleepTimerInternal(mins.takeIf { it > 0 })
             }
             ACTION_TOGGLE_PLAY -> togglePlayInternal()
             ACTION_PAUSE -> pauseInternal()
@@ -356,6 +524,112 @@ class RadioPlaybackService : MediaSessionService() {
         }
     }
 
+    fun playTrackInternal(track: AudioTrackItem, queue: List<AudioTrackItem>) {
+        val player = exoPlayer ?: return
+        if (!track.isValidPlayable()) {
+            _servicePlayerState.value = _servicePlayerState.value.copy(
+                isPlaying = false,
+                isLoading = false,
+                errorMessage = "Authorized HTTPS audio recording required"
+            )
+            updateForegroundNotification()
+            return
+        }
+        if (_servicePlayerState.value.audioMode == AudioPlaybackMode.DEVOTIONAL &&
+            _servicePlayerState.value.currentTrack?.id == track.id && player.isPlaying
+        ) {
+            pauseInternal()
+            return
+        }
+
+        val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        _servicePlayerState.value = _servicePlayerState.value.copy(
+            currentStation = null,
+            currentTrack = track,
+            audioMode = AudioPlaybackMode.DEVOTIONAL,
+            isPlaying = false,
+            isLoading = true,
+            errorMessage = null,
+            positionMs = 0L,
+            durationMs = 0L,
+            isSeekable = track.isSeekable,
+            queue = queue,
+            queueIndex = index
+        )
+        updateForegroundNotification()
+
+        try {
+            val mediaMetadata = MediaMetadata.Builder()
+                .setTitle(track.titleEn.ifBlank { track.titleTe })
+                .setArtist(track.subtitleEn.ifBlank { track.subtitleTe.ifBlank { "Shubhodaya Devotional" } })
+                .setDisplayTitle(track.titleTe.ifBlank { track.titleEn })
+                .build()
+
+            val mediaItem = MediaItem.Builder()
+                .setUri(track.streamUrl.trim())
+                .setMediaId(track.id)
+                .setMediaMetadata(mediaMetadata)
+                .build()
+
+            player.setMediaItem(mediaItem)
+            player.prepare()
+            player.play()
+            schedulePositionUpdatesIfNeeded()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error loading devotional track ${track.id}", e)
+            _servicePlayerState.value = _servicePlayerState.value.copy(
+                isPlaying = false,
+                isLoading = false,
+                errorMessage = "Audio unavailable; reading mode remains ready"
+            )
+            updateForegroundNotification()
+        }
+    }
+
+    private fun seekInternal(positionMs: Long) {
+        val player = exoPlayer ?: return
+        if (_servicePlayerState.value.audioMode == AudioPlaybackMode.DEVOTIONAL && player.isCurrentMediaItemSeekable) {
+            player.seekTo(positionMs)
+            _servicePlayerState.value = _servicePlayerState.value.copy(positionMs = positionMs)
+        }
+    }
+
+    private fun skipRelativeInternal(delta: Int) {
+        val state = _servicePlayerState.value
+        val nextIndex = state.queueIndex + delta
+        if (state.audioMode == AudioPlaybackMode.DEVOTIONAL && nextIndex in state.queue.indices) {
+            playTrackInternal(state.queue[nextIndex], state.queue)
+        }
+    }
+
+    private fun setSleepTimerInternal(minutes: Int?) {
+        sleepTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
+        if (minutes == null || minutes <= 0) {
+            _servicePlayerState.value = _servicePlayerState.value.copy(sleepTimerEndMs = null)
+            return
+        }
+        val delayMs = minutes.toLong() * 60_000L
+        val endMs = System.currentTimeMillis() + delayMs
+        val runnable = Runnable {
+            pauseInternal()
+            _servicePlayerState.value = _servicePlayerState.value.copy(sleepTimerEndMs = null)
+            sleepTimerRunnable = null
+        }
+        sleepTimerRunnable = runnable
+        _servicePlayerState.value = _servicePlayerState.value.copy(sleepTimerEndMs = endMs)
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun schedulePositionUpdatesIfNeeded() {
+        mainHandler.removeCallbacks(positionUpdateRunnable)
+        val player = exoPlayer
+        val state = _servicePlayerState.value
+        if (player != null && player.isPlaying && state.audioMode == AudioPlaybackMode.DEVOTIONAL) {
+            mainHandler.post(positionUpdateRunnable)
+        }
+    }
+
     fun togglePlayInternal() {
         val player = exoPlayer ?: return
         if (player.isPlaying) {
@@ -367,6 +641,7 @@ class RadioPlaybackService : MediaSessionService() {
 
     fun pauseInternal() {
         exoPlayer?.pause()
+        mainHandler.removeCallbacks(positionUpdateRunnable)
         _servicePlayerState.value = _servicePlayerState.value.copy(isPlaying = false, isLoading = false)
         updateForegroundNotification()
     }
@@ -376,21 +651,25 @@ class RadioPlaybackService : MediaSessionService() {
         if (player != null && player.playbackState != Player.STATE_IDLE && player.mediaItemCount > 0) {
             player.play()
             _servicePlayerState.value = _servicePlayerState.value.copy(isPlaying = true, isLoading = false)
+            schedulePositionUpdatesIfNeeded()
             updateForegroundNotification()
         } else {
-            _servicePlayerState.value.currentStation?.let { playStationInternal(it) }
+            val state = _servicePlayerState.value
+            if (state.audioMode == AudioPlaybackMode.DEVOTIONAL && state.currentTrack != null) {
+                playTrackInternal(state.currentTrack, state.queue.ifEmpty { listOf(state.currentTrack) })
+            } else {
+                state.currentStation?.let { playStationInternal(it) }
+            }
         }
     }
 
     fun stopInternal() {
+        mainHandler.removeCallbacks(positionUpdateRunnable)
+        sleepTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()
-        _servicePlayerState.value = RadioPlayerState(
-            currentStation = null,
-            isPlaying = false,
-            isLoading = false,
-            errorMessage = null
-        )
+        _servicePlayerState.value = RadioPlayerState()
     }
 
     private fun createNotificationChannel() {
@@ -424,9 +703,18 @@ class RadioPlaybackService : MediaSessionService() {
         isPlaying: Boolean,
         isLoading: Boolean
     ): Notification {
-        val title = station?.name ?: "Telugu Radio / తెలుగు రేడియో"
+        val currentState = _servicePlayerState.value
+        val track = currentState.currentTrack
+        val title = when {
+            currentState.audioMode == AudioPlaybackMode.DEVOTIONAL && track != null ->
+                track.titleEn.ifBlank { track.titleTe }
+            station != null -> station.name
+            else -> "Telugu Radio / తెలుగు రేడియో"
+        }
         val subtitle = when {
             isLoading -> "Buffering / కనెక్ట్ అవుతోంది..."
+            currentState.audioMode == AudioPlaybackMode.DEVOTIONAL && track != null ->
+                track.titleTe.ifBlank { track.subtitleEn.ifBlank { "Devotional Audio" } }
             station?.teluguName?.isNotBlank() == true -> station.teluguName
             station?.frequencyOrCity?.isNotBlank() == true -> station.frequencyOrCity
             else -> "Live Radio Streaming"
@@ -500,6 +788,9 @@ class RadioPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(positionUpdateRunnable)
+        sleepTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
         mediaSession?.run {
             player.release()
             release()
