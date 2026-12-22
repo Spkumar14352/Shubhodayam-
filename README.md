@@ -31,6 +31,10 @@ Native Android (Kotlin, Jetpack Compose, Material 3) Telugu spiritual, Panchanga
 node --test supabase/tests/backend_contracts.test.mjs
 ```
 
+## Backend Guidelines (Supabase)
+
+All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
+
 ## Phase 4B Documentation
 
 - `docs/phase4b/IMPLEMENTATION_REPORT.md`

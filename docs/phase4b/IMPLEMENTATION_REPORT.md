@@ -46,3 +46,18 @@
 2. **Optional `sourceUrl` HTTPS check:** Added HTTPS validation for non-blank `sourceUrl` in `AudioTrackItem.validateMetadata()`.
 3. **Keep-screen-awake session persistence:** Updated `GuidedPoojaContent` callback so toggling `keepScreenAwake` saves live `currentIndex` and `completed` steps rather than stale initial session values.
 4. **Cleanup:** Removed a stray conditional expression from `FestivalCompanionCatalog.kt` Akshaya Tritiya `linkedDevotionalIds`.
+
+## 4. Backend Change Summary (Supabase)
+
+**No Supabase database or Edge Function changes required for this phase.**
+
+- **Project:** Shubhodayam (`vdumcpaxmdgjzmfxeplu`, `https://vdumcpaxmdgjzmfxeplu.supabase.co`, Mumbai, Free plan)
+- **New or modified tables:** None (Phase 4B uses local on-device `SharedPreferences` only)
+- **SQL migrations:** None added; existing 4 migrations preserved (`20261109000000_live_status_cache.sql`, `20261218000000_proxy_cache_and_rate_limits.sql`, `20261221000000_phase3_security_hardening_and_reports.sql`, `20261222000000_phase3_1_report_idempotency_and_maintenance.sql`)
+- **RLS policies:** Unchanged (Phase 3 / 3.1 RLS policies and `service_role`-only grants preserved)
+- **Edge Functions:** Unchanged (`ai-proxy`, `cricket-proxy`, `live-status`)
+- **Required secrets:** None added; zero `service_role` or third-party secrets present in `app/src/`
+- **Deployment status:** No deployment required for Phase 4B; remote live Supabase state was **not** modified or queried from this container
+- **Verification results:** Local contract tests `node --test supabase/tests/backend_contracts.test.mjs` passed (**6/6**), confirming rate limiting, JWT verification, channel ID alignment, and RLS / `service_role` migration rules remain intact
+- **Pending manual actions:** Sync updated Phase 4B files and docs to GitHub (no `.git` directory in container)
+
