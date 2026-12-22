@@ -32,6 +32,15 @@ Deno.serve(async (req) => {
     { checkGlobalUpstreamQuota: false },
   );
 
+  // Always enforce per-user and per-IP rate limits BEFORE serving fresh or stale cache.
+  if (!perUserLimitCheck.allowed) {
+    return jsonResponse(
+      { error: "Too many requests. Please try again shortly." },
+      429,
+      { "Retry-After": "60" },
+    );
+  }
+
   const { data: cached } = await auth.ctx.db
     .from("cricket_cache")
     .select("payload, fetched_at")
@@ -40,19 +49,10 @@ Deno.serve(async (req) => {
 
   const isFresh = cached && Date.now() - Date.parse(cached.fetched_at) < CACHE_MS;
   if (isFresh) {
-    if (!perUserLimitCheck.allowed) {
-      return jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
-    }
     return jsonResponse(cached.payload, 200, {
       "Cache-Control": "private, max-age=60",
       "X-Cache": "HIT",
     });
-  }
-
-  if (!perUserLimitCheck.allowed) {
-    return cached
-      ? jsonResponse(cached.payload, 200, { "Cache-Control": "private, max-age=60", "X-Cache": "STALE" })
-      : jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
   }
 
   // Protect daily CricAPI upstream quota globally across all users on cache miss.

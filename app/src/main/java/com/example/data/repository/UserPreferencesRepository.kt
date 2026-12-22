@@ -238,7 +238,7 @@ class UserPreferencesRepository(context: Context) {
     }
 
     fun setHasCompletedOnboarding(completed: Boolean) {
-        prefs.edit().putBoolean("has_completed_onboarding", completed).commit()
+        prefs.edit().putBoolean("has_completed_onboarding", completed).apply()
         _userPreferences.value = _userPreferences.value.copy(hasCompletedOnboarding = completed)
     }
 

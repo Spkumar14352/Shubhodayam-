@@ -1,5 +1,6 @@
 package com.example.utilities.tools
 
+import android.content.ClipData
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -11,11 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,6 +29,7 @@ import com.example.utilities.ui.ToolNumberField
 import com.example.utilities.ui.ToolScaffold
 import com.example.utilities.ui.num
 import com.example.utilities.ui.t
+import kotlinx.coroutines.launch
 
 class NumberWordsViewModel : ToolViewModel<NumberWordsViewModel.Input>(Input()) {
     data class Input(val amount: String = "")
@@ -55,7 +58,8 @@ fun NumberWordsScreen(language: Language, title: String, onBack: () -> Unit) {
     val vm: NumberWordsViewModel = viewModel()
     val input by vm.state.collectAsState()
     val result = remember(input) { vm.result(input) }
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val labels = listOf(
         language.t("ఇంగ్లీష్‌లో", "In English"),
         language.t("చెక్కు కోసం (ఇంగ్లీష్)", "For cheques (English)"),
@@ -79,7 +83,16 @@ fun NumberWordsScreen(language: Language, title: String, onBack: () -> Unit) {
                     Text(labels[index], fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.testTag("copy_words_$index")) {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(ClipData.newPlainText("number_words", text))
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("copy_words_$index")
+                        ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = language.t("కాపీ", "Copy"), tint = MaterialTheme.colorScheme.primary)
                         }
                     }

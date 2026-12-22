@@ -3,4 +3,9 @@
     <string name="widget_name">Shubhodaya Daily Panchangam</string>
     <string name="widget_description">Today\'s Tithi, Nakshatram, Sunrise, Sunset, Rahu Kalam and Festival in Telugu or English.</string>
     <string name="widget_refresh">Refresh Panchangam widget</string>
+    <string name="widget_title_default">నేటి పంచాంగం</string>
+    <string name="widget_label_tithi">తిథి</string>
+    <string name="widget_label_nakshatra">నక్షత్రం</string>
+    <string name="widget_label_rahu">రాహుకాలం</string>
+    <string name="widget_label_sun">సూర్యోదయం</string>
 </resources>

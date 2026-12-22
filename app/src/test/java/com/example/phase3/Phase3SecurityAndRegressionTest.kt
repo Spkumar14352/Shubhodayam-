@@ -139,7 +139,8 @@ class Phase3SecurityAndRegressionTest {
         val offlineService = AiReportService(
             prefs = prefs,
             proxyUrlProvider = { "" },
-            authHeadersProvider = { null }
+            authHeadersProvider = { null },
+            cipher = FakeTestCipher()
         )
         assertTrue(
             offlineService.submitReport(
@@ -193,7 +194,8 @@ class Phase3SecurityAndRegressionTest {
             prefs = prefs,
             client = onlineClient,
             proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
-            authHeadersProvider = { ProxyAuthHeaders("user.jwt.token", "public-anon") }
+            authHeadersProvider = { ProxyAuthHeaders("user.jwt.token", "public-anon") },
+            cipher = FakeTestCipher()
         )
         val submitRes = onlineService.submitReport(
             AiReportFeature.INVITATION,
@@ -209,6 +211,7 @@ class Phase3SecurityAndRegressionTest {
         assertNull(capturedStaticHeader)
         assertTrue(capturedBody.contains("\"task\":\"report\""))
         assertTrue(capturedBody.contains("\"feature\":\"invitation\""))
+        assertTrue(capturedBody.contains("\"clientReportId\":\""))
 
         // CancellationException propagates strictly
         val cancelClient = OkHttpClient.Builder().addInterceptor { throw CancellationException("cancelled") }.build()
@@ -218,7 +221,8 @@ class Phase3SecurityAndRegressionTest {
                 prefs = prefs,
                 client = cancelClient,
                 proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
-                authHeadersProvider = { ProxyAuthHeaders("jwt", "anon") }
+                authHeadersProvider = { ProxyAuthHeaders("jwt", "anon") },
+                cipher = FakeTestCipher()
             ).submitReport(AiReportFeature.BABY_NAMES, AiReportReason.OFFENSIVE, "Name", "", Language.ENGLISH, false)
         } catch (_: CancellationException) {
             cancelled = true

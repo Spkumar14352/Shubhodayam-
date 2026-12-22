@@ -115,6 +115,15 @@ Deno.serve(async (req) => {
     { checkGlobalUpstreamQuota: false },
   );
 
+  // Always enforce per-user and per-IP rate limits BEFORE serving fresh or stale cache.
+  if (!readLimitCheck.allowed) {
+    return jsonResponse(
+      { error: "Too many requests. Please try again shortly." },
+      429,
+      { "Retry-After": "60" },
+    );
+  }
+
   // The cache is a table because each function instance has its own memory.
   const { data: cached } = await auth.ctx.db
     .from("live_status_cache")
@@ -123,19 +132,10 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (cached && Date.now() - Date.parse(cached.fetched_at) < CACHE_MS) {
-    if (!readLimitCheck.allowed) {
-      return jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
-    }
     return jsonResponse(cached.payload, 200, {
       "Cache-Control": "private, max-age=120",
       "X-Cache": "HIT",
     });
-  }
-
-  if (!readLimitCheck.allowed) {
-    return cached
-      ? jsonResponse(cached.payload, 200, { "Cache-Control": "private, max-age=120", "X-Cache": "STALE" })
-      : jsonResponse({ error: "Too many requests. Please try again shortly." }, 429, { "Retry-After": "60" });
   }
 
   // Global daily upstream YouTube quota guard on cache misses.

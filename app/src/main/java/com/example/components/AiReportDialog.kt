@@ -175,9 +175,23 @@ fun AiReportDialog(
                         submitting = false
                         val msg = when (result) {
                             is AiReportResult.Submitted ->
-                                if (isTelugu) "మీ నివేదిక సమీక్ష కోసం పంపబడింది." else "Report submitted for review."
+                                if (result.deduplicated) {
+                                    if (isTelugu) "ఈ నివేదిక ఇప్పటికే సమీక్ష కోసం స్వీకరించబడింది." else "This report was already received for review."
+                                } else {
+                                    if (isTelugu) "మీ నివేదిక సమీక్ష కోసం పంపబడింది." else "Report submitted for review."
+                                }
                             is AiReportResult.QueuedLocally ->
-                                if (isTelugu) "నివేదిక ఈ పరికరంలో సేవ్ చేయబడింది (ఆఫ్‌లైన్)." else "Report saved locally for review."
+                                if (isTelugu) {
+                                    "నివేదిక సురక్షితంగా ఈ పరికరంలో సేవ్ చేయబడింది; ఇంటర్నెట్ ఉన్నప్పుడు స్వయంచాలకంగా పంపబడుతుంది."
+                                } else {
+                                    "Report saved encrypted on this device and queued to sync when online."
+                                }
+                            is AiReportResult.Failed ->
+                                if (isTelugu) {
+                                    "నివేదికను పంపలేకపోయాము. దయచేసి మళ్ళీ ప్రయత్నించండి."
+                                } else {
+                                    result.message
+                                }
                             is AiReportResult.Invalid -> result.message
                         }
                         onResultMessage(msg)

@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         viewModel.refreshWidgetData()
         viewModel.refreshEclipses()
+        com.example.services.AiReportSyncScheduler.syncIfPending(applicationContext)
     }
 
     // Eclipse reminders need the notification permission on Android 13 and later.

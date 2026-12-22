@@ -28,10 +28,12 @@ interface AiProxyRequest {
   excerpt?: string;
   note?: string;
   sourceKind?: "ai" | "offline_fallback";
+  clientReportId?: string;
 }
 
 const VALID_TASKS = new Set(["pandit", "baby_names", "greeting", "invitation"]);
 const VALID_REPORT_REASONS = new Set(["inaccurate", "inappropriate", "offensive", "misleading", "other"]);
+const VALID_CLIENT_REPORT_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const VALID_LANGUAGES = new Set(["te", "en"]);
 const VALID_GENDERS = new Set([
   "boys",
@@ -195,6 +197,12 @@ Deno.serve(async (req) => {
     const excerpt = sanitizeText(body.excerpt, 600);
     const note = sanitizeText(body.note, 400);
     const sourceKind = body.sourceKind === "offline_fallback" ? "offline_fallback" : "ai";
+    const rawClientReportId = typeof body.clientReportId === "string" ? body.clientReportId.trim() : "";
+    const clientReportId = rawClientReportId.length > 0 ? rawClientReportId : null;
+
+    if (clientReportId !== null && !VALID_CLIENT_REPORT_ID.test(clientReportId)) {
+      return jsonResponse({ error: "Invalid clientReportId format" }, 400);
+    }
 
     if (!feature || !VALID_TASKS.has(feature) || !reason || !VALID_REPORT_REASONS.has(reason) || !language || !VALID_LANGUAGES.has(language) || excerpt.length < 1) {
       return jsonResponse({ error: "Invalid AI report payload" }, 400);
@@ -214,26 +222,55 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Too many reports submitted. Please try again later." }, 429, { "Retry-After": "60" });
     }
 
-    const { data: inserted, error: insertErr } = await auth.ctx.db
+    const baseRow = {
+      user_id: auth.ctx.userId,
+      feature,
+      reason,
+      excerpt,
+      user_note: note,
+      language,
+      source_kind: sourceKind,
+    };
+
+    let insertResult = await auth.ctx.db
       .from("ai_content_reports")
-      .insert({
-        user_id: auth.ctx.userId,
-        feature,
-        reason,
-        excerpt,
-        user_note: note,
-        language,
-        source_kind: sourceKind,
-      })
+      .insert(clientReportId ? { ...baseRow, client_report_id: clientReportId } : baseRow)
       .select("id")
       .single();
 
-    if (insertErr) {
-      console.error("Could not persist AI content report", insertErr.message);
+    // Backward compatibility: if optional Phase 3.1 column migration has not been applied yet,
+    // retry insert without client_report_id so reporting remains operational.
+    if (
+      insertResult.error &&
+      clientReportId &&
+      (insertResult.error.code === "42703" || insertResult.error.code === "PGRST204")
+    ) {
+      insertResult = await auth.ctx.db
+        .from("ai_content_reports")
+        .insert(baseRow)
+        .select("id")
+        .single();
+    }
+
+    if (insertResult.error && clientReportId && insertResult.error.code === "23505") {
+      const { data: existing } = await auth.ctx.db
+        .from("ai_content_reports")
+        .select("id")
+        .eq("user_id", auth.ctx.userId)
+        .eq("client_report_id", clientReportId)
+        .maybeSingle();
+      return jsonResponse(
+        { ok: true, reportId: existing?.id ?? null, deduplicated: true },
+        200,
+      );
+    }
+
+    if (insertResult.error) {
+      console.error("Could not persist AI content report", insertResult.error.message);
       return jsonResponse({ error: "Could not save report right now" }, 503);
     }
 
-    return jsonResponse({ ok: true, reportId: inserted?.id ?? null }, 201);
+    return jsonResponse({ ok: true, reportId: insertResult.data?.id ?? null, deduplicated: false }, 201);
   }
 
   const spec = buildValidatedPrompt(body);

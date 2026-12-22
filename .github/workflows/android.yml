@@ -62,6 +62,9 @@ jobs:
       - name: Run Android Lint (Debug)
         run: ./gradlew :app:lintDebug --stacktrace --no-daemon
 
+      - name: Run Backend Contract Tests
+        run: node --test supabase/tests/backend_contracts.test.mjs
+
       - name: Upload Test, Lint and APK Artifacts
         if: always()
         uses: actions/upload-artifact@v6
