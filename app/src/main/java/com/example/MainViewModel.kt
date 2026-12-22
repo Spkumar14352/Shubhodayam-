@@ -45,7 +45,9 @@ data class AiPanditMessage(
     val id: String = java.util.UUID.randomUUID().toString(),
     val isUser: Boolean,
     val text: String,
-    val timestamp: String = "ఇప్పుడే"
+    val timestamp: String = "ఇప్పుడే",
+    val isOfflineFallback: Boolean = false,
+    val isWelcome: Boolean = false
 )
 
 data class MainUiState(
@@ -253,7 +255,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AiPanditMessage(
                     isUser = false,
                     text = if (isTelugu) initialMessageTe else initialMessageEn,
-                    timestamp = "06:00 AM"
+                    timestamp = "06:00 AM",
+                    isWelcome = true
                 )
             )
         )
@@ -571,7 +574,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 _uiState.update { it.copy(isPanditThinking = false) }
             }
-            val panditMsg = AiPanditMessage(isUser = false, text = result.text)
+            val panditMsg = AiPanditMessage(
+                isUser = false,
+                text = result.text,
+                isOfflineFallback = result is com.example.services.AiPanditResult.OfflineFallback
+            )
             _uiState.update {
                 it.copy(
                     aiPanditMessages = it.aiPanditMessages + panditMsg,

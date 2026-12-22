@@ -114,6 +114,7 @@ fun HomeScreen(
     onSharePanchang: () -> Unit = {},
     eclipses: List<com.example.data.eclipses.Eclipse> = emptyList(),
     liveNewsArticles: List<RssArticle> = emptyList(),
+    onOpenRssArticle: (RssArticle) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -215,6 +216,7 @@ fun HomeScreen(
                 fallbackNewsItems = topFallbackNews,
                 bookmarkedIds = bookmarkedIds,
                 onOpenNews = onOpenNewsDetail,
+                onOpenRssArticle = onOpenRssArticle,
                 onOpenNewsTab = { onNavigateTab(TabItem.NEWS) },
                 onToggleBookmark = onToggleBookmark
             )
@@ -1071,6 +1073,7 @@ private fun TopNewsSection(
     fallbackNewsItems: List<NewsItem>,
     bookmarkedIds: Set<String>,
     onOpenNews: (NewsItem) -> Unit,
+    onOpenRssArticle: (RssArticle) -> Unit,
     onOpenNewsTab: () -> Unit,
     onToggleBookmark: (String) -> Unit
 ) {
@@ -1100,7 +1103,7 @@ private fun TopNewsSection(
                         source = article.sourceName.ifBlank { article.category },
                         timeAgo = article.getTimeAgo(isTelugu),
                         isBookmarked = bookmarkedIds.contains(article.id),
-                        onClick = onOpenNewsTab,
+                        onClick = { onOpenRssArticle(article) },
                         onToggleBookmark = { onToggleBookmark(article.id) }
                     )
                 }
@@ -1184,7 +1187,7 @@ private fun NewsHeadlineCard(
 
             IconButton(
                 onClick = onToggleBookmark,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
@@ -1554,8 +1557,9 @@ private fun SmartGreetingSuggestionsBanner(
             .padding(horizontal = ShubhodayaSpacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (showFestivalBanner && nextFest != null) {
-            val festName = if (isTelugu) nextFest.nameTe else nextFest.nameEn
+        if (showFestivalBanner) {
+            val fest = nextFest
+            val festName = if (isTelugu) fest.nameTe else fest.nameEn
             val festText = if (daysUntilFestival == 0L) {
                 if (isTelugu) "$festName నేడే! – మీ శుభాకాంక్షల కార్డును తయారు చేసుకోండి"
                 else "$festName is today! – make your greeting card now"

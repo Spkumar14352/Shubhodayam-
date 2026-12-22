@@ -93,11 +93,17 @@ class NewsRepository(
             }
 
             if (freshArticles.isNotEmpty()) {
-                freshArticles.sortByDescending { it.timestamp }
+                val deduped = freshArticles
+                    .sortedByDescending { it.timestamp }
+                    .distinctBy { article ->
+                        val normLink = article.link.trim().lowercase(Locale.ROOT).substringBefore('#')
+                        val normTitle = article.title.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+                        normLink.ifBlank { article.guid.trim().lowercase(Locale.ROOT) }.ifBlank { normTitle }
+                    }
                 val updatedAt = System.currentTimeMillis()
-                saveArticlesToCache(category, freshArticles, updatedAt)
+                saveArticlesToCache(category, deduped, updatedAt)
                 return@withLock NewsLoadResult(
-                    articles = freshArticles,
+                    articles = deduped,
                     sourceType = NewsSourceType.LIVE,
                     lastUpdatedMillis = updatedAt
                 )

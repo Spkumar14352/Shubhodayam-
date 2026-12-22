@@ -33,17 +33,19 @@ jobs:
         with:
           cmdline-tools-version: "15859902"
           accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-36.1
-            build-tools;36.0.0
+          packages: "platform-tools platforms;android-36.1 build-tools;36.0.0"
 
-      - name: Ensure Gradle wrapper scripts and accept SDK licenses
+      - name: Verify environment, SDK packages & Gradle wrapper
         run: |
+          set -e
+          java -version
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           chmod +x ./gradlew
           test -f ./gradlew.bat
           test -f ./gradle/wrapper/gradle-wrapper.jar
           yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --list_installed || true
 
       - name: Set up Gradle Cache
         uses: gradle/actions/setup-gradle@v5
@@ -52,19 +54,20 @@ jobs:
         run: ./gradlew --version
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Run Android Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+      - name: Run Android Lint (Debug)
+        run: ./gradlew :app:lintDebug --stacktrace --no-daemon
 
       - name: Upload Test, Lint and APK Artifacts
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: shubhodaya-ci-reports
+          if-no-files-found: warn
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/

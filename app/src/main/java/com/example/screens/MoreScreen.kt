@@ -186,6 +186,7 @@ fun MoreScreen(
             messages = aiPanditMessages,
             isThinking = isPanditThinking,
             onSendMessage = onSendPanditMessage,
+            onShowMessage = onShowMessage,
             onBack = onBack
         )
         MoreDestination.FESTIVALS -> FestivalsSubScreen(

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
@@ -938,12 +939,14 @@ fun AiPanditSubScreen(
     messages: List<AiPanditMessage>,
     isThinking: Boolean,
     onSendMessage: (String) -> Unit,
+    onShowMessage: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
     var inputText by remember { mutableStateOf("") }
+    var reportingMessage by remember { mutableStateOf<AiPanditMessage?>(null) }
 
     val quickPrompts = remember {
         listOf(
@@ -1103,12 +1106,51 @@ fun AiPanditSubScreen(
                         modifier = Modifier.fillMaxWidth(0.84f)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
+                            if (!isUser && !msg.isWelcome) {
+                                Text(
+                                    text = if (msg.isOfflineFallback) {
+                                        if (isTelugu) "ఆఫ్‌లైన్ సమాచారం" else "Offline / Curated Guidance"
+                                    } else {
+                                        if (isTelugu) "AI సమాధానం" else "AI Response"
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (msg.isOfflineFallback) muhurtham.goldAccent else MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
                             Text(
                                 text = msg.text,
                                 color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp
                             )
+                            if (!isUser && !msg.isWelcome) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = { reportingMessage = msg },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("ai_pandit_report_btn_${msg.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Flag,
+                                            contentDescription = if (isTelugu) "సమాధానంపై నివేదిక" else "Report response",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isTelugu) "నివేదించు" else "Report",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1194,6 +1236,17 @@ fun AiPanditSubScreen(
                 }
             }
         }
+    }
+
+    reportingMessage?.let { msg ->
+        com.example.components.AiReportDialog(
+            language = language,
+            feature = com.example.services.AiReportFeature.PANDIT,
+            responseExcerpt = msg.text,
+            isOfflineFallback = msg.isOfflineFallback,
+            onDismiss = { reportingMessage = null },
+            onResultMessage = onShowMessage
+        )
     }
 }
 

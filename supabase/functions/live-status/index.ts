@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
       perIpPerMinute: readPositiveIntEnv("LIVE_STATUS_RATE_LIMIT_IP_PER_MIN", 30),
       globalPerDay: readPositiveIntEnv("YOUTUBE_DAILY_UPSTREAM_LIMIT", 120),
     },
-    { checkGlobalUpstreamQuota: true },
+    { checkRateLimits: false, checkGlobalUpstreamQuota: true },
   );
 
   if (!upstreamQuotaCheck.allowed) {

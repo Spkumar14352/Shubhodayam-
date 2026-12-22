@@ -12,7 +12,7 @@ const GEMINI_ENDPOINT =
 const MAX_BODY_BYTES = 8192;
 
 interface AiProxyRequest {
-  task?: "pandit" | "baby_names" | "greeting" | "invitation";
+  task?: "pandit" | "baby_names" | "greeting" | "invitation" | "report";
   language?: "te" | "en";
   question?: string;
   rasiName?: string;
@@ -23,9 +23,15 @@ interface AiProxyRequest {
   topic?: string;
   occasion?: string;
   details?: string;
+  feature?: "pandit" | "baby_names" | "greeting" | "invitation";
+  reason?: "inaccurate" | "inappropriate" | "offensive" | "misleading" | "other";
+  excerpt?: string;
+  note?: string;
+  sourceKind?: "ai" | "offline_fallback";
 }
 
 const VALID_TASKS = new Set(["pandit", "baby_names", "greeting", "invitation"]);
+const VALID_REPORT_REASONS = new Set(["inaccurate", "inappropriate", "offensive", "misleading", "other"]);
 const VALID_LANGUAGES = new Set(["te", "en"]);
 const VALID_GENDERS = new Set([
   "boys",
@@ -181,12 +187,75 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Invalid JSON payload" }, 400);
   }
 
+  // Handle validated in-app AI content reporting under a dedicated rate/daily cap.
+  if (body?.task === "report") {
+    const feature = body.feature;
+    const reason = body.reason;
+    const language = body.language;
+    const excerpt = sanitizeText(body.excerpt, 600);
+    const note = sanitizeText(body.note, 400);
+    const sourceKind = body.sourceKind === "offline_fallback" ? "offline_fallback" : "ai";
+
+    if (!feature || !VALID_TASKS.has(feature) || !reason || !VALID_REPORT_REASONS.has(reason) || !language || !VALID_LANGUAGES.has(language) || excerpt.length < 1) {
+      return jsonResponse({ error: "Invalid AI report payload" }, 400);
+    }
+
+    const reportLimit = await enforceRateAndQuota(
+      auth.ctx,
+      {
+        scope: "ai_report",
+        perUserPerMinute: readPositiveIntEnv("AI_REPORT_RATE_LIMIT_USER_PER_MIN", 5),
+        perIpPerMinute: readPositiveIntEnv("AI_REPORT_RATE_LIMIT_IP_PER_MIN", 15),
+        perUserPerDay: readPositiveIntEnv("AI_REPORT_DAILY_USER_LIMIT", 25),
+      },
+      { checkRateLimits: true, checkGlobalUpstreamQuota: false },
+    );
+    if (!reportLimit.allowed) {
+      return jsonResponse({ error: "Too many reports submitted. Please try again later." }, 429, { "Retry-After": "60" });
+    }
+
+    const { data: inserted, error: insertErr } = await auth.ctx.db
+      .from("ai_content_reports")
+      .insert({
+        user_id: auth.ctx.userId,
+        feature,
+        reason,
+        excerpt,
+        user_note: note,
+        language,
+        source_kind: sourceKind,
+      })
+      .select("id")
+      .single();
+
+    if (insertErr) {
+      console.error("Could not persist AI content report", insertErr.message);
+      return jsonResponse({ error: "Could not save report right now" }, 503);
+    }
+
+    return jsonResponse({ ok: true, reportId: inserted?.id ?? null }, 201);
+  }
+
   const spec = buildValidatedPrompt(body);
   if (!spec) {
     return jsonResponse({ error: "Invalid or incomplete AI request parameters" }, 400);
   }
 
-  // Check shared cache first for non-PII deterministic tasks (baby_names, greeting)
+  // Always enforce per-user and per-IP request rate limits BEFORE cache lookup/return.
+  const readRateCheck = await enforceRateAndQuota(
+    auth.ctx,
+    {
+      scope: "ai_read",
+      perUserPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_USER_PER_MIN", 15),
+      perIpPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_IP_PER_MIN", 30),
+    },
+    { checkRateLimits: true, checkGlobalUpstreamQuota: false },
+  );
+  if (!readRateCheck.allowed) {
+    return jsonResponse({ error: "Too many AI requests. Please wait a moment." }, 429, { "Retry-After": "60" });
+  }
+
+  // Check shared cache for non-PII deterministic tasks (baby_names, greeting)
   let cacheKey: string | null = null;
   if (spec.cacheInput && spec.cacheTtlMs > 0) {
     cacheKey = await sha256Hex(spec.cacheInput);
@@ -201,20 +270,25 @@ Deno.serve(async (req) => {
     }
   }
 
-  const rateCheck = await enforceRateAndQuota(auth.ctx, {
-    scope: "ai",
-    perUserPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_USER_PER_MIN", 15),
-    perIpPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_IP_PER_MIN", 30),
-    perUserPerDay: readPositiveIntEnv("AI_DAILY_USER_LIMIT", 40),
-    globalPerDay: readPositiveIntEnv("AI_DAILY_GLOBAL_LIMIT", 2000),
-  });
+  // Charge daily per-user and global upstream quotas only on a cache miss before calling Gemini.
+  const upstreamQuotaCheck = await enforceRateAndQuota(
+    auth.ctx,
+    {
+      scope: "ai_upstream",
+      perUserPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_USER_PER_MIN", 15),
+      perIpPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_IP_PER_MIN", 30),
+      perUserPerDay: readPositiveIntEnv("AI_DAILY_USER_LIMIT", 40),
+      globalPerDay: readPositiveIntEnv("AI_DAILY_GLOBAL_LIMIT", 2000),
+    },
+    { checkRateLimits: false, checkGlobalUpstreamQuota: true },
+  );
 
-  if (!rateCheck.allowed) {
-    const retryAfter = rateCheck.reason === "daily_quota" ? "3600" : "60";
-    const msg = rateCheck.reason === "daily_quota"
-      ? "Daily AI quota reached. Please try again later."
-      : "Too many AI requests. Please wait a moment.";
-    return jsonResponse({ error: msg }, 429, { "Retry-After": retryAfter });
+  if (!upstreamQuotaCheck.allowed) {
+    return jsonResponse(
+      { error: "Daily AI quota reached. Please try again later." },
+      429,
+      { "Retry-After": "3600" },
+    );
   }
 
   const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();

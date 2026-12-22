@@ -58,6 +58,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -399,6 +400,7 @@ private fun ResultsView(
     var aiNames by remember(star, syllable, gender) { mutableStateOf(emptyList<AiBabyName>()) }
     var aiLoading by remember(star, syllable, gender) { mutableStateOf(false) }
     var aiMessage by remember(star, syllable, gender) { mutableStateOf<String?>(null) }
+    var showAiReportDialog by remember { mutableStateOf(false) }
 
     val names = remember(star, gender, syllable, tags, shortOnly) {
         BabyNameSearch.search(star, BabyNameFilters(gender, syllable, tags, shortOnly))
@@ -590,6 +592,33 @@ private fun ResultsView(
             )
             NameCard(language, item, name.name.lowercase() in savedNames) { onToggleShortlist(item) }
         }
+
+        if (visibleAiNames.isNotEmpty()) {
+            item {
+                TextButton(
+                    onClick = { showAiReportDialog = true },
+                    modifier = Modifier.testTag("baby_ai_report_btn")
+                ) {
+                    Text(
+                        text = if (isTelugu) "AI పేర్ల సూచనలపై నివేదించు" else "Report AI name suggestions",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAiReportDialog) {
+        val excerpt = visibleAiNames.take(5).joinToString(", ") { "${it.name} (${it.telugu})" }
+        com.example.components.AiReportDialog(
+            language = language,
+            feature = com.example.services.AiReportFeature.BABY_NAMES,
+            responseExcerpt = excerpt,
+            isOfflineFallback = false,
+            onDismiss = { showAiReportDialog = false },
+            onResultMessage = { msg -> aiMessage = msg }
+        )
     }
 }
 

@@ -823,6 +823,8 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
     val scope = rememberCoroutineScope()
     var aiBusy by remember { mutableStateOf(false) }
     var aiMessage by remember { mutableStateOf<String?>(null) }
+    var lastAiGeneratedText by remember { mutableStateOf<String?>(null) }
+    var showAiReportDialog by remember { mutableStateOf(false) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -884,7 +886,10 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
             scope.launch {
                 val telugu = invitation.language != InvitationLanguage.ENGLISH
                 when (val result = InvitationAiService().write(invitation, telugu)) {
-                    is InvitationAiResult.Success -> onChange(invitation.copy(invitationText = result.text))
+                    is InvitationAiResult.Success -> {
+                        lastAiGeneratedText = result.text
+                        onChange(invitation.copy(invitationText = result.text))
+                    }
                     InvitationAiResult.NotConfigured -> aiMessage = if (isTelugu) "AI ఇంకా అందుబాటులో లేదు." else "AI writing isn't available yet."
                     InvitationAiResult.RateLimited -> aiMessage = if (isTelugu) "అధిక అభ్యర్థనలు — దయచేసి కాసేపు ఆగి మళ్లీ ప్రయత్నించండి." else "Rate limit reached. Please try again shortly."
                     InvitationAiResult.Failed -> aiMessage = if (isTelugu) "AI వాక్యం రాయలేకపోయింది. మళ్లీ ప్రయత్నించండి." else "Couldn't write the text. Please try again."
@@ -907,6 +912,28 @@ private fun ExtrasStep(isTelugu: Boolean, invitation: Invitation, photo: Bitmap?
         Text(bi("AI తో ఆహ్వాన వాక్యం", "Write invitation text with AI"), fontWeight = FontWeight.Bold)
     }
     aiMessage?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (!lastAiGeneratedText.isNullOrBlank()) {
+        TextButton(
+            onClick = { showAiReportDialog = true },
+            modifier = Modifier.testTag("shubhalekha_ai_report_btn")
+        ) {
+            Text(
+                text = if (isTelugu) "AI వాక్యంపై నివేదించు" else "Report AI text",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (showAiReportDialog && !lastAiGeneratedText.isNullOrBlank()) {
+        com.example.components.AiReportDialog(
+            language = if (isTelugu) Language.TELUGU else Language.ENGLISH,
+            feature = com.example.services.AiReportFeature.INVITATION,
+            responseExcerpt = lastAiGeneratedText.orEmpty(),
+            isOfflineFallback = false,
+            onDismiss = { showAiReportDialog = false },
+            onResultMessage = { msg -> aiMessage = msg }
+        )
+    }
 }
 
 @Composable

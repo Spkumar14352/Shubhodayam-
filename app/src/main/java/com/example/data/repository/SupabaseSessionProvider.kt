@@ -32,6 +32,7 @@ data class ProxyAuthHeaders(
  */
 class SupabaseSessionProvider(
     private val prefs: SharedPreferences? = null,
+    private val secureStorage: SecureSessionStorage? = null,
     private val client: OkHttpClient = defaultClient,
     private val supabaseUrlProvider: () -> String = {
         runCatching { BuildConfig.SUPABASE_URL }.getOrDefault("")
@@ -59,7 +60,7 @@ class SupabaseSessionProvider(
         } ?: return@withContext null
 
         mutex.withLock {
-            loadFromPrefsIfNeeded()
+            loadFromStorageIfNeeded()
 
             val currentToken = cachedAccessToken
             if (!currentToken.isNullOrBlank() && nowMs() + EXPIRY_LEEWAY_MS < cachedExpiresAtMs) {
@@ -97,8 +98,16 @@ class SupabaseSessionProvider(
         }
     }
 
-    private fun loadFromPrefsIfNeeded() {
-        if (cachedAccessToken != null || prefs == null) return
+    private fun loadFromStorageIfNeeded() {
+        if (cachedAccessToken != null) return
+        if (secureStorage != null) {
+            val loaded = secureStorage.load() ?: return
+            cachedAccessToken = loaded.accessToken
+            cachedRefreshToken = loaded.refreshToken
+            cachedExpiresAtMs = loaded.expiresAtMs
+            return
+        }
+        if (prefs == null) return
         cachedAccessToken = prefs.getString(KEY_ACCESS_TOKEN, null)
         cachedRefreshToken = prefs.getString(KEY_REFRESH_TOKEN, null)
         cachedExpiresAtMs = prefs.getLong(KEY_EXPIRES_AT_MS, 0L)
@@ -108,11 +117,29 @@ class SupabaseSessionProvider(
         cachedAccessToken = session.accessToken
         cachedRefreshToken = session.refreshToken
         cachedExpiresAtMs = session.expiresAtMs
+        if (secureStorage != null) {
+            secureStorage.save(
+                StoredSessionTokens(
+                    accessToken = session.accessToken,
+                    refreshToken = session.refreshToken,
+                    expiresAtMs = session.expiresAtMs
+                )
+            )
+            return
+        }
         prefs?.edit()
             ?.putString(KEY_ACCESS_TOKEN, session.accessToken)
             ?.putString(KEY_REFRESH_TOKEN, session.refreshToken)
             ?.putLong(KEY_EXPIRES_AT_MS, session.expiresAtMs)
             ?.apply()
+    }
+
+    fun clearSession() {
+        cachedAccessToken = null
+        cachedRefreshToken = null
+        cachedExpiresAtMs = 0L
+        secureStorage?.clear()
+        prefs?.edit()?.clear()?.apply()
     }
 
     private fun requestSession(
@@ -160,7 +187,6 @@ class SupabaseSessionProvider(
 
     companion object {
         private const val TAG = "SupabaseSessionProvider"
-        private const val PREFS_NAME = "shubhodaya_supabase_session"
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
         private const val KEY_EXPIRES_AT_MS = "expires_at_ms"
@@ -178,8 +204,9 @@ class SupabaseSessionProvider(
 
         fun init(context: Context) {
             if (sharedInstance != null) return
-            val appPrefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            sharedInstance = SupabaseSessionProvider(prefs = appPrefs)
+            sharedInstance = SupabaseSessionProvider(
+                secureStorage = SecureSessionStorage.create(context.applicationContext)
+            )
         }
 
         suspend fun defaultAuthHeaders(): ProxyAuthHeaders? =

@@ -600,7 +600,7 @@ private fun NewsCategoryThumbnail(
 }
 
 @Composable
-private fun InAppArticleBrowserDialog(
+internal fun InAppArticleBrowserDialog(
     article: RssArticle,
     onDismiss: () -> Unit,
     onOpenExternal: () -> Unit

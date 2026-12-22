@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       perIpPerMinute: readPositiveIntEnv("CRICKET_RATE_LIMIT_IP_PER_MIN", 30),
       globalPerDay: readPositiveIntEnv("CRICKET_DAILY_UPSTREAM_LIMIT", 80),
     },
-    { checkGlobalUpstreamQuota: true },
+    { checkRateLimits: false, checkGlobalUpstreamQuota: true },
   );
 
   if (!upstreamQuotaCheck.allowed) {

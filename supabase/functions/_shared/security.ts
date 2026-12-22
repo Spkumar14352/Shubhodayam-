@@ -149,29 +149,31 @@ export interface RateAndQuotaLimits {
 export async function enforceRateAndQuota(
   ctx: AuthenticatedContext,
   limits: RateAndQuotaLimits,
-  options: { checkGlobalUpstreamQuota?: boolean } = {},
+  options: { checkRateLimits?: boolean; checkGlobalUpstreamQuota?: boolean } = {},
 ): Promise<{ allowed: true } | { allowed: false; reason: "rate_limit" | "daily_quota" }> {
   const { db, scope, userId, clientIp } = { db: ctx.db, ...limits, userId: ctx.userId, clientIp: ctx.clientIp };
 
-  const [userMinRes, ipMinRes] = await Promise.all([
-    db.rpc("consume_rate_limit", {
-      p_client_key: `${scope}:user:${userId}`,
-      p_window_seconds: 60,
-      p_max_requests: limits.perUserPerMinute,
-    }),
-    db.rpc("consume_rate_limit", {
-      p_client_key: `${scope}:ip:${clientIp}`,
-      p_window_seconds: 60,
-      p_max_requests: limits.perIpPerMinute,
-    }),
-  ]);
+  if (options.checkRateLimits ?? true) {
+    const [userMinRes, ipMinRes] = await Promise.all([
+      db.rpc("consume_rate_limit", {
+        p_client_key: `${scope}:user:${userId}`,
+        p_window_seconds: 60,
+        p_max_requests: limits.perUserPerMinute,
+      }),
+      db.rpc("consume_rate_limit", {
+        p_client_key: `${scope}:ip:${clientIp}`,
+        p_window_seconds: 60,
+        p_max_requests: limits.perIpPerMinute,
+      }),
+    ]);
 
-  if (userMinRes.error || ipMinRes.error) {
-    console.error("Rate limit check error", userMinRes.error?.message ?? ipMinRes.error?.message);
-    return { allowed: false, reason: "rate_limit" };
-  }
-  if (!userMinRes.data || !ipMinRes.data) {
-    return { allowed: false, reason: "rate_limit" };
+    if (userMinRes.error || ipMinRes.error) {
+      console.error("Rate limit check error", userMinRes.error?.message ?? ipMinRes.error?.message);
+      return { allowed: false, reason: "rate_limit" };
+    }
+    if (!userMinRes.data || !ipMinRes.data) {
+      return { allowed: false, reason: "rate_limit" };
+    }
   }
 
   if (limits.perUserPerDay) {

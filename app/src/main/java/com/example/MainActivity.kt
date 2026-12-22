@@ -206,7 +206,10 @@ class MainActivity : ComponentActivity() {
                                                 viewModel.openSharePanchang(uiState.panchangDate)
                                             },
                                             eclipses = uiState.eclipses.orEmpty(),
-                                            liveNewsArticles = uiState.newsArticles
+                                            liveNewsArticles = uiState.newsArticles,
+                                            onOpenRssArticle = { article ->
+                                                viewModel.openArticle(article)
+                                            }
                                         )
 
                                         TabItem.PANCHANG -> PanchangScreen(
@@ -335,6 +338,60 @@ class MainActivity : ComponentActivity() {
                                             language = uiState.userPreferences.language,
                                             onSelectCity = { city -> viewModel.setCity(city) },
                                             onDismiss = { showCityPicker = false }
+                                        )
+                                    }
+
+                                    uiState.readingArticle?.let { article ->
+                                        com.example.screens.InAppArticleBrowserDialog(
+                                            article = article,
+                                            onDismiss = { viewModel.closeArticle() },
+                                            onOpenExternal = {
+                                                val safeUrl = com.example.data.repository.NewsRepository.sanitizeHttpUrl(article.link)
+                                                if (safeUrl != null) {
+                                                    try {
+                                                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(safeUrl)))
+                                                    } catch (_: android.content.ActivityNotFoundException) {
+                                                        viewModel.showMessage(
+                                                            if (uiState.userPreferences.language == com.example.data.model.Language.TELUGU) {
+                                                                "బ్రౌజర్ అందుబాటులో లేదు"
+                                                            } else {
+                                                                "No browser app available"
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+
+                                    uiState.readingNewsItem?.let { item ->
+                                        val isTe = uiState.userPreferences.language == com.example.data.model.Language.TELUGU
+                                        androidx.compose.material3.AlertDialog(
+                                            onDismissRequest = { viewModel.closeNewsDetail() },
+                                            title = {
+                                                androidx.compose.material3.Text(
+                                                    text = if (isTe) item.titleTe else item.titleEn,
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                                )
+                                            },
+                                            text = {
+                                                androidx.compose.foundation.layout.Column {
+                                                    androidx.compose.material3.Text(
+                                                        text = "${if (isTe) item.categoryTe else item.categoryEn} • ${if (isTe) item.timeAgoTe else item.timeAgoEn} (${if (isTe) "నమూనా" else "Sample"})"
+                                                    )
+                                                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
+                                                    androidx.compose.material3.Text(
+                                                        text = if (isTe) item.summaryTe else item.summaryEn
+                                                    )
+                                                }
+                                            },
+                                            confirmButton = {
+                                                androidx.compose.material3.TextButton(
+                                                    onClick = { viewModel.closeNewsDetail() }
+                                                ) {
+                                                    androidx.compose.material3.Text(if (isTe) "మూసివేయి" else "Close")
+                                                }
+                                            }
                                         )
                                     }
                                 }
