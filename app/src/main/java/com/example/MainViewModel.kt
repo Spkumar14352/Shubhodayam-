@@ -87,7 +87,11 @@ data class MainUiState(
     val selectedDevotionalId: String? = null,
     val poojaCompanionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
     val selectedPoojaId: String? = null,
-    val startPoojaInGuidedMode: Boolean = false
+    val startPoojaInGuidedMode: Boolean = false,
+    val familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
+    val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
+    val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
+    val panchangInitialViewMode: Int = 0
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -98,6 +102,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = UserPreferencesRepository(application)
     private val devotionalRepository = com.example.data.repository.DevotionalPreferencesRepository(application)
     private val poojaRepository = com.example.data.repository.PoojaCompanionRepository(application)
+    private val familyRepository = com.example.data.repository.FamilyAndEventsRepository(application)
+    private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
+    private val dashboardRepository = com.example.data.repository.HomeDashboardRepository(application)
+    val calendarPanchangCache = com.example.data.phase4c.CalendarPanchangCache()
     private val radioRepository = RadioRepository()
     private val radioPlayerManager = RadioPlayerManager(application)
     private val newsRepository = com.example.data.repository.NewsRepository(application)
@@ -156,6 +164,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         observePhase4BReminders()
+
+        // Collect Phase 4C Family Profiles, Personal Events, Reminder Center & Home Dashboard Config
+        viewModelScope.launch {
+            familyRepository.state.collect { fState ->
+                _uiState.value = _uiState.value.copy(familyAndEventsState = fState)
+            }
+        }
+        viewModelScope.launch {
+            reminderCenterRepository.state.collect { rState ->
+                _uiState.value = _uiState.value.copy(reminderCenterState = rState)
+            }
+        }
+        viewModelScope.launch {
+            dashboardRepository.config.collect { cfg ->
+                _uiState.value = _uiState.value.copy(homeDashboardConfig = cfg)
+            }
+        }
+        observePhase4CReminders()
 
         // Load initial radio stations
         loadRadioStations("POPULAR")
@@ -255,32 +281,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            repository.userPreferences
-                .map { it.notificationsEnabled to it.festivalReminderEnabled }
-                .distinctUntilChanged()
-                .collectLatest { (notificationsEnabled, festivalEnabled) ->
-                    com.example.services.FestivalReminderScheduler.syncSchedule(
-                        context = getApplication<Application>(),
-                        notificationsEnabled = notificationsEnabled,
-                        festivalEnabled = festivalEnabled
-                    )
-                }
+            combine(
+                repository.userPreferences.map { it.notificationsEnabled to it.festivalReminderEnabled }.distinctUntilChanged(),
+                repository.userPreferences.map { it.selectedCity.id }.distinctUntilChanged()
+            ) { (notificationsEnabled, festivalEnabled), cityId ->
+                Triple(notificationsEnabled, festivalEnabled, cityId)
+            }.collectLatest { (notificationsEnabled, festivalEnabled, cityId) ->
+                com.example.services.FestivalReminderScheduler.syncSchedule(
+                    context = getApplication<Application>(),
+                    notificationsEnabled = notificationsEnabled,
+                    festivalEnabled = festivalEnabled,
+                    cityId = cityId
+                )
+            }
         }
     }
 
     private fun observePhase4BReminders() {
         viewModelScope.launch {
             combine(
-                repository.userPreferences.map { it.notificationsEnabled }.distinctUntilChanged(),
+                repository.userPreferences.map { it.notificationsEnabled to it.selectedCity.id }.distinctUntilChanged(),
                 poojaRepository.state.map { it.reminders }.distinctUntilChanged()
-            ) { notificationsEnabled, rem -> notificationsEnabled to rem }
-                .collectLatest { (notificationsEnabled, rem) ->
+            ) { (notificationsEnabled, cityId), rem -> Triple(notificationsEnabled, cityId, rem) }
+                .collectLatest { (notificationsEnabled, cityId, rem) ->
                     com.example.services.Phase4BReminderScheduler.syncSchedule(
                         context = getApplication<Application>(),
                         notificationsEnabled = notificationsEnabled,
-                        reminders = rem
+                        reminders = rem,
+                        cityId = cityId
                     )
                 }
+        }
+    }
+
+    private fun observePhase4CReminders() {
+        viewModelScope.launch {
+            combine(
+                repository.userPreferences.map { it.notificationsEnabled to it.selectedCity.id }.distinctUntilChanged(),
+                reminderCenterRepository.state.map {
+                    Triple(it.personalEventRemindersEnabled, it.personalEventReminderTime, it.subscribedFestivalBaseIds)
+                }.distinctUntilChanged(),
+                familyRepository.state.map { it.events }.distinctUntilChanged()
+            ) { (notificationsEnabled, cityId), (personalEnabled, remTime, subIds), events ->
+                listOf(notificationsEnabled, cityId, personalEnabled, remTime, subIds, events)
+            }.collectLatest { values ->
+                val notificationsEnabled = values[0] as Boolean
+                val cityId = values[1] as String
+                val personalEnabled = values[2] as Boolean
+                val remTime = values[3] as String
+                @Suppress("UNCHECKED_CAST")
+                val subIds = values[4] as Set<String>
+                @Suppress("UNCHECKED_CAST")
+                val events = values[5] as List<com.example.data.phase4c.PersonalEvent>
+                com.example.services.Phase4CReminderScheduler.syncSchedule(
+                    context = getApplication<Application>(),
+                    notificationsEnabled = notificationsEnabled,
+                    personalEventsEnabled = personalEnabled,
+                    reminderTime = remTime,
+                    events = events,
+                    subscribedFestivalIds = subIds,
+                    cityId = cityId
+                )
+            }
         }
     }
 
@@ -311,6 +373,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setCity(city: City) {
+        calendarPanchangCache.invalidateAll()
         repository.setCity(city)
         val panchang = PanchangProvider.getPanchangForDate(_uiState.value.panchangDate, city)
         _uiState.value = _uiState.value.copy(panchangData = panchang)
@@ -344,17 +407,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.setFestivalReminderEnabled(enabled)
     }
 
-    fun triggerTestNotification(type: String) {
-        notificationScheduler.triggerTestNotification(
+    fun triggerTestNotification(type: String): Boolean {
+        val posted = notificationScheduler.triggerTestNotification(
             type = type,
             prefs = _uiState.value.userPreferences,
             panchang = _uiState.value.panchangData
         )
+        reminderCenterRepository.recordExecution(
+            com.example.data.phase4c.ReminderExecutionRecord(
+                type = "TEST_$type",
+                targetDate = LocalDate.now().toString(),
+                status = if (posted) com.example.data.phase4c.NotificationDeliveryStatus.POSTED
+                else com.example.data.phase4c.NotificationDeliveryStatus.SKIPPED_PERMISSION,
+                summary = if (posted) "Manual test posted" else "OS permission denied or no event"
+            )
+        )
+        return posted
     }
 
-    fun handleNotificationDestination(destination: String?) {
+    fun handleNotificationDestination(destination: String?, eventDateIso: String? = null) {
         when (destination) {
             com.example.services.LocalNotificationScheduler.DEST_PANCHANG -> {
+                _uiState.value = _uiState.value.copy(panchangInitialViewMode = 0)
+                selectTab(TabItem.PANCHANG)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_CALENDAR -> {
+                val parsed = eventDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                if (parsed != null) selectPanchangDate(parsed)
+                _uiState.value = _uiState.value.copy(panchangInitialViewMode = 1)
                 selectTab(TabItem.PANCHANG)
             }
             com.example.services.LocalNotificationScheduler.DEST_HOROSCOPE -> {
@@ -375,7 +455,84 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             com.example.services.LocalNotificationScheduler.DEST_VRATHAMS -> {
                 openVrathams()
             }
+            com.example.services.LocalNotificationScheduler.DEST_FAMILY -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.MY_FAMILY)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_REMINDERS -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.REMINDERS)
+            }
         }
+    }
+
+    // --- Phase 4C Family Profiles, Personal Events, Reminder Center & Home Dashboard ---
+    fun saveFamilyProfile(profile: com.example.data.phase4c.FamilyProfile) {
+        familyRepository.upsertProfile(profile)
+    }
+
+    fun deleteFamilyProfile(profileId: String) {
+        familyRepository.deleteProfile(profileId)
+    }
+
+    fun selectActiveFamilyProfile(profileId: String) {
+        familyRepository.selectActiveProfile(profileId)
+    }
+
+    fun importFamilyFromNumerology(): Int =
+        familyRepository.importFromNumerology(_uiState.value.userPreferences.numerologyProfiles)
+
+    fun savePersonalEvent(event: com.example.data.phase4c.PersonalEvent) {
+        familyRepository.upsertEvent(event)
+        refreshWidgetData()
+    }
+
+    fun deletePersonalEvent(eventId: String) {
+        familyRepository.deleteEvent(eventId)
+        refreshWidgetData()
+    }
+
+    fun togglePersonalEventEnabled(eventId: String) {
+        familyRepository.toggleEventEnabled(eventId)
+        refreshWidgetData()
+    }
+
+    fun clearAllLocalFamilyData() {
+        familyRepository.clearAllLocalData()
+        refreshWidgetData()
+    }
+
+    fun toggleFestivalSubscription(baseId: String) {
+        reminderCenterRepository.toggleFestivalSubscription(baseId)
+    }
+
+    fun setPersonalEventRemindersEnabled(enabled: Boolean) {
+        reminderCenterRepository.setPersonalEventRemindersEnabled(enabled)
+    }
+
+    fun setShowUpcomingEventOnWidget(show: Boolean) {
+        reminderCenterRepository.setShowUpcomingEventOnWidget(show)
+        refreshWidgetData()
+    }
+
+    fun clearReminderHistory() {
+        reminderCenterRepository.clearExecutionHistory()
+    }
+
+    fun moveHomeSectionUp(id: com.example.data.phase4c.HomeSectionId) {
+        dashboardRepository.moveUp(id)
+    }
+
+    fun moveHomeSectionDown(id: com.example.data.phase4c.HomeSectionId) {
+        dashboardRepository.moveDown(id)
+    }
+
+    fun toggleHomeSectionVisibility(id: com.example.data.phase4c.HomeSectionId) {
+        dashboardRepository.toggleVisibility(id)
+    }
+
+    fun resetHomeDashboard() {
+        dashboardRepository.resetToDefault()
     }
 
     fun selectTab(tab: TabItem) {

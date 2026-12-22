@@ -66,13 +66,27 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
                 context = appContext,
                 notificationsEnabled = prefs.notificationsEnabled,
                 festivalEnabled = prefs.festivalReminderEnabled,
-                forceReplace = true
+                forceReplace = true,
+                cityId = prefs.selectedCity.id
             )
             val p4bReminders = com.example.data.repository.PoojaCompanionRepository(appContext).state.value.reminders
             Phase4BReminderScheduler.syncSchedule(
                 context = appContext,
                 notificationsEnabled = prefs.notificationsEnabled,
                 reminders = p4bReminders,
+                forceReplace = true,
+                cityId = prefs.selectedCity.id
+            )
+            val p4cCenter = com.example.data.repository.ReminderCenterRepository(appContext).state.value
+            val p4cEvents = com.example.data.repository.FamilyAndEventsRepository(appContext).state.value.events
+            Phase4CReminderScheduler.syncSchedule(
+                context = appContext,
+                notificationsEnabled = prefs.notificationsEnabled,
+                personalEventsEnabled = p4cCenter.personalEventRemindersEnabled,
+                reminderTime = p4cCenter.personalEventReminderTime,
+                events = p4cEvents,
+                subscribedFestivalIds = p4cCenter.subscribedFestivalBaseIds,
+                cityId = prefs.selectedCity.id,
                 forceReplace = true
             )
             val eclipses = EclipseCalculator.upcoming(

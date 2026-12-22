@@ -76,11 +76,10 @@ class Phase4BPoojaFestivalTest {
         assertEquals(19, FestivalCompanionCatalog.entries.size)
 
         val unruled = FestivalCompanionCatalog.entries.filter { !it.isRuleBacked }.map { it.baseId }.toSet()
-        assertEquals(setOf("guru_purnima", "navaratri", "ratha_saptami"), unruled)
-        FestivalCompanionCatalog.entries.filter { !it.isRuleBacked }.forEach {
-            assertFalse("Unruled festival ${it.baseId} must include Telugu note", it.unavailableNoteTe.isNullOrBlank())
-            assertFalse("Unruled festival ${it.baseId} must include English note", it.unavailableNoteEn.isNullOrBlank())
-        }
+        assertTrue(
+            "All 19 catalog festivals should now be rule-backed in Phase 4C, found unruled: $unruled",
+            unruled.isEmpty()
+        )
     }
 
     @Test

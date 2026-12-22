@@ -82,6 +82,14 @@ export const festivalRules: FestivalRule[] = [
     "descriptionTe": "తెలుగు రాష్ట్రాల్లో జరుపుకునే ఆంజనేయ స్వామి జయంతి."
   },
   {
+    "id": "guru_purnima", "type": "tithi", "month": "Ashadha", "paksha": "shukla", "tithi": 15, "kala": "sunrise", "major": true,
+    "nameEn": "Guru Purnima (Vyasa Purnima)", "nameTe": "గురు పూర్ణిమ (వ్యాస పూర్ణిమ)",
+    "descriptionEn": "Ashadha Shukla Purnima dedicated to honoring spiritual teachers, scholars, and Sage Vedavyasa.",
+    "descriptionTe": "వేదవ్యాస మహర్షి మరియు గురువులకు కృతజ్ఞత తెలియజేసే ఆషాఢ శుక్ల పౌర్ణమి పర్వదినం.",
+    "ritualsEn": "Guru vandana, reading devotional or educational works, and expressing gratitude to mentors.",
+    "ritualsTe": "గురు వందనం, సద్గ్రంథ పారాయణం మరియు ఉపాధ్యాయులు, పెద్దల ఆశీస్సులు పొందడం."
+  },
+  {
     "id": "varalakshmi_vratham", "type": "weekdayBeforeTithi", "month": "Shravana", "paksha": "shukla", "tithi": 15, "weekday": "friday", "major": true,
     "nameEn": "Varalakshmi Vratham", "nameTe": "వరలక్ష్మీ వ్రతం",
     "descriptionEn": "Sacred vratham observed by married Telugu women seeking family welfare, longevity, and prosperity by worshipping Goddess Lakshmi.",
@@ -121,6 +129,26 @@ export const festivalRules: FestivalRule[] = [
         "id": "saddula_bathukamma", "days": 9, "nameEn": "Saddula Bathukamma", "nameTe": "సద్దుల బతుకమ్మ",
         "descriptionEn": "The grand final day of Bathukamma, when the flower stacks are immersed in water.",
         "descriptionTe": "బతుకమ్మ పండుగ చివరి రోజు. బతుకమ్మలను నీటిలో నిమజ్జనం చేస్తారు."
+      }
+    ]
+  },
+  {
+    "id": "navaratri", "type": "tithi", "month": "Ashwayuja", "paksha": "shukla", "tithi": 1, "kala": "sunrise", "major": true,
+    "nameEn": "Sharannavaratri Begins (Day 1)", "nameTe": "శరన్నవరాత్రులు ప్రారంభం (మొదటి రోజు)",
+    "descriptionEn": "Beginning of the nine-night Autumn Navaratri festival honoring Goddess Durga across Ashwayuja Shukla Pratipada through Navami (concluding with Vijaya Dasami).",
+    "descriptionTe": "ఆశ్వయుజ శుక్ల పాడ్యమి నుండి నవమి వరకు జరుపుకునే తొమ్మిది రాత్రుల దేవీ నవరాత్రి ఉత్సవాల ప్రారంభం (విజయదశమితో ముగుస్తుంది).",
+    "ritualsEn": "Kalasha sthapana, daily Devi puja, Lalitha Sahasranama recitation, and community cultural celebrations.",
+    "ritualsTe": "కలశ స్థాపన, నిత్య దేవీ అలంకారం, లలితా సహస్రనామ పారాయణం మరియు భజనలు.",
+    "offsets": [
+      {
+        "id": "durgashtami", "days": 7, "nameEn": "Durgashtami (Navaratri Day 8)", "nameTe": "దుర్గాష్టమి (నవరాత్రి 8వ రోజు)",
+        "descriptionEn": "Eighth day of Sharannavaratri dedicated to Goddess Durga.",
+        "descriptionTe": "శరన్నవరాత్రులలో ఎనిమిదవ రోజు దుర్గాష్టమి పూజ."
+      },
+      {
+        "id": "mahanavami", "days": 8, "nameEn": "Mahanavami (Navaratri Day 9)", "nameTe": "మహర్నవమి (నవరాత్రి 9వ రోజు)",
+        "descriptionEn": "Ninth day of Sharannavaratri marked by Ayudha and Saraswati prayers.",
+        "descriptionTe": "శరన్నవరాత్రులలో తొమ్మిదవ రోజు ఆయుధ, సరస్వతీ పూజలు."
       }
     ]
   },
@@ -207,6 +235,14 @@ export const festivalRules: FestivalRule[] = [
     "nameEn": "Vaikunta (Mukkoti) Ekadashi", "nameTe": "వైకుంఠ (ముక్కోటి) ఏకాదశి",
     "descriptionEn": "Devotees fast and pass through the Vaikunta Dwaram (northern gate) of Vishnu temples.",
     "descriptionTe": "ఉపవాసం ఉండి విష్ణు ఆలయాల ఉత్తర ద్వార (వైకుంఠ ద్వార) దర్శనం చేసుకునే పవిత్ర దినం."
+  },
+  {
+    "id": "ratha_saptami", "type": "tithi", "month": "Magha", "paksha": "shukla", "tithi": 7, "kala": "sunrise", "major": true,
+    "nameEn": "Ratha Saptami (Surya Jayanti)", "nameTe": "రథ సప్తమి (సూర్య జయంతి)",
+    "descriptionEn": "Magha Shukla Saptami honoring Surya (the Sun God) and marking the seasonal shift toward longer daylight.",
+    "descriptionTe": "సూర్య భగవానుడిని ఆరాధించే మాఘ శుక్ల సప్తమి పర్వదినం. ఆలయాలలో సూర్య రథోత్సవాలు విశేషంగా జరుగుతాయి.",
+    "ritualsEn": "Morning sun prayer (Surya Namaskar / Arghyam), temple Ratha Utsavam, and simple home offering.",
+    "ritualsTe": "ఉదయం సూర్య నమస్కారం, అర్ఘ్య సమర్పణ మరియు ఆలయాలలో రథోత్సవ దర్శనం."
   },
   {
     "id": "maha_shivaratri", "type": "tithi", "month": "Magha", "paksha": "krishna", "tithi": 14, "kala": "nishita", "major": true,

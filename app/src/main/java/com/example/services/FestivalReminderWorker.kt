@@ -44,7 +44,21 @@ class FestivalReminderWorker(
                 return@withContext ListenableWorker.Result.success()
             }
 
-            val posted = LocalNotificationScheduler(applicationContext).showUpcomingFestivalNotification(
+            val notifier = LocalNotificationScheduler(applicationContext)
+            val centerRepo = com.example.data.repository.ReminderCenterRepository(applicationContext)
+            if (!notifier.areNotificationsAllowed()) {
+                centerRepo.recordExecution(
+                    com.example.data.phase4c.ReminderExecutionRecord(
+                        type = "FESTIVAL",
+                        targetDate = targetDateKey,
+                        status = com.example.data.phase4c.NotificationDeliveryStatus.SKIPPED_PERMISSION,
+                        summary = "OS notifications disabled"
+                    )
+                )
+                return@withContext ListenableWorker.Result.success()
+            }
+
+            val posted = notifier.showUpcomingFestivalNotification(
                 language = prefs.language,
                 city = prefs.selectedCity,
                 onlyIfTomorrowMajor = true,
@@ -52,6 +66,14 @@ class FestivalReminderWorker(
             )
             if (posted) {
                 schedulerPrefs.edit().putString(KEY_LAST_POSTED_FESTIVAL_TARGET_DATE, targetDateKey).apply()
+                centerRepo.recordExecution(
+                    com.example.data.phase4c.ReminderExecutionRecord(
+                        type = "FESTIVAL",
+                        targetDate = targetDateKey,
+                        status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                        summary = prefs.selectedCity.nameEn
+                    )
+                )
             }
             ListenableWorker.Result.success()
         } catch (e: Exception) {
@@ -67,7 +89,7 @@ class FestivalReminderWorker(
     companion object {
         private const val TAG = "FestivalReminderWorker"
         private const val MAX_RETRY_ATTEMPTS = 3
-        private const val KEY_LAST_POSTED_FESTIVAL_TARGET_DATE = "last_posted_festival_target_date"
+        const val KEY_LAST_POSTED_FESTIVAL_TARGET_DATE = "last_posted_festival_target_date"
     }
 }
 
@@ -77,6 +99,7 @@ object FestivalReminderScheduler {
 
     private const val TAG = "FestivalScheduler"
     private const val KEY_LAST_SCHEDULED = "last_scheduled_festival_active"
+    private const val KEY_LAST_SIGNATURE = "last_scheduled_festival_signature"
     private val DEFAULT_EVENING_TIME: LocalTime = LocalTime.of(18, 30)
 
     fun computeInitialDelayMillis(
@@ -95,7 +118,8 @@ object FestivalReminderScheduler {
         notificationsEnabled: Boolean,
         festivalEnabled: Boolean,
         forceReplace: Boolean = false,
-        now: ZonedDateTime = ZonedDateTime.now()
+        now: ZonedDateTime = ZonedDateTime.now(),
+        cityId: String? = null
     ) {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(DailyMorningReminderScheduler.PREFS_NAME, Context.MODE_PRIVATE)
@@ -105,8 +129,10 @@ object FestivalReminderScheduler {
             return
         }
 
+        val sig = "${cityId ?: "default"}_${now.zone.id}_$festivalEnabled"
+        val lastSig = prefs.getString(KEY_LAST_SIGNATURE, null)
         val wasActive = prefs.getBoolean(KEY_LAST_SCHEDULED, false)
-        val shouldReplace = forceReplace || !wasActive
+        val shouldReplace = forceReplace || !wasActive || lastSig != sig
         val delayMillis = computeInitialDelayMillis(DEFAULT_EVENING_TIME, now)
 
         val request = PeriodicWorkRequestBuilder<FestivalReminderWorker>(24, TimeUnit.HOURS)
@@ -126,7 +152,10 @@ object FestivalReminderScheduler {
                 policy,
                 request
             )
-            prefs.edit().putBoolean(KEY_LAST_SCHEDULED, true).apply()
+            prefs.edit()
+                .putBoolean(KEY_LAST_SCHEDULED, true)
+                .putString(KEY_LAST_SIGNATURE, sig)
+                .apply()
         } catch (e: IllegalStateException) {
             Log.w(TAG, "WorkManager not initialized; skipping festival schedule", e)
         }
@@ -137,6 +166,7 @@ object FestivalReminderScheduler {
         appContext.getSharedPreferences(DailyMorningReminderScheduler.PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_LAST_SCHEDULED)
+            .remove(KEY_LAST_SIGNATURE)
             .apply()
         try {
             WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)

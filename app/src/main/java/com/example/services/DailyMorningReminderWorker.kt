@@ -49,12 +49,14 @@ class DailyMorningReminderWorker(
 
             val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
             val scheduler = LocalNotificationScheduler(applicationContext)
-            scheduler.showMorningPanchangNotification(
+            val posted = scheduler.showMorningPanchangNotification(
                 panchang = panchang,
                 language = prefs.language,
                 rasi = prefs.selectedRasi
             )
-            schedulerPrefs.edit().putString(KEY_LAST_POSTED_MORNING_DATE, todayKey).apply()
+            if (posted) {
+                schedulerPrefs.edit().putString(KEY_LAST_POSTED_MORNING_DATE, todayKey).apply()
+            }
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to post daily morning Panchangam & Horoscope notification", e)

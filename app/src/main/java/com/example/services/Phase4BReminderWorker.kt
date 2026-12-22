@@ -51,82 +51,138 @@ class Phase4BReminderWorker(
                 Context.MODE_PRIVATE
             )
             val notifier = LocalNotificationScheduler(applicationContext)
+            val centerRepo = com.example.data.repository.ReminderCenterRepository(applicationContext)
             val isTelugu = userPrefs.language == com.example.data.model.Language.TELUGU
+
+            if (!notifier.areNotificationsAllowed()) {
+                centerRepo.recordExecution(
+                    com.example.data.phase4c.ReminderExecutionRecord(
+                        type = "PHASE4B",
+                        targetDate = todayKey,
+                        status = com.example.data.phase4c.NotificationDeliveryStatus.SKIPPED_PERMISSION,
+                        summary = "OS notifications disabled"
+                    )
+                )
+                return@withContext ListenableWorker.Result.success()
+            }
 
             // 1. Daily Prayer Reminder
             if (rem.dailyPrayerReminderEnabled &&
                 schedulerPrefs.getString(KEY_LAST_PRAYER_DATE, null) != todayKey
             ) {
                 val suggested = PoojaCatalog.suggestedForDate(today)
-                notifier.showPhase4BSpiritualReminder(
+                val posted = notifier.showPhase4BSpiritualReminder(
                     notificationId = LocalNotificationScheduler.NOTIFICATION_DAILY_PRAYER_ID,
                     title = if (isTelugu) "నేటి పూజా స్మరణ: ${suggested.titleTe}" else "Daily Prayer: ${suggested.titleEn}",
                     body = if (isTelugu) "కొద్ది నిమిషాలు ప్రశాంతంగా దీపారాధన మరియు ప్రార్థన చేయండి." else "Take a quiet moment for today's simple household prayer.",
                     destination = LocalNotificationScheduler.DEST_POOJA
                 )
-                schedulerPrefs.edit().putString(KEY_LAST_PRAYER_DATE, todayKey).apply()
+                if (posted) {
+                    schedulerPrefs.edit().putString(KEY_LAST_PRAYER_DATE, todayKey).apply()
+                    centerRepo.recordExecution(
+                        com.example.data.phase4c.ReminderExecutionRecord(
+                            type = "DAILY_PRAYER",
+                            targetDate = todayKey,
+                            status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                            summary = suggested.titleEn
+                        )
+                    )
+                }
             }
 
-            // 2. Festival Preparation Reminder (2 days ahead)
+            // 2. Festival Preparation Reminder (2 days ahead) — supports multiple festivals on same date
             if (rem.festivalPrepReminderEnabled &&
                 schedulerPrefs.getString(KEY_LAST_PREP_DATE, null) != todayKey
             ) {
-                val prepFest = FestivalCalendar.on(
+                val prepFests = FestivalCalendar.on(
                     applicationContext,
                     today.plusDays(2),
                     userPrefs.selectedCity.latitude,
                     userPrefs.selectedCity.longitude
-                ).firstOrNull { it.isMajor }
-                if (prepFest != null) {
-                    notifier.showPhase4BSpiritualReminder(
+                ).filter { it.isMajor }
+                if (prepFests.isNotEmpty()) {
+                    val names = prepFests.joinToString(", ") { if (isTelugu) it.nameTe else it.nameEn }
+                    val posted = notifier.showPhase4BSpiritualReminder(
                         notificationId = LocalNotificationScheduler.NOTIFICATION_FESTIVAL_PREP_ID,
-                        title = if (isTelugu) "పండుగ సన్నాహం: ${prepFest.nameTe}" else "Prepare for ${prepFest.nameEn}",
+                        title = if (isTelugu) "పండుగ సన్నాహం: $names" else "Prepare for $names",
                         body = if (isTelugu) "మరో 2 రోజుల్లో పండుగ. పూజా సామగ్రి జాబితాను చూసుకోండి." else "Coming up in 2 days. Review your Samagri preparation checklist.",
                         destination = LocalNotificationScheduler.DEST_FESTIVALS
                     )
-                    schedulerPrefs.edit().putString(KEY_LAST_PREP_DATE, todayKey).apply()
+                    if (posted) {
+                        schedulerPrefs.edit().putString(KEY_LAST_PREP_DATE, todayKey).apply()
+                        centerRepo.recordExecution(
+                            com.example.data.phase4c.ReminderExecutionRecord(
+                                type = "FEST_PREP",
+                                targetDate = today.plusDays(2).toString(),
+                                status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                                summary = prepFests.joinToString(", ") { it.nameEn }
+                            )
+                        )
+                    }
                 }
             }
 
-            // 3. Festival Day Reminder
+            // 3. Festival Day Reminder — supports multiple festivals on same date
             if (rem.festivalDayReminderEnabled &&
                 schedulerPrefs.getString(KEY_LAST_FEST_DAY_DATE, null) != todayKey
             ) {
-                val todayFest = FestivalCalendar.on(
+                val todayFests = FestivalCalendar.on(
                     applicationContext,
                     today,
                     userPrefs.selectedCity.latitude,
                     userPrefs.selectedCity.longitude
-                ).firstOrNull { it.isMajor }
-                if (todayFest != null) {
-                    notifier.showPhase4BSpiritualReminder(
+                ).filter { it.isMajor }
+                if (todayFests.isNotEmpty()) {
+                    val names = todayFests.joinToString(", ") { if (isTelugu) it.nameTe else it.nameEn }
+                    val posted = notifier.showPhase4BSpiritualReminder(
                         notificationId = LocalNotificationScheduler.NOTIFICATION_FESTIVAL_DAY_ID,
-                        title = if (isTelugu) "శుభాకాంక్షలు: ${todayFest.nameTe}" else "Today: ${todayFest.nameEn}",
+                        title = if (isTelugu) "శుభాకాంక్షలు: $names" else "Today: $names",
                         body = if (isTelugu) "నేటి పండుగ పూజా విధానం మరియు సంబంధిత శ్లోకాలు చూడండి." else "Explore today's festival guide, checklist, and prayers.",
                         destination = LocalNotificationScheduler.DEST_FESTIVALS
                     )
-                    schedulerPrefs.edit().putString(KEY_LAST_FEST_DAY_DATE, todayKey).apply()
+                    if (posted) {
+                        schedulerPrefs.edit().putString(KEY_LAST_FEST_DAY_DATE, todayKey).apply()
+                        centerRepo.recordExecution(
+                            com.example.data.phase4c.ReminderExecutionRecord(
+                                type = "FESTIVAL_DAY",
+                                targetDate = todayKey,
+                                status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                                summary = todayFests.joinToString(", ") { it.nameEn }
+                            )
+                        )
+                    }
                 }
             }
 
-            // 4. Cultural Observance Reminder (Ekadashi, Purnima, Amavasya, Sankashti)
+            // 4. Cultural Observance Reminder — supports multiple observances on same date
             if (rem.observanceReminderEnabled &&
                 schedulerPrefs.getString(KEY_LAST_OBSERVANCE_DATE, null) != todayKey
             ) {
-                val obs = FestivalCalendar.on(
+                val obsList = FestivalCalendar.on(
                     applicationContext,
                     today,
                     userPrefs.selectedCity.latitude,
                     userPrefs.selectedCity.longitude
-                ).firstOrNull { !it.isMajor && it.baseId in OBSERVANCE_BASE_IDS }
-                if (obs != null) {
-                    notifier.showPhase4BSpiritualReminder(
+                ).filter { !it.isMajor && it.baseId in OBSERVANCE_BASE_IDS }
+                if (obsList.isNotEmpty()) {
+                    val names = obsList.joinToString(", ") { if (isTelugu) it.nameTe else it.nameEn }
+                    val posted = notifier.showPhase4BSpiritualReminder(
                         notificationId = LocalNotificationScheduler.NOTIFICATION_OBSERVANCE_ID,
-                        title = if (isTelugu) "నేటి ఆచరణ: ${obs.nameTe}" else "Today's Observance: ${obs.nameEn}",
+                        title = if (isTelugu) "నేటి ఆచరణ: $names" else "Today's Observance: $names",
                         body = if (isTelugu) "సాంస్కృతిక సమాచారం మరియు సంబంధిత శ్లోకాల కోసం తెరవండి." else "Open to read cultural background and related prayers.",
                         destination = LocalNotificationScheduler.DEST_VRATHAMS
                     )
-                    schedulerPrefs.edit().putString(KEY_LAST_OBSERVANCE_DATE, todayKey).apply()
+                    if (posted) {
+                        schedulerPrefs.edit().putString(KEY_LAST_OBSERVANCE_DATE, todayKey).apply()
+                        centerRepo.recordExecution(
+                            com.example.data.phase4c.ReminderExecutionRecord(
+                                type = "OBSERVANCE",
+                                targetDate = todayKey,
+                                status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                                summary = obsList.joinToString(", ") { it.nameEn }
+                            )
+                        )
+                    }
                 }
             }
 
@@ -176,7 +232,8 @@ object Phase4BReminderScheduler {
         notificationsEnabled: Boolean,
         reminders: Phase4BReminderPreferences,
         forceReplace: Boolean = false,
-        now: ZonedDateTime = ZonedDateTime.now()
+        now: ZonedDateTime = ZonedDateTime.now(),
+        cityId: String? = null
     ) {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -185,7 +242,7 @@ object Phase4BReminderScheduler {
             return
         }
 
-        val signature = "${reminders.dailyPrayerTime}_${now.zone.id}_${anyEnabled(reminders)}"
+        val signature = "${reminders.dailyPrayerTime}_${now.zone.id}_${cityId ?: "default"}_${anyEnabled(reminders)}"
         val lastSig = prefs.getString(KEY_LAST_SIGNATURE, null)
         val shouldReplace = forceReplace || lastSig != signature
         val delayMs = computeInitialDelayMillis(reminders.dailyPrayerTime, now)

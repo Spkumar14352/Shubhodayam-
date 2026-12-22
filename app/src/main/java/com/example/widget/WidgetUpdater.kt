@@ -73,8 +73,27 @@ object WidgetUpdater {
     private fun dayJson(context: Context, date: LocalDate, language: Language, city: City): JSONObject {
         val isTelugu = language == Language.TELUGU
         val panchang = AstronomyEngine.calculatePanchang(date, city.latitude, city.longitude)
+        val lunar = com.example.data.LunarCalendar.getLunarMonth(date, city.latitude, city.longitude)
         val festival = FestivalCalendar.on(context, date, city.latitude, city.longitude).firstOrNull()
+        val upcomingFest = festival ?: FestivalCalendar.nextMajor(context, date, city.latitude, city.longitude)
         val rahu = panchang.rahuKalam
+
+        // Privacy-safe default: only include private personal event title on home-screen widget if explicitly opted in.
+        val showPrivateEvent = com.example.data.repository.ReminderCenterRepository(context)
+            .state.value.showUpcomingEventOnWidget
+        val personalEventText = if (showPrivateEvent) {
+            val events = com.example.data.repository.FamilyAndEventsRepository(context).state.value.events
+            val next = com.example.data.phase4c.EventRecurrencePolicy.upcomingInRange(events, date, 30).firstOrNull()
+            next?.let { (d, ev) ->
+                if (d == date) {
+                    if (isTelugu) "ఈరోజు: ${ev.title}" else "Today: ${ev.title}"
+                } else {
+                    "${d.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))}: ${ev.title}"
+                }
+            }.orEmpty()
+        } else {
+            ""
+        }
 
         return JSONObject()
             .put("date", date.toString())
@@ -82,6 +101,7 @@ object WidgetUpdater {
             .put("lang", language.code)
             .put("cityId", city.id)
             .put("cityName", if (isTelugu) city.nameTe else city.nameEn)
+            .put("maasam", if (isTelugu) "${lunar.month.nameTe} మాసం" else "${lunar.month.nameEn} Maasam")
             .put("vaaram", if (isTelugu) panchang.vaaramTe else panchang.vaaramEn)
             .put("tithi", if (isTelugu) panchang.tithiTe else panchang.tithiEn)
             .put("tithiEnds", panchang.tithiEndDateTime.format(hourMinute))
@@ -93,5 +113,11 @@ object WidgetUpdater {
             .put("sunset", panchang.sunMoonTimes.sunset.format(hourMinute))
             .put("rahuKalam", "${rahu.startTime.format(hourMinute)} - ${rahu.endTime.format(hourMinute)}")
             .put("festival", festival?.let { if (isTelugu) it.nameTe else it.nameEn }.orEmpty())
+            .put("upcomingFestival", upcomingFest?.let {
+                val label = if (isTelugu) it.nameTe else it.nameEn
+                if (it.date == date) label else "${it.date.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))}: $label"
+            }.orEmpty())
+            .put("showPersonalEvent", showPrivateEvent)
+            .put("personalEvent", personalEventText)
     }
 }

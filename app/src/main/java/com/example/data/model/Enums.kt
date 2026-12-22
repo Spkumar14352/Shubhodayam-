@@ -24,6 +24,8 @@ enum class MoreDestination {
     DEVOTIONAL,
     POOJA,
     VRATHAMS,
+    MY_FAMILY,
+    REMINDERS,
     RADIO,
     CRICKET,
     HOROSCOPE,

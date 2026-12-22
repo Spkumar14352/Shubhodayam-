@@ -72,9 +72,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNotificationIntent(intent: Intent?) {
         val dest = intent?.getStringExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST)
+        val eventDate = intent?.getStringExtra(com.example.services.LocalNotificationScheduler.EXTRA_EVENT_DATE)
         if (!dest.isNullOrBlank()) {
-            viewModel.handleNotificationDestination(dest)
+            viewModel.handleNotificationDestination(dest, eventDate)
             intent.removeExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST)
+            intent.removeExtra(com.example.services.LocalNotificationScheduler.EXTRA_EVENT_DATE)
         }
     }
 
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
             var showCityPicker by remember { mutableStateOf(false) }
+            var calendarAddEventDate by remember { mutableStateOf<java.time.LocalDate?>(null) }
 
             val isDarkTheme = when (uiState.userPreferences.themeMode) {
                 ThemeMode.LIGHT -> false
@@ -231,7 +234,13 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onOpenVrathams = {
                                                 viewModel.openVrathams()
-                                            }
+                                            },
+                                            homeDashboardConfig = uiState.homeDashboardConfig,
+                                            personalEvents = uiState.familyAndEventsState.events,
+                                            onMoveHomeSectionUp = { viewModel.moveHomeSectionUp(it) },
+                                            onMoveHomeSectionDown = { viewModel.moveHomeSectionDown(it) },
+                                            onToggleHomeSectionVisibility = { viewModel.toggleHomeSectionVisibility(it) },
+                                            onResetHomeDashboard = { viewModel.resetHomeDashboard() }
                                         )
 
                                         TabItem.PANCHANG -> PanchangScreen(
@@ -241,7 +250,15 @@ class MainActivity : ComponentActivity() {
                                             selectedDate = uiState.panchangDate,
                                             onSelectDate = { date -> viewModel.selectPanchangDate(date) },
                                             onSharePanchang = { date -> viewModel.openSharePanchang(date) },
-                                            onCityClick = { showCityPicker = true }
+                                            onCityClick = { showCityPicker = true },
+                                            personalEvents = uiState.familyAndEventsState.events,
+                                            calendarCache = viewModel.calendarPanchangCache,
+                                            onAddEvent = { d -> calendarAddEventDate = d },
+                                            onOpenFestival = {
+                                                viewModel.selectTab(TabItem.MORE)
+                                                viewModel.navigateToMoreDestination(MoreDestination.FESTIVALS)
+                                            },
+                                            initialViewMode = uiState.panchangInitialViewMode
                                         )
 
                                         TabItem.LIVE_TV -> LiveTvScreen(
@@ -297,17 +314,19 @@ class MainActivity : ComponentActivity() {
                                             isPanditThinking = uiState.isPanditThinking,
                                             onNavigate = { dest -> viewModel.navigateToMoreDestination(dest) },
                                             onBack = {
-                                                val wasSacred = uiState.moreDestination in setOf(
+                                                val wasProtected = uiState.moreDestination in setOf(
                                                     MoreDestination.DEVOTIONAL,
                                                     MoreDestination.POOJA,
-                                                    MoreDestination.VRATHAMS
+                                                    MoreDestination.VRATHAMS,
+                                                    MoreDestination.MY_FAMILY,
+                                                    MoreDestination.REMINDERS
                                                 )
                                                 val hasActiveGuidedSession = uiState.poojaCompanionState.activeSession != null
                                                 viewModel.navigateBackFromMore()
-                                                if (!wasSacred && !hasActiveGuidedSession) {
+                                                if (!wasProtected && !hasActiveGuidedSession && !uiState.radioPlayerState.isPlaying) {
                                                     com.example.ads.AdsManager.recordActionAndMaybeShowInterstitial(
                                                         activity = this@MainActivity,
-                                                        isRadioPlaying = uiState.radioPlayerState.isPlaying
+                                                        isRadioPlaying = false
                                                     )
                                                 }
                                             },
@@ -378,7 +397,37 @@ class MainActivity : ComponentActivity() {
                                             onClearPoojaSession = { viewModel.clearGuidedPoojaSession() },
                                             onPoojaTextSizeChange = { sp -> viewModel.setPoojaTextSize(sp) },
                                             onPoojaReadingModeChange = { enabled -> viewModel.setPoojaReadingMode(enabled) },
-                                            onUpdatePhase4BReminders = { rem -> viewModel.updatePhase4BReminders(rem) }
+                                            onUpdatePhase4BReminders = { rem -> viewModel.updatePhase4BReminders(rem) },
+                                            userPreferences = uiState.userPreferences,
+                                            familyAndEventsState = uiState.familyAndEventsState,
+                                            reminderCenterState = uiState.reminderCenterState,
+                                            onSelectActiveFamilyProfile = { viewModel.selectActiveFamilyProfile(it) },
+                                            onSaveFamilyProfile = { viewModel.saveFamilyProfile(it) },
+                                            onDeleteFamilyProfile = { viewModel.deleteFamilyProfile(it) },
+                                            onImportFamilyFromNumerology = { viewModel.importFamilyFromNumerology() },
+                                            onSavePersonalEvent = { viewModel.savePersonalEvent(it) },
+                                            onDeletePersonalEvent = { viewModel.deletePersonalEvent(it) },
+                                            onTogglePersonalEventEnabled = { viewModel.togglePersonalEventEnabled(it) },
+                                            onClearAllLocalFamilyData = { viewModel.clearAllLocalFamilyData() },
+                                            onToggleFestivalSubscription = { viewModel.toggleFestivalSubscription(it) },
+                                            onSetPersonalEventRemindersEnabled = { viewModel.setPersonalEventRemindersEnabled(it) },
+                                            onSetShowUpcomingEventOnWidget = { viewModel.setShowUpcomingEventOnWidget(it) },
+                                            onClearReminderHistory = { viewModel.clearReminderHistory() },
+                                            onTriggerTestNotificationWithResult = { viewModel.triggerTestNotification(it) }
+                                        )
+                                    }
+
+                                    calendarAddEventDate?.let { targetDate ->
+                                        com.example.screens.PersonalEventEditorDialog(
+                                            language = uiState.userPreferences.language,
+                                            initialDate = targetDate,
+                                            existing = null,
+                                            profiles = uiState.familyAndEventsState.profiles,
+                                            onDismiss = { calendarAddEventDate = null },
+                                            onSave = { model ->
+                                                viewModel.savePersonalEvent(model)
+                                                calendarAddEventDate = null
+                                            }
                                         )
                                     }
 

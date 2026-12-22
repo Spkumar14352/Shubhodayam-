@@ -42,6 +42,12 @@ class LocalNotificationScheduler(private val context: Context) {
         const val DEST_GRAHANAM = "grahanam"
         const val DEST_POOJA = "pooja"
         const val DEST_VRATHAMS = "vrathams"
+        const val DEST_CALENDAR = "calendar"
+        const val DEST_REMINDERS = "reminders"
+        const val DEST_FAMILY = "family"
+        const val EXTRA_EVENT_ID = "extra_notification_event_id"
+        const val EXTRA_EVENT_DATE = "extra_notification_event_date"
+        const val NOTIFICATION_PERSONAL_EVENT_BASE_ID = 1100
     }
 
     init {
@@ -80,10 +86,17 @@ class LocalNotificationScheduler(private val context: Context) {
         }
     }
 
-    private fun openDestinationPendingIntent(destination: String, requestCode: Int): PendingIntent {
+    private fun openDestinationPendingIntent(
+        destination: String,
+        requestCode: Int,
+        eventId: String? = null,
+        eventDate: String? = null
+    ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_NOTIFICATION_DEST, destination)
+            if (!eventId.isNullOrBlank()) putExtra(EXTRA_EVENT_ID, eventId)
+            if (!eventDate.isNullOrBlank()) putExtra(EXTRA_EVENT_DATE, eventDate)
         }
         return PendingIntent.getActivity(
             context,
@@ -93,12 +106,20 @@ class LocalNotificationScheduler(private val context: Context) {
         )
     }
 
-    private fun safeNotify(notificationId: Int, notification: android.app.Notification) {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        try {
+    fun areNotificationsAllowed(): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /**
+     * Posts [notification] only when OS permissions allow it.
+     * Returns true iff notify() completed without permission denial or SecurityException.
+     */
+    private fun safeNotify(notificationId: Int, notification: android.app.Notification): Boolean {
+        if (!areNotificationsAllowed()) return false
+        return try {
             notificationManager.notify(notificationId, notification)
+            true
         } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS permission was revoked or not granted on Android 13+.
+            false
         }
     }
 
@@ -106,7 +127,7 @@ class LocalNotificationScheduler(private val context: Context) {
         panchang: PanchangData,
         language: Language,
         rasi: Rasi? = null
-    ) {
+    ): Boolean {
         val isTelugu = language == Language.TELUGU
         val title = if (isTelugu) {
             "శుభోదయం! నేటి పంచాంగం & రాశి ఫలాలు"
@@ -161,10 +182,10 @@ class LocalNotificationScheduler(private val context: Context) {
             .setAutoCancel(true)
             .build()
 
-        safeNotify(NOTIFICATION_MORNING_ID, notification)
+        return safeNotify(NOTIFICATION_MORNING_ID, notification)
     }
 
-    fun showRahuKalamReminder(panchang: PanchangData, language: Language) {
+    fun showRahuKalamReminder(panchang: PanchangData, language: Language): Boolean {
         val isTelugu = language == Language.TELUGU
         val title = if (isTelugu) "రాహుకాలం ప్రారంభ హెచ్చరిక" else "Rahu Kalam Starts Soon"
         val text = if (isTelugu) {
@@ -185,7 +206,7 @@ class LocalNotificationScheduler(private val context: Context) {
             .setAutoCancel(true)
             .build()
 
-        safeNotify(NOTIFICATION_RAHU_ID, notification)
+        return safeNotify(NOTIFICATION_RAHU_ID, notification)
     }
 
     fun showUpcomingFestivalNotification(
@@ -221,17 +242,23 @@ class LocalNotificationScheduler(private val context: Context) {
             .setAutoCancel(true)
             .build()
 
-        safeNotify(NOTIFICATION_FESTIVAL_ID, notification)
-        return true
+        return safeNotify(NOTIFICATION_FESTIVAL_ID, notification)
     }
 
     fun showPhase4BSpiritualReminder(
         notificationId: Int,
         title: String,
         body: String,
-        destination: String
-    ) {
-        val pendingIntent = openDestinationPendingIntent(destination, requestCode = notificationId)
+        destination: String,
+        eventId: String? = null,
+        eventDate: String? = null
+    ): Boolean {
+        val pendingIntent = openDestinationPendingIntent(
+            destination = destination,
+            requestCode = notificationId,
+            eventId = eventId,
+            eventDate = eventDate
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_FESTIVALS_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
@@ -241,14 +268,28 @@ class LocalNotificationScheduler(private val context: Context) {
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
-        safeNotify(notificationId, notification)
+        return safeNotify(notificationId, notification)
     }
 
-    fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData) {
-        when (type) {
-            "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)
-            "RAHU" -> showRahuKalamReminder(panchang, prefs.language)
-            "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity, onlyIfTomorrowMajor = false)
-        }
+    fun showPersonalEventReminder(
+        stableNotificationId: Int,
+        title: String,
+        body: String,
+        eventId: String,
+        eventDate: String
+    ): Boolean = showPhase4BSpiritualReminder(
+        notificationId = stableNotificationId,
+        title = title,
+        body = body,
+        destination = DEST_CALENDAR,
+        eventId = eventId,
+        eventDate = eventDate
+    )
+
+    fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData): Boolean = when (type) {
+        "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)
+        "RAHU" -> showRahuKalamReminder(panchang, prefs.language)
+        "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity, onlyIfTomorrowMajor = false)
+        else -> false
     }
 }

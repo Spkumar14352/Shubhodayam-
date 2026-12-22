@@ -67,15 +67,13 @@ object FestivalCompanionCatalog {
             sourceReference = "data/festivalRules.ts (akshaya_tritiya: Vaishakha Shukla Tritiya)"
         ),
         FestivalCompanionMeta(
-            baseId = "guru_purnima", titleTe = "గురు పూర్ణిమ", titleEn = "Guru Purnima", isRuleBacked = false,
+            baseId = "guru_purnima", titleTe = "గురు పూర్ణిమ", titleEn = "Guru Purnima", isRuleBacked = true,
             regionalVariationsTe = "ఆషాఢ పౌర్ణమి నాడు గురువులకు, ఉపాధ్యాయులకు కృతజ్ఞత తెలియజేసే పర్వదినం.",
             regionalVariationsEn = "Observed on Ashadha Purnima honoring teachers and spiritual mentors.",
             preparationChecklist = basicFestItems(),
             linkedPoojaId = "pooja_sai_baba",
             linkedDevotionalIds = listOf("sloka_guru_brahma", "bhajan_sai_namasmarana"),
-            sourceReference = "Pending dedicated rule in data/festivalRules.ts (covered under generic Ashadha Purnima)",
-            unavailableNoteTe = "ఖచ్చితమైన వార్షిక తేదీ కోసం పంచాంగంలోని ఆషాఢ పౌర్ణమిని చూడండి.",
-            unavailableNoteEn = "Dedicated rule not yet listed; verify Ashadha Purnima in the Panchangam/Festival calendar."
+            sourceReference = "data/festivalRules.ts (guru_purnima: Ashadha Shukla Purnima, sunrise)"
         ),
         FestivalCompanionMeta(
             baseId = "nagula_chavithi", titleTe = "నాగుల చవితి", titleEn = "Nagula Chavithi", isRuleBacked = true,
@@ -128,7 +126,7 @@ object FestivalCompanionCatalog {
             sourceReference = "data/festivalRules.ts (krishnashtami: Shravana Krishna Ashtami, Nishita)"
         ),
         FestivalCompanionMeta(
-            baseId = "navaratri", titleTe = "శరన్నవరాత్రులు", titleEn = "Navaratri", isRuleBacked = false,
+            baseId = "navaratri", titleTe = "శరన్నవరాత్రులు", titleEn = "Navaratri", isRuleBacked = true,
             regionalVariationsTe = "ఆశ్వయుజ శుక్ల పాడ్యమి నుండి నవమి వరకు తొమ్మిది రోజుల దేవీ పూజ; తెలంగాణలో బతుకమ్మ ఉత్సవాలతో కలిసి జరుగుతుంది.",
             regionalVariationsEn = "Nine days of Devi worship in Ashwayuja Shukla Paksha; coincides with Bathukamma celebrations in Telangana.",
             preparationChecklist = basicFestItems() + listOf(
@@ -136,9 +134,7 @@ object FestivalCompanionCatalog {
             ),
             linkedPoojaId = "pooja_durga",
             linkedDevotionalIds = listOf("sloka_durga_sarvamangala", "sloka_saraswati_namastubhyam"),
-            sourceReference = "Pending explicit Navaratri start rule in data/festivalRules.ts (Dasara & Bathukamma are calculated)",
-            unavailableNoteTe = "తొమ్మిది రోజుల ప్రారంభ తేదీ పంచాంగంలో ఆశ్వయుజ శుక్ల పాడ్యమిని బట్టి నిర్ధారించండి.",
-            unavailableNoteEn = "No standalone Navaratri-start rule yet; verify Ashwayuja Shukla Pratipada in Panchangam."
+            sourceReference = "data/festivalRules.ts (navaratri: Ashwayuja Shukla Pratipada + offsets durgashtami/+7, mahanavami/+8)"
         ),
         FestivalCompanionMeta(
             baseId = "dasara", titleTe = "విజయదశమి (దసరా)", titleEn = "Vijayadashami", isRuleBacked = true,
@@ -231,15 +227,13 @@ object FestivalCompanionCatalog {
             sourceReference = "data/festivalRules.ts (vaikunta_ekadashi: Shukla Ekadashi in Dhanu sunSign)"
         ),
         FestivalCompanionMeta(
-            baseId = "ratha_saptami", titleTe = "రథ సప్తమి", titleEn = "Ratha Saptami", isRuleBacked = false,
+            baseId = "ratha_saptami", titleTe = "రథ సప్తమి", titleEn = "Ratha Saptami", isRuleBacked = true,
             regionalVariationsTe = "మాఘ శుక్ల సప్తమి నాడు సూర్య భగవానుని కృతజ్ఞతతో స్మరించే సంప్రదాయ దినం.",
             regionalVariationsEn = "Observed on Magha Shukla Saptami honoring the Sun's warmth and vitality.",
             preparationChecklist = basicFestItems(),
             linkedPoojaId = "pooja_nitya",
             linkedDevotionalIds = listOf("mantra_gayatri"),
-            sourceReference = "Pending dedicated rule in data/festivalRules.ts",
-            unavailableNoteTe = "ఖచ్చితమైన తేదీ కోసం పంచాంగంలో మాఘ శుక్ల సప్తమిని చూడండి.",
-            unavailableNoteEn = "No dedicated rule yet; check Magha Shukla Saptami in the Panchangam."
+            sourceReference = "data/festivalRules.ts (ratha_saptami: Magha Shukla Saptami, sunrise)"
         )
     )
 

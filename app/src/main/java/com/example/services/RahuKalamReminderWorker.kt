@@ -44,11 +44,13 @@ class RahuKalamReminderWorker(
             val todayKey = today.toString()
             if (schedulerPrefs.getString(KEY_LAST_POSTED_RAHU_DATE, null) != todayKey) {
                 val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
-                LocalNotificationScheduler(applicationContext).showRahuKalamReminder(
+                val posted = LocalNotificationScheduler(applicationContext).showRahuKalamReminder(
                     panchang = panchang,
                     language = prefs.language
                 )
-                schedulerPrefs.edit().putString(KEY_LAST_POSTED_RAHU_DATE, todayKey).apply()
+                if (posted) {
+                    schedulerPrefs.edit().putString(KEY_LAST_POSTED_RAHU_DATE, todayKey).apply()
+                }
             }
 
             // Schedule tomorrow's weekday/sunrise-specific Rahu Kalam alert.

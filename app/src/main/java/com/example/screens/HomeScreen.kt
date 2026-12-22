@@ -121,10 +121,17 @@ fun HomeScreen(
     poojaCompanionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
     onOpenPoojaEntry: (String, Boolean) -> Unit = { _, _ -> },
     onOpenVrathams: () -> Unit = {},
+    homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
+    personalEvents: List<com.example.data.phase4c.PersonalEvent> = emptyList(),
+    onMoveHomeSectionUp: (com.example.data.phase4c.HomeSectionId) -> Unit = {},
+    onMoveHomeSectionDown: (com.example.data.phase4c.HomeSectionId) -> Unit = {},
+    onToggleHomeSectionVisibility: (com.example.data.phase4c.HomeSectionId) -> Unit = {},
+    onResetHomeDashboard: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val today = remember { LocalDate.now() }
+    val showCustomizeDialog = remember { androidx.compose.runtime.mutableStateOf(false) }
     val dailyDevotional = remember(today) {
         com.example.data.devotional.DevotionalCatalog.dailyEntryFor(today)
     }
@@ -184,105 +191,123 @@ fun HomeScreen(
             )
         }
 
-        // 4b. Daily Devotional Card (deterministic offline selection by date, ad-free)
-        item {
-            com.example.components.DailyDevotionalCard(
-                entry = dailyDevotional,
-                language = language,
-                isFavorite = devotionalFavoriteIds.contains(dailyDevotional.id),
-                onToggleFavorite = { onToggleDevotionalFavorite(dailyDevotional.id) },
-                onReadFull = { onOpenDevotionalEntry(dailyDevotional.id) },
-                onExploreLibrary = { onNavigateMore(MoreDestination.DEVOTIONAL) }
-            )
-        }
-
-        // 4c. Today's Pooja Companion Card (weekday suggestion, resume incomplete session, Vrathams link, ad-free)
-        item {
-            val upcomingObsLabel = upcomingFestival?.let { fest ->
-                if (language == Language.TELUGU) "రాబోయేది: ${fest.nameTe}" else "Upcoming: ${fest.nameEn}"
+        // 5. Customizable Optional Home Sections (Hero & Today's Panchangam always remain pinned)
+        val visibleSections = homeDashboardConfig.visibleSections()
+        items(visibleSections, key = { "home_sec_${it.name}" }) { sectionId ->
+            when (sectionId) {
+                com.example.data.phase4c.HomeSectionId.DAILY_DEVOTIONAL -> {
+                    com.example.components.DailyDevotionalCard(
+                        entry = dailyDevotional,
+                        language = language,
+                        isFavorite = devotionalFavoriteIds.contains(dailyDevotional.id),
+                        onToggleFavorite = { onToggleDevotionalFavorite(dailyDevotional.id) },
+                        onReadFull = { onOpenDevotionalEntry(dailyDevotional.id) },
+                        onExploreLibrary = { onNavigateMore(MoreDestination.DEVOTIONAL) }
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.POOJA_COMPANION -> {
+                    val upcomingObsLabel = upcomingFestival?.let { fest ->
+                        if (language == Language.TELUGU) "రాబోయేది: ${fest.nameTe}" else "Upcoming: ${fest.nameEn}"
+                    }
+                    com.example.components.HomePoojaCompanionCard(
+                        today = today,
+                        language = language,
+                        companionState = poojaCompanionState,
+                        onOpenPooja = onOpenPoojaEntry,
+                        onOpenPoojaHub = { onNavigateMore(MoreDestination.POOJA) },
+                        onOpenVrathams = onOpenVrathams,
+                        upcomingObservanceLabel = upcomingObsLabel
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.UPCOMING_FESTIVAL -> {
+                    upcomingFestival?.let { festival ->
+                        UpcomingFestivalCard(
+                            language = language,
+                            festival = festival,
+                            onClickFestival = { onOpenFestivalDetail(festival) }
+                        )
+                    }
+                }
+                com.example.data.phase4c.HomeSectionId.PERSONAL_EVENTS -> {
+                    com.example.components.HomePersonalEventsCard(
+                        language = language,
+                        events = personalEvents,
+                        onOpenFamily = { onNavigateMore(MoreDestination.MY_FAMILY) },
+                        modifier = Modifier.padding(horizontal = ShubhodayaSpacing.screenHorizontal)
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.LIVE_TV -> {
+                    LiveNowChannelsSection(
+                        language = language,
+                        channels = ChannelsData.allChannels,
+                        onSelectChannel = { channel ->
+                            onSelectChannel(channel)
+                            onNavigateTab(TabItem.LIVE_TV)
+                        },
+                        onViewAll = { onNavigateTab(TabItem.LIVE_TV) }
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.QUICK_TOOLS -> {
+                    QuickToolsRow(
+                        language = language,
+                        onOpenNumerology = { onNavigateMore(MoreDestination.NUMEROLOGY) },
+                        onOpenHoroscope = { onNavigateMore(MoreDestination.HOROSCOPE) }
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.NEWS -> {
+                    TopNewsSection(
+                        language = language,
+                        liveArticles = liveNewsArticles.take(3),
+                        fallbackNewsItems = topFallbackNews,
+                        bookmarkedIds = bookmarkedIds,
+                        onOpenNews = onOpenNewsDetail,
+                        onOpenRssArticle = onOpenRssArticle,
+                        onOpenNewsTab = { onNavigateTab(TabItem.NEWS) },
+                        onToggleBookmark = onToggleBookmark
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.HOROSCOPE -> {
+                    YourRasiTodayCard(
+                        language = language,
+                        rasi = selectedRasi,
+                        onViewAllRasis = { onNavigateMore(MoreDestination.HOROSCOPE) }
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.PLANNING_FUNCTION -> {
+                    PlanningFunctionCard(
+                        language = language,
+                        onShubhalekha = { onNavigateMore(MoreDestination.SHUBHALEKHA) },
+                        onMuhurthams = { onNavigateMore(MoreDestination.MUHURTHAMS) }
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.BABY_NAMES -> {
+                    BabyNamesHomeCard(
+                        language = language,
+                        onOpen = { onNavigateMore(MoreDestination.BABY_NAMES) }
+                    )
+                }
             }
-            com.example.components.HomePoojaCompanionCard(
-                today = today,
-                language = language,
-                companionState = poojaCompanionState,
-                onOpenPooja = onOpenPoojaEntry,
-                onOpenPoojaHub = { onNavigateMore(MoreDestination.POOJA) },
-                onOpenVrathams = onOpenVrathams,
-                upcomingObservanceLabel = upcomingObsLabel
-            )
         }
 
-        // 5. Live TV Channels Horizontal Strip
+        // Customize Home Dashboard Action
         item {
-            LiveNowChannelsSection(
-                language = language,
-                channels = ChannelsData.allChannels,
-                onSelectChannel = { channel ->
-                    onSelectChannel(channel)
-                    onNavigateTab(TabItem.LIVE_TV)
-                },
-                onViewAll = { onNavigateTab(TabItem.LIVE_TV) }
-            )
-        }
-
-        // 6. Next Festival Card with Glowing Diya Art
-        upcomingFestival?.let { festival ->
-            item {
-                UpcomingFestivalCard(
-                    language = language,
-                    festival = festival,
-                    onClickFestival = { onOpenFestivalDetail(festival) }
+            androidx.compose.material3.OutlinedButton(
+                onClick = { showCustomizeDialog.value = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ShubhodayaSpacing.screenHorizontal)
+                    .testTag("customize_home_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (language == Language.TELUGU) "హోమ్ స్క్రీన్ అనుకూలీకరణ" else "Customize Home Dashboard"
                 )
             }
-        }
-
-        // 7. Quick Access 2-Column Row: Numerology & Horoscope
-        item {
-            QuickToolsRow(
-                language = language,
-                onOpenNumerology = { onNavigateMore(MoreDestination.NUMEROLOGY) },
-                onOpenHoroscope = { onNavigateMore(MoreDestination.HOROSCOPE) }
-            )
-        }
-
-        // 8. Top News Section (Live RSS when available, sample fallback otherwise)
-        item {
-            TopNewsSection(
-                language = language,
-                liveArticles = liveNewsArticles.take(3),
-                fallbackNewsItems = topFallbackNews,
-                bookmarkedIds = bookmarkedIds,
-                onOpenNews = onOpenNewsDetail,
-                onOpenRssArticle = onOpenRssArticle,
-                onOpenNewsTab = { onNavigateTab(TabItem.NEWS) },
-                onToggleBookmark = onToggleBookmark
-            )
-        }
-
-        // 9. Your Rasi Today Summary Card
-        item {
-            YourRasiTodayCard(
-                language = language,
-                rasi = selectedRasi,
-                onViewAllRasis = { onNavigateMore(MoreDestination.HOROSCOPE) }
-            )
-        }
-
-        // 10. Planning a Function (Shubhalekha + Muhurthams)
-        item {
-            PlanningFunctionCard(
-                language = language,
-                onShubhalekha = { onNavigateMore(MoreDestination.SHUBHALEKHA) },
-                onMuhurthams = { onNavigateMore(MoreDestination.MUHURTHAMS) }
-            )
-        }
-
-        // 11. Telugu Baby Names Card
-        item {
-            BabyNamesHomeCard(
-                language = language,
-                onOpen = { onNavigateMore(MoreDestination.BABY_NAMES) }
-            )
         }
 
         // 12. Consent-gated Adaptive Banner (collapses cleanly when disabled/unavailable)
@@ -291,6 +316,18 @@ fun HomeScreen(
                 testTag = "home_ad_banner"
             )
         }
+    }
+
+    if (showCustomizeDialog.value) {
+        com.example.components.CustomizeHomeDialog(
+            language = language,
+            config = homeDashboardConfig,
+            onMoveUp = onMoveHomeSectionUp,
+            onMoveDown = onMoveHomeSectionDown,
+            onToggleVisibility = onToggleHomeSectionVisibility,
+            onResetDefault = onResetHomeDashboard,
+            onDismiss = { showCustomizeDialog.value = false }
+        )
     }
 }
 

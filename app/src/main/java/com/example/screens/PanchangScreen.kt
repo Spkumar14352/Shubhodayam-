@@ -85,6 +85,11 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.data.model.FestivalCalendarItem
+import com.example.data.phase4c.CalendarPanchangCache
+import com.example.data.phase4c.PersonalEvent
+
 @Composable
 fun PanchangScreen(
     language: Language,
@@ -94,25 +99,34 @@ fun PanchangScreen(
     onSelectDate: (LocalDate) -> Unit,
     onSharePanchang: (LocalDate) -> Unit = {},
     onCityClick: () -> Unit = {},
+    personalEvents: List<PersonalEvent> = emptyList(),
+    calendarCache: CalendarPanchangCache = remember { CalendarPanchangCache() },
+    onAddEvent: (LocalDate) -> Unit = {},
+    onOpenFestival: (FestivalCalendarItem) -> Unit = {},
+    initialViewMode: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    var viewMode by remember { mutableStateOf(0) } // 0 = Daily Detail, 1 = Monthly Calendar
+    // 0 = Daily, 1 = Monthly, 2 = Yearly, 3 = Agenda (rotation-safe)
+    var viewMode by rememberSaveable(initialViewMode) { mutableStateOf(initialViewMode) }
+    var selectedYear by rememberSaveable { mutableStateOf(selectedDate.year) }
     var dragAccumulator by remember { mutableStateOf(0f) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .pointerInput(selectedDate) {
+            .pointerInput(selectedDate, viewMode) {
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { _, dragAmount ->
                         dragAccumulator += dragAmount
                     },
                     onDragEnd = {
-                        if (dragAccumulator < -60) {
-                            onSelectDate(selectedDate.plusDays(1))
-                        } else if (dragAccumulator > 60) {
-                            onSelectDate(selectedDate.minusDays(1))
+                        if (viewMode == 0) {
+                            if (dragAccumulator < -60) {
+                                onSelectDate(selectedDate.plusDays(1))
+                            } else if (dragAccumulator > 60) {
+                                onSelectDate(selectedDate.minusDays(1))
+                            }
                         }
                         dragAccumulator = 0f
                     }
@@ -120,15 +134,18 @@ fun PanchangScreen(
             }
             .testTag("panchang_screen")
     ) {
-        // Header + Mode Switcher
+        // Header + 4-Mode Switcher
         PanchangHeaderBanner(
             language = language,
             viewMode = viewMode,
-            onSelectMode = { viewMode = it }
+            onSelectMode = {
+                if (it == 2) selectedYear = selectedDate.year
+                viewMode = it
+            }
         )
 
-        if (viewMode == 0) {
-            DailyPanchangView(
+        when (viewMode) {
+            0 -> DailyPanchangView(
                 language = language,
                 city = selectedCity,
                 panchang = panchangData,
@@ -137,15 +154,41 @@ fun PanchangScreen(
                 onShareDate = onSharePanchang,
                 onCityClick = onCityClick
             )
-        } else {
-            MonthlyPanchangCalendar(
+            1 -> AdvancedMonthlyCalendarView(
                 language = language,
                 city = selectedCity,
                 selectedDate = selectedDate,
-                onSelectDate = { newDate ->
+                personalEvents = personalEvents,
+                calendarCache = calendarCache,
+                onSelectDate = onSelectDate,
+                onOpenDailyView = { newDate ->
                     onSelectDate(newDate)
                     viewMode = 0
+                },
+                onAddEvent = onAddEvent,
+                onOpenFestival = onOpenFestival
+            )
+            2 -> YearlyCalendarView(
+                language = language,
+                city = selectedCity,
+                selectedYear = selectedYear,
+                personalEvents = personalEvents,
+                onYearChange = { selectedYear = it },
+                onSelectMonth = { ym ->
+                    onSelectDate(ym.atDay(1))
+                    viewMode = 1
                 }
+            )
+            else -> AgendaCalendarView(
+                language = language,
+                city = selectedCity,
+                personalEvents = personalEvents,
+                onSelectDate = { newDate ->
+                    onSelectDate(newDate)
+                    viewMode = 1
+                },
+                onAddEvent = onAddEvent,
+                onOpenFestival = onOpenFestival
             )
         }
     }
@@ -188,28 +231,28 @@ private fun PanchangHeaderBanner(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = if (isTelugu) "పంచాంగం" else "Panchangam",
-                        fontSize = 21.sp,
+                        text = if (isTelugu) "పంచాంగం & క్యాలెండర్" else "Panchangam & Calendar",
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = if (isTelugu) "Panchangam" else "పంచాంగం",
+                        text = if (isTelugu) "Panchangam & Calendar" else "పంచాంగం & క్యాలెండర్",
                         fontFamily = RobotoFontFamily,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             SacredKalashArt(
-                modifier = Modifier.size(width = 64.dp, height = 56.dp)
+                modifier = Modifier.size(width = 56.dp, height = 48.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Segmented Daily / Monthly Pill Toggle
+        // 4-Segment Daily / Monthly / Yearly / Agenda Pill Toggle
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -220,25 +263,35 @@ private fun PanchangHeaderBanner(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 ModeSegmentButton(
                     selected = viewMode == 0,
                     icon = Icons.Default.ViewDay,
-                    label = if (isTelugu) "నిత్య పంచాంగం" else "Daily View",
+                    label = if (isTelugu) "దైనందిన" else "Daily",
                     onClick = { onSelectMode(0) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_tab_daily")
+                    modifier = Modifier.weight(1f).testTag("panchang_tab_daily")
                 )
                 ModeSegmentButton(
                     selected = viewMode == 1,
                     icon = Icons.Default.CalendarMonth,
-                    label = if (isTelugu) "మాస పంచాంగం" else "Monthly Calendar",
+                    label = if (isTelugu) "మాసం" else "Monthly",
                     onClick = { onSelectMode(1) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_tab_monthly")
+                    modifier = Modifier.weight(1f).testTag("panchang_tab_monthly")
+                )
+                ModeSegmentButton(
+                    selected = viewMode == 2,
+                    icon = Icons.Default.CalendarMonth,
+                    label = if (isTelugu) "వార్షికం" else "Yearly",
+                    onClick = { onSelectMode(2) },
+                    modifier = Modifier.weight(1f).testTag("panchang_tab_yearly")
+                )
+                ModeSegmentButton(
+                    selected = viewMode == 3,
+                    icon = Icons.Default.ViewDay,
+                    label = if (isTelugu) "ఎజెండా" else "Agenda",
+                    onClick = { onSelectMode(3) },
+                    modifier = Modifier.weight(1f).testTag("panchang_tab_agenda")
                 )
             }
         }
@@ -260,23 +313,15 @@ private fun ModeSegmentButton(
         shape = RoundedCornerShape(11.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(vertical = 10.dp, horizontal = 4.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                fontSize = 12.5.sp,
+                fontSize = 11.5.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

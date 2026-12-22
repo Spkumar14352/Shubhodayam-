@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
@@ -181,6 +183,22 @@ fun MoreScreen(
     onPoojaTextSizeChange: (Float) -> Unit = {},
     onPoojaReadingModeChange: (Boolean) -> Unit = {},
     onUpdatePhase4BReminders: (com.example.data.repository.Phase4BReminderPreferences) -> Unit = {},
+    userPreferences: com.example.data.repository.UserPreferences = com.example.data.repository.UserPreferences(),
+    familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
+    reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
+    onSelectActiveFamilyProfile: (String) -> Unit = {},
+    onSaveFamilyProfile: (com.example.data.phase4c.FamilyProfile) -> Unit = {},
+    onDeleteFamilyProfile: (String) -> Unit = {},
+    onImportFamilyFromNumerology: () -> Int = { 0 },
+    onSavePersonalEvent: (com.example.data.phase4c.PersonalEvent) -> Unit = {},
+    onDeletePersonalEvent: (String) -> Unit = {},
+    onTogglePersonalEventEnabled: (String) -> Unit = {},
+    onClearAllLocalFamilyData: () -> Unit = {},
+    onToggleFestivalSubscription: (String) -> Unit = {},
+    onSetPersonalEventRemindersEnabled: (Boolean) -> Unit = {},
+    onSetShowUpcomingEventOnWidget: (Boolean) -> Unit = {},
+    onClearReminderHistory: () -> Unit = {},
+    onTriggerTestNotificationWithResult: (String) -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
@@ -240,6 +258,40 @@ fun MoreScreen(
                 onSelectDevotionalEntry(id)
             },
             onBack = onBack
+        )
+        MoreDestination.MY_FAMILY -> FamilyProfilesScreen(
+            language = language,
+            profiles = familyAndEventsState.profiles,
+            activeProfileId = familyAndEventsState.activeProfileId,
+            events = familyAndEventsState.events,
+            numerologyProfileCount = numerologyProfiles.size,
+            onBack = onBack,
+            onSelectActive = onSelectActiveFamilyProfile,
+            onSaveProfile = onSaveFamilyProfile,
+            onDeleteProfile = onDeleteFamilyProfile,
+            onImportFromNumerology = onImportFamilyFromNumerology,
+            onSaveEvent = onSavePersonalEvent,
+            onDeleteEvent = onDeletePersonalEvent,
+            onToggleEventEnabled = onTogglePersonalEventEnabled,
+            onClearAllLocalData = onClearAllLocalFamilyData
+        )
+        MoreDestination.REMINDERS -> ReminderCenterScreen(
+            language = language,
+            userPreferences = userPreferences,
+            phase4BReminders = poojaCompanionState.reminders,
+            reminderCenter = reminderCenterState,
+            personalEvents = familyAndEventsState.events,
+            onBack = onBack,
+            onSetGlobalNotifications = onNotificationsToggle,
+            onSetMorningEnabled = onMorningNotifToggle,
+            onSetRahuEnabled = onRahuReminderToggle,
+            onSetFestivalEveEnabled = onFestivalReminderToggle,
+            onUpdatePhase4BReminders = onUpdatePhase4BReminders,
+            onSetPersonalEventRemindersEnabled = onSetPersonalEventRemindersEnabled,
+            onSetShowUpcomingEventOnWidget = onSetShowUpcomingEventOnWidget,
+            onToggleFestivalSubscription = onToggleFestivalSubscription,
+            onTriggerTestNotification = onTriggerTestNotificationWithResult,
+            onClearHistory = onClearReminderHistory
         )
         MoreDestination.RADIO -> RadioScreen(
             language = language,
@@ -433,6 +485,32 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFF0E6E61),
                 iconTintDark = Color(0xFF6CE0CE),
                 testTag = "more_grid_vrathams"
+            ),
+            MoreFeatureTile(
+                id = "my_family",
+                destination = MoreDestination.MY_FAMILY,
+                titleTe = "నా కుటుంబం",
+                titleEn = "My Family",
+                keywords = "family profile birthday anniversary events local private",
+                icon = Icons.Default.People,
+                lightBg = Color(0xFFEAF7F1),
+                darkBg = Color(0xFF132721),
+                iconTintLight = Color(0xFF0E6E52),
+                iconTintDark = Color(0xFF6FE0BD),
+                testTag = "more_grid_my_family"
+            ),
+            MoreFeatureTile(
+                id = "reminders",
+                destination = MoreDestination.REMINDERS,
+                titleTe = "రిమైండర్లు",
+                titleEn = "Reminders",
+                keywords = "notifications alerts festival morning rahu personal event history",
+                icon = Icons.Default.NotificationsActive,
+                lightBg = Color(0xFFFFF5E6),
+                darkBg = Color(0xFF282014),
+                iconTintLight = Color(0xFFC06A12),
+                iconTintDark = Color(0xFFF5C15C),
+                testTag = "more_grid_reminders"
             ),
             MoreFeatureTile(
                 id = "radio",

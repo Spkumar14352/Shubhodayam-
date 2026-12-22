@@ -82,6 +82,8 @@ class PanchangWidgetProvider : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.widget_refresh_btn, manualRefreshIntent(context, appWidgetId))
 
         val prefs = UserPreferencesRepository(context).userPreferences.value
+        val showPrivateEvent = com.example.data.repository.ReminderCenterRepository(context)
+            .state.value.showUpcomingEventOnWidget
         val isTelugu = prefs.language == com.example.data.model.Language.TELUGU
         views.setTextViewText(R.id.widget_title, if (isTelugu) "నేటి పంచాంగం" else "Today's Panchang")
 
@@ -90,13 +92,14 @@ class PanchangWidgetProvider : AppWidgetProvider() {
             today = today,
             expectedLang = prefs.language.code,
             expectedCityId = prefs.selectedCity.id,
+            expectedShowPersonal = showPrivateEvent,
             forceRecompute = forceRecompute
         )
 
         if (day == null) {
             showFallbackMessage(views, isTelugu, today, if (isTelugu) prefs.selectedCity.nameTe else prefs.selectedCity.nameEn)
         } else {
-            showDay(views, day, isTelugu, today, if (isTelugu) prefs.selectedCity.nameTe else prefs.selectedCity.nameEn)
+            showDay(views, day, isTelugu, today, if (isTelugu) prefs.selectedCity.nameTe else prefs.selectedCity.nameEn, showPrivateEvent)
         }
         return views
     }
@@ -106,6 +109,7 @@ class PanchangWidgetProvider : AppWidgetProvider() {
         today: LocalDate,
         expectedLang: String,
         expectedCityId: String,
+        expectedShowPersonal: Boolean,
         forceRecompute: Boolean
     ): JSONObject? {
         val todayStr = today.toString()
@@ -113,7 +117,8 @@ class PanchangWidgetProvider : AppWidgetProvider() {
             val saved = readSaved(context)
             val savedMatchesPrefs = saved != null &&
                 saved.optString("lang") == expectedLang &&
-                (saved.optString("cityId").isBlank() || saved.optString("cityId") == expectedCityId)
+                (saved.optString("cityId").isBlank() || saved.optString("cityId") == expectedCityId) &&
+                saved.optBoolean("showPersonalEvent", false) == expectedShowPersonal
             if (savedMatchesPrefs) {
                 val cachedDay = pickDay(saved!!, todayStr)
                 if (cachedDay != null) return cachedDay
@@ -190,15 +195,22 @@ class PanchangWidgetProvider : AppWidgetProvider() {
         day: JSONObject,
         isTelugu: Boolean,
         today: LocalDate,
-        fallbackCityName: String
+        fallbackCityName: String,
+        allowPersonalEvent: Boolean
     ) {
         views.setViewVisibility(R.id.widget_rows, View.VISIBLE)
         views.setViewVisibility(R.id.widget_message, View.GONE)
         views.setTextViewText(R.id.widget_vaaram, day.optString("vaaram"))
 
         val dateDisplay = day.optString("dateDisplay").ifBlank { today.format(DATE_FORMAT) }
+        val maasam = day.optString("maasam")
         val cityName = day.optString("cityName").ifBlank { fallbackCityName }
-        views.setTextViewText(R.id.widget_date_city, "$dateDisplay • $cityName")
+        val subtitle = buildString {
+            append(dateDisplay)
+            if (maasam.isNotBlank()) append(" • $maasam")
+            append(" • $cityName")
+        }
+        views.setTextViewText(R.id.widget_date_city, subtitle)
 
         views.setTextViewText(R.id.widget_label_tithi, if (isTelugu) "తిథి" else "Tithi")
         views.setTextViewText(
@@ -223,11 +235,18 @@ class PanchangWidgetProvider : AppWidgetProvider() {
             if (isTelugu) "$sunrise • అస్తమయం $sunset" else "$sunrise • Sunset $sunset"
         )
 
-        val festival = day.optString("festival")
+        val festival = day.optString("festival").ifBlank { day.optString("upcomingFestival") }
         views.setTextViewText(R.id.widget_festival, festival)
         views.setViewVisibility(
             R.id.widget_festival,
             if (festival.isEmpty()) View.GONE else View.VISIBLE
+        )
+
+        val personalEvent = if (allowPersonalEvent) day.optString("personalEvent") else ""
+        views.setTextViewText(R.id.widget_personal_event, personalEvent)
+        views.setViewVisibility(
+            R.id.widget_personal_event,
+            if (personalEvent.isEmpty()) View.GONE else View.VISIBLE
         )
     }
 
