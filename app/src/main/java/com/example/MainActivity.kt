@@ -224,6 +224,13 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onOpenDevotionalEntry = { id ->
                                                 viewModel.openDevotionalEntry(id)
+                                            },
+                                            poojaCompanionState = uiState.poojaCompanionState,
+                                            onOpenPoojaEntry = { id, guided ->
+                                                viewModel.openPoojaEntry(id, guided)
+                                            },
+                                            onOpenVrathams = {
+                                                viewModel.openVrathams()
                                             }
                                         )
 
@@ -290,9 +297,14 @@ class MainActivity : ComponentActivity() {
                                             isPanditThinking = uiState.isPanditThinking,
                                             onNavigate = { dest -> viewModel.navigateToMoreDestination(dest) },
                                             onBack = {
-                                                val wasDevotional = uiState.moreDestination == MoreDestination.DEVOTIONAL
+                                                val wasSacred = uiState.moreDestination in setOf(
+                                                    MoreDestination.DEVOTIONAL,
+                                                    MoreDestination.POOJA,
+                                                    MoreDestination.VRATHAMS
+                                                )
+                                                val hasActiveGuidedSession = uiState.poojaCompanionState.activeSession != null
                                                 viewModel.navigateBackFromMore()
-                                                if (!wasDevotional) {
+                                                if (!wasSacred && !hasActiveGuidedSession) {
                                                     com.example.ads.AdsManager.recordActionAndMaybeShowInterstitial(
                                                         activity = this@MainActivity,
                                                         isRadioPlaying = uiState.radioPlayerState.isPlaying
@@ -347,7 +359,26 @@ class MainActivity : ComponentActivity() {
                                             onSeekAudioTo = { ms -> viewModel.seekAudioTo(ms) },
                                             onNextAudioTrack = { viewModel.nextAudioTrack() },
                                             onPreviousAudioTrack = { viewModel.previousAudioTrack() },
-                                            onSetAudioSleepTimer = { mins -> viewModel.setAudioSleepTimer(mins) }
+                                            onSetAudioSleepTimer = { mins -> viewModel.setAudioSleepTimer(mins) },
+                                            poojaCompanionState = uiState.poojaCompanionState,
+                                            selectedPoojaId = uiState.selectedPoojaId,
+                                            startPoojaInGuidedMode = uiState.startPoojaInGuidedMode,
+                                            onSelectPooja = { id, guided -> viewModel.openPoojaEntry(id, guided) },
+                                            onClosePooja = { viewModel.closePoojaEntry() },
+                                            onTogglePoojaFavorite = { id -> viewModel.togglePoojaFavorite(id) },
+                                            onToggleFestivalFavorite = { id -> viewModel.toggleFestivalFavorite(id) },
+                                            onToggleSamagri = { key, itemId -> viewModel.toggleSamagriItem(key, itemId) },
+                                            onSetAllSamagri = { key, ids, checked -> viewModel.setAllSamagriChecked(key, ids, checked) },
+                                            onAddCustomSamagri = { key, name, builtIn -> viewModel.addCustomSamagri(key, name, builtIn) },
+                                            onRemoveCustomSamagri = { key, itemId -> viewModel.removeCustomSamagri(key, itemId) },
+                                            onResetChecklist = { key -> viewModel.resetChecklist(key) },
+                                            onUpdatePoojaSession = { id, idx, completed, awake ->
+                                                viewModel.updateGuidedPoojaSession(id, idx, completed, awake)
+                                            },
+                                            onClearPoojaSession = { viewModel.clearGuidedPoojaSession() },
+                                            onPoojaTextSizeChange = { sp -> viewModel.setPoojaTextSize(sp) },
+                                            onPoojaReadingModeChange = { enabled -> viewModel.setPoojaReadingMode(enabled) },
+                                            onUpdatePhase4BReminders = { rem -> viewModel.updatePhase4BReminders(rem) }
                                         )
                                     }
 

@@ -41,6 +41,25 @@ enum class Deity(
     fun label(language: Language): String = if (language == Language.TELUGU) nameTe else nameEn
 }
 
+/** Classifies whether an entry provides a full traditional verse, an excerpt, or an original retelling. */
+enum class DevotionalTextType(val labelTe: String, val labelEn: String) {
+    COMPLETE_TEXT("పూర్తి పాఠం", "Complete Text"),
+    EXCERPT("సంగ్రహ శ్లోకం", "Excerpt"),
+    ORIGINAL_RETELLING("మూలాధారిత కథనం", "Original Retelling"),
+    UNAVAILABLE("అందుబాటులో లేదు", "Unavailable");
+
+    fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
+}
+
+/** Evidence-based review status replacing blanket verification dates. */
+enum class VerificationStatus(val labelTe: String, val labelEn: String) {
+    TRADITIONAL_SOURCE_REVIEWED("సాంప్రదాయ మూల సమీక్ష", "Traditional Source Reviewed"),
+    EDITORIAL_SUMMARY("సంపాదకీయ సారాంశం", "Editorial Summary"),
+    PENDING_REVIEW("సమీక్షలో ఉంది", "Pending Review");
+
+    fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
+}
+
 /**
  * Metadata for optional authorized devotional audio.
  * Only HTTPS recordings with explicit licensing metadata may be marked [isAuthorized] = true.
@@ -55,12 +74,14 @@ data class DevotionalAudioMeta(
     val isAuthorized: Boolean = false
 ) {
     fun hasPlayableAuthorizedStream(): Boolean =
-        isAuthorized && !audioUrl.isNullOrBlank() && audioUrl.startsWith("https://", ignoreCase = true)
+        isAuthorized &&
+            !audioUrl.isNullOrBlank() &&
+            audioUrl.trim().startsWith("https://", ignoreCase = true)
 }
 
 /**
  * Versioned offline-first devotional content entry.
- * Schema mirrors future read-only Supabase remote catalog synchronization without requiring cloud calls today.
+ * Backward-compatible stable IDs preserve existing favorites and reading history.
  */
 data class DevotionalEntry(
     val id: String,
@@ -76,8 +97,12 @@ data class DevotionalEntry(
     val contextTe: String,
     val contextEn: String,
     val sourceAttribution: String,
+    val sourceReference: String = "",
     val license: String = "Public Domain (Traditional Text)",
-    val lastVerifiedDate: String = "2026-12-22",
+    val textType: DevotionalTextType = DevotionalTextType.EXCERPT,
+    val verificationStatus: VerificationStatus = VerificationStatus.PENDING_REVIEW,
+    /** Set only when supporting source evidence has been explicitly recorded; null otherwise. */
+    val verifiedDate: String? = null,
     val keywords: List<String> = emptyList(),
     val relatedIds: List<String> = emptyList(),
     val audioMeta: DevotionalAudioMeta? = null

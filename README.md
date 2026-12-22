@@ -1,0 +1,39 @@
+# Shubhodayam (శుభోదయం)
+
+Native Android (Kotlin, Jetpack Compose, Material 3) Telugu spiritual, Panchangam, festival, and daily lifestyle companion (`com.spk.shubhodaya`).
+
+## Key Features
+
+- **Daily Panchangam & Muhurthams:** Tithi, Nakshatram, Yogam, Karanam, sunrise/sunset, Rahu Kalam, Yamagandam, Gulika Kalam, and location-aware calculations across Indian and international cities.
+- **Festival Calendar & Companion (Phase 4B):** Rolling 14-month lunar calendar powered by `FestivalCalendar` / `data/festivalRules.ts`, enriched with regional variations, preparation checklists, linked poojas and prayers, favorites, and shareable summaries.
+- **Pooja Vidhanam & Guided Mode (Phase 4B):** 14 offline household pooja guides across 5 categories, interactive **Samagri Checklist** (required/optional, custom items with duplicate protection, search, reset, Sharesheet export), and step-by-step **Guided Pooja Mode** (resume incomplete session, adjustable `14sp–28sp` font size, reading mode, optional `FLAG_KEEP_SCREEN_ON`, zero ads).
+- **Vrathams & Cultural Observances (Phase 4B):** 10 traditional observances presented strictly as cultural and spiritual information with explicit non-medical wellness disclaimers.
+- **Devotional Library & Audio (Phase 4A):** 23 offline bilingual entries across 8 categories and 10 deities with Unicode NFC Telugu/English search, favorites, history, daily devotional card, and shared Media3 audio playback infrastructure.
+- **Opt-In Local Reminders:** WorkManager-based notifications (daily prayer, festival preparation 2 days ahead, festival day, observances) defaulting to `false`, deduplicated per local date, with zero exact-alarm permissions.
+- **Live TV, Telugu Radio, News, Cricket, Horoscope & AI Vedic Pandit:** Existing Phase 1–3.1 features backed by Supabase Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`) with offline fallbacks, RLS policies, and JWT verification.
+- **Utilities & Cultural Tools:** Telugu Baby Names, Grahanam (Eclipses), Shubhalekha Invitation Maker, Greetings & Cards, Numerology, and Calculators.
+
+## Tech Stack & Configuration
+
+- **Application ID:** `com.spk.shubhodaya`
+- **SDK:** `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36.1`
+- **UI:** Jetpack Compose, Material Design 3, Temple Teal & Gold theme, Telugu (`te`) & English (`en`)
+- **Background & Media:** WorkManager, Media3 ExoPlayer, SharedPreferences (versioned local-only Phase 4A/4B storage)
+- **Backend:** Supabase (`vdumcpaxmdgjzmfxeplu`, Mumbai region, RLS + JWT Edge Functions)
+- **Ads:** Google AdMob (official test IDs strictly enforced in debug builds; ads suppressed during active devotional reading, pooja guidance, checklists, and audio playback)
+
+## Verification Commands
+
+```bash
+./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:testDebugUnitTest --no-daemon
+./gradlew :app:lintDebug --no-daemon
+node --test supabase/tests/backend_contracts.test.mjs
+```
+
+## Phase 4B Documentation
+
+- `docs/phase4b/IMPLEMENTATION_REPORT.md`
+- `docs/phase4b/QA_TEST_REPORT.md`
+- `docs/phase4b/CONTENT_SOURCE_REGISTER.md`
+- `docs/phase4b/KNOWN_LIMITATIONS.md`

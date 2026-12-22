@@ -30,12 +30,18 @@ class LocalNotificationScheduler(private val context: Context) {
         const val NOTIFICATION_MORNING_ID = 1001
         const val NOTIFICATION_RAHU_ID = 1002
         const val NOTIFICATION_FESTIVAL_ID = 1003
+        const val NOTIFICATION_DAILY_PRAYER_ID = 1004
+        const val NOTIFICATION_FESTIVAL_PREP_ID = 1005
+        const val NOTIFICATION_FESTIVAL_DAY_ID = 1006
+        const val NOTIFICATION_OBSERVANCE_ID = 1007
 
         const val EXTRA_NOTIFICATION_DEST = "extra_notification_destination"
         const val DEST_PANCHANG = "panchang"
         const val DEST_HOROSCOPE = "horoscope"
         const val DEST_FESTIVALS = "festivals"
         const val DEST_GRAHANAM = "grahanam"
+        const val DEST_POOJA = "pooja"
+        const val DEST_VRATHAMS = "vrathams"
     }
 
     init {
@@ -217,6 +223,25 @@ class LocalNotificationScheduler(private val context: Context) {
 
         safeNotify(NOTIFICATION_FESTIVAL_ID, notification)
         return true
+    }
+
+    fun showPhase4BSpiritualReminder(
+        notificationId: Int,
+        title: String,
+        body: String,
+        destination: String
+    ) {
+        val pendingIntent = openDestinationPendingIntent(destination, requestCode = notificationId)
+        val notification = NotificationCompat.Builder(context, CHANNEL_FESTIVALS_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        safeNotify(notificationId, notification)
     }
 
     fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData) {

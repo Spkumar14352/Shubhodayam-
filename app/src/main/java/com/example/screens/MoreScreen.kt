@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Star
@@ -163,6 +164,23 @@ fun MoreScreen(
     onNextAudioTrack: () -> Unit = {},
     onPreviousAudioTrack: () -> Unit = {},
     onSetAudioSleepTimer: (Int?) -> Unit = {},
+    poojaCompanionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
+    selectedPoojaId: String? = null,
+    startPoojaInGuidedMode: Boolean = false,
+    onSelectPooja: (String, Boolean) -> Unit = { _, _ -> },
+    onClosePooja: () -> Unit = {},
+    onTogglePoojaFavorite: (String) -> Unit = {},
+    onToggleFestivalFavorite: (String) -> Unit = {},
+    onToggleSamagri: (String, String) -> Unit = { _, _ -> },
+    onSetAllSamagri: (String, List<String>, Boolean) -> Unit = { _, _, _ -> },
+    onAddCustomSamagri: (String, String, List<com.example.data.pooja.SamagriItem>) -> Boolean = { _, _, _ -> false },
+    onRemoveCustomSamagri: (String, String) -> Unit = { _, _ -> },
+    onResetChecklist: (String) -> Unit = {},
+    onUpdatePoojaSession: (String, Int, Set<Int>, Boolean) -> Unit = { _, _, _, _ -> },
+    onClearPoojaSession: () -> Unit = {},
+    onPoojaTextSizeChange: (Float) -> Unit = {},
+    onPoojaReadingModeChange: (Boolean) -> Unit = {},
+    onUpdatePhase4BReminders: (com.example.data.repository.Phase4BReminderPreferences) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
@@ -182,6 +200,45 @@ fun MoreScreen(
             onNextTrack = onNextAudioTrack,
             onPreviousTrack = onPreviousAudioTrack,
             onSetSleepTimer = onSetAudioSleepTimer,
+            onBack = onBack
+        )
+        MoreDestination.POOJA -> PoojaVidhanamScreen(
+            language = language,
+            companionState = poojaCompanionState,
+            selectedPoojaId = selectedPoojaId,
+            startInGuidedMode = startPoojaInGuidedMode,
+            onSelectPooja = onSelectPooja,
+            onClosePooja = onClosePooja,
+            onToggleFavorite = onTogglePoojaFavorite,
+            onToggleSamagri = onToggleSamagri,
+            onSetAllSamagri = onSetAllSamagri,
+            onAddCustomSamagri = onAddCustomSamagri,
+            onRemoveCustomSamagri = onRemoveCustomSamagri,
+            onResetChecklist = onResetChecklist,
+            onUpdateSession = onUpdatePoojaSession,
+            onClearSession = onClearPoojaSession,
+            onTextSizeChange = onPoojaTextSizeChange,
+            onReadingModeChange = onPoojaReadingModeChange,
+            onUpdateReminders = onUpdatePhase4BReminders,
+            onOpenDevotionalEntry = { id ->
+                onNavigate(MoreDestination.DEVOTIONAL)
+                onSelectDevotionalEntry(id)
+            },
+            onOpenVrathams = { onNavigate(MoreDestination.VRATHAMS) },
+            onBack = onBack
+        )
+        MoreDestination.VRATHAMS -> VrathamLibraryScreen(
+            language = language,
+            reminders = poojaCompanionState.reminders,
+            onUpdateReminders = onUpdatePhase4BReminders,
+            onOpenPooja = { id ->
+                onNavigate(MoreDestination.POOJA)
+                onSelectPooja(id, false)
+            },
+            onOpenDevotional = { id ->
+                onNavigate(MoreDestination.DEVOTIONAL)
+                onSelectDevotionalEntry(id)
+            },
             onBack = onBack
         )
         MoreDestination.RADIO -> RadioScreen(
@@ -223,6 +280,18 @@ fun MoreScreen(
         MoreDestination.FESTIVALS -> FestivalsSubScreen(
             language = language,
             selectedCity = selectedCity,
+            companionState = poojaCompanionState,
+            onToggleFestivalFavorite = onToggleFestivalFavorite,
+            onToggleChecklistItem = onToggleSamagri,
+            onUpdateReminders = onUpdatePhase4BReminders,
+            onOpenPooja = { id ->
+                onNavigate(MoreDestination.POOJA)
+                onSelectPooja(id, false)
+            },
+            onOpenDevotional = { id ->
+                onNavigate(MoreDestination.DEVOTIONAL)
+                onSelectDevotionalEntry(id)
+            },
             onBack = onBack
         )
         MoreDestination.GREETINGS -> GreetingsScreen(
@@ -338,6 +407,32 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFF9C5D00),
                 iconTintDark = Color(0xFFF5C451),
                 testTag = "more_grid_devotional"
+            ),
+            MoreFeatureTile(
+                id = "pooja",
+                destination = MoreDestination.POOJA,
+                titleTe = "పూజా విధానం",
+                titleEn = "Pooja Vidhanam",
+                keywords = "pooja puja vidhanam samagri guided nitya ganesh shiva lakshmi deepa",
+                icon = Icons.Default.SelfImprovement,
+                lightBg = Color(0xFFFFF1E6),
+                darkBg = Color(0xFF261F18),
+                iconTintLight = Color(0xFFBF5A12),
+                iconTintDark = Color(0xFFF5B85C),
+                testTag = "more_grid_pooja"
+            ),
+            MoreFeatureTile(
+                id = "vrathams",
+                destination = MoreDestination.VRATHAMS,
+                titleTe = "వ్రతాలు & పర్వాలు",
+                titleEn = "Vrathams",
+                keywords = "vratham vrat ekadashi pradosham somavaram sankashti purnima amavasya",
+                icon = Icons.Default.Celebration,
+                lightBg = Color(0xFFEDF7F4),
+                darkBg = Color(0xFF142726),
+                iconTintLight = Color(0xFF0E6E61),
+                iconTintDark = Color(0xFF6CE0CE),
+                testTag = "more_grid_vrathams"
             ),
             MoreFeatureTile(
                 id = "radio",

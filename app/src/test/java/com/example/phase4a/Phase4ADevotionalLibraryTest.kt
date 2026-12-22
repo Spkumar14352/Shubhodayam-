@@ -246,4 +246,65 @@ class Phase4ADevotionalLibraryTest {
         assertTrue(stateEnd.hasPreviousTrack)
         assertNotNull(stateEnd.currentTrack)
     }
+
+    @Test
+    fun unicodeNfcSearchStripsZeroWidthCharactersAndHandlesNormalization() {
+        val rawQueryWithZeroWidth = "గణ\u200Bపతి\u200C"
+        val normalized = DevotionalCatalog.normalizeForSearch(rawQueryWithZeroWidth)
+        assertFalse(normalized.contains('\u200B'))
+        assertFalse(normalized.contains('\u200C'))
+        assertEquals("గణపతి", normalized)
+
+        val matches = DevotionalCatalog.search(query = "  Gayatri\u200B  ")
+        assertTrue(matches.any { it.titleEn.contains("Gayatri", ignoreCase = true) })
+    }
+
+    @Test
+    fun catalogEntriesUseEvidenceBasedAttributionAndTextType() {
+        for (entry in DevotionalCatalog.entries) {
+            assertNotNull("textType must be set for ${entry.id}", entry.textType)
+            assertNotNull("verificationStatus must be set for ${entry.id}", entry.verificationStatus)
+            assertTrue("sourceAttribution must be populated for ${entry.id}", entry.sourceAttribution.isNotBlank())
+        }
+        assertEquals("1.1.0", DevotionalCatalog.CATALOG_VERSION)
+    }
+
+    @Test
+    fun audioMetadataValidationAuthorizedQueueAndSleepTimerHelpersWork() {
+        val valid = AudioTrackItem(
+            id = "ok",
+            titleTe = "ట్రాక్",
+            titleEn = "Track",
+            streamUrl = "https://cdn.example.com/ok.mp3",
+            isAuthorized = true,
+            performerOrSource = "Public Domain",
+            license = "CC0",
+            sourceUrl = "https://cdn.example.com/license"
+        )
+        assertTrue(valid.validateMetadata().isEmpty())
+
+        val badSource = valid.copy(sourceUrl = "http://insecure.example.com")
+        assertTrue(badSource.validateMetadata().isNotEmpty())
+
+        val builtQueue = AudioTrackItem.buildAuthorizedQueue(DevotionalCatalog.entries)
+        assertTrue(builtQueue.all { it.isValidPlayable() })
+
+        val now = 1_000_000L
+        val withTimer = RadioPlayerState(
+            currentTrack = valid,
+            audioMode = AudioPlaybackMode.DEVOTIONAL,
+            sleepTimerEndMs = now + 90_000L,
+            sleepTimerDurationMinutes = 5,
+            hasEnded = true
+        )
+        assertEquals(90_000L, withTimer.sleepTimerRemainingMs(now))
+        assertEquals(0L, withTimer.sleepTimerRemainingMs(now + 120_000L))
+        assertTrue(withTimer.hasEnded)
+
+        val cleared = withTimer.withoutSleepTimer()
+        assertEquals(null, cleared.sleepTimerEndMs)
+        assertEquals(null, cleared.sleepTimerDurationMinutes)
+        assertEquals(null, cleared.sleepTimerRemainingMs(now))
+    }
 }
+

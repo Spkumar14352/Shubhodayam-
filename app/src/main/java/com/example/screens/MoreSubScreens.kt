@@ -1257,8 +1257,30 @@ fun AiPanditSubScreen(
 fun FestivalsSubScreen(
     language: Language,
     selectedCity: City,
+    companionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
+    onToggleFestivalFavorite: (String) -> Unit = {},
+    onToggleChecklistItem: (String, String) -> Unit = { _, _ -> },
+    onUpdateReminders: (com.example.data.repository.Phase4BReminderPreferences) -> Unit = {},
+    onOpenPooja: (String) -> Unit = {},
+    onOpenDevotional: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
+    var selectedFestival by remember { mutableStateOf<FestivalCalendarItem?>(null) }
+    selectedFestival?.let { fest ->
+        FestivalDetailScreen(
+            festival = fest,
+            city = selectedCity,
+            language = language,
+            companionState = companionState,
+            onToggleFavorite = { onToggleFestivalFavorite(fest.baseId) },
+            onToggleChecklistItem = onToggleChecklistItem,
+            onUpdateReminders = onUpdateReminders,
+            onOpenPooja = onOpenPooja,
+            onOpenDevotional = onOpenDevotional,
+            onBack = { selectedFestival = null }
+        )
+        return
+    }
     BackHandler { onBack() }
 
     val context = LocalContext.current
@@ -1329,6 +1351,8 @@ fun FestivalsSubScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { selectedFestival = nextFestival }
                             .testTag("next_festival_countdown_card"),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -1543,7 +1567,12 @@ fun FestivalsSubScreen(
                 }
 
                 items(festivalsInMonth, key = { it.id }) { festival ->
-                    FestivalCardItem(festival = festival, language = language, isPast = false)
+                    FestivalCardItem(
+                        festival = festival,
+                        language = language,
+                        isPast = false,
+                        onClick = { selectedFestival = festival }
+                    )
                 }
             }
 
@@ -1590,7 +1619,12 @@ fun FestivalsSubScreen(
 
                 if (showPastFestivals) {
                     items(pastFestivals, key = { "past_${it.id}" }) { festival ->
-                        FestivalCardItem(festival = festival, language = language, isPast = true)
+                        FestivalCardItem(
+                            festival = festival,
+                            language = language,
+                            isPast = true,
+                            onClick = { selectedFestival = festival }
+                        )
                     }
                 }
             }
@@ -1602,7 +1636,8 @@ fun FestivalsSubScreen(
 private fun FestivalCardItem(
     festival: FestivalCalendarItem,
     language: Language,
-    isPast: Boolean = false
+    isPast: Boolean = false,
+    onClick: () -> Unit = {}
 ) {
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
@@ -1618,6 +1653,8 @@ private fun FestivalCardItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onClick() }
             .testTag("festival_card_${festival.id}"),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(

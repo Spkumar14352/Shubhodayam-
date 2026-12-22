@@ -22,6 +22,8 @@ enum class TabItem {
 enum class MoreDestination {
     NONE,
     DEVOTIONAL,
+    POOJA,
+    VRATHAMS,
     RADIO,
     CRICKET,
     HOROSCOPE,

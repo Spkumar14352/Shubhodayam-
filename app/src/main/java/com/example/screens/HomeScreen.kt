@@ -118,6 +118,9 @@ fun HomeScreen(
     devotionalFavoriteIds: Set<String> = emptySet(),
     onToggleDevotionalFavorite: (String) -> Unit = {},
     onOpenDevotionalEntry: (String) -> Unit = {},
+    poojaCompanionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
+    onOpenPoojaEntry: (String, Boolean) -> Unit = { _, _ -> },
+    onOpenVrathams: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -190,6 +193,22 @@ fun HomeScreen(
                 onToggleFavorite = { onToggleDevotionalFavorite(dailyDevotional.id) },
                 onReadFull = { onOpenDevotionalEntry(dailyDevotional.id) },
                 onExploreLibrary = { onNavigateMore(MoreDestination.DEVOTIONAL) }
+            )
+        }
+
+        // 4c. Today's Pooja Companion Card (weekday suggestion, resume incomplete session, Vrathams link, ad-free)
+        item {
+            val upcomingObsLabel = upcomingFestival?.let { fest ->
+                if (language == Language.TELUGU) "రాబోయేది: ${fest.nameTe}" else "Upcoming: ${fest.nameEn}"
+            }
+            com.example.components.HomePoojaCompanionCard(
+                today = today,
+                language = language,
+                companionState = poojaCompanionState,
+                onOpenPooja = onOpenPoojaEntry,
+                onOpenPoojaHub = { onNavigateMore(MoreDestination.POOJA) },
+                onOpenVrathams = onOpenVrathams,
+                upcomingObservanceLabel = upcomingObsLabel
             )
         }
 

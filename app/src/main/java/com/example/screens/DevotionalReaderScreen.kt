@@ -427,8 +427,11 @@ fun DevotionalReaderScreen(
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            val textType = DevotionalCatalog.textTypeFor(entry)
+                            val verStatus = DevotionalCatalog.verificationStatusFor(entry)
+                            val verifiedSuffix = entry.verifiedDate?.let { " • $it" }.orEmpty()
                             Text(
-                                text = "${entry.license} • Verified ${entry.lastVerifiedDate}",
+                                text = "${textType.label(language)} • ${entry.license} • ${verStatus.label(language)}$verifiedSuffix",
                                 fontFamily = RobotoFontFamily,
                                 fontSize = 10.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -552,18 +555,34 @@ private fun DevotionalAudioCard(
                     lineHeight = 18.sp
                 )
             } else {
-                val track = AudioTrackItem(
+                val authorizedQueue = remember(entry.id) {
+                    AudioTrackItem.buildAuthorizedQueue(DevotionalCatalog.entries)
+                }
+                val track = authorizedQueue.firstOrNull { it.id == entry.id } ?: AudioTrackItem(
                     id = entry.id,
                     titleTe = entry.titleTe,
                     titleEn = entry.titleEn,
                     subtitleTe = entry.deity.nameTe,
                     subtitleEn = entry.deity.nameEn,
-                    streamUrl = audioMeta.audioUrl,
+                    streamUrl = audioMeta.audioUrl.trim(),
+                    performerOrSource = audioMeta.performerOrSource.orEmpty(),
+                    license = audioMeta.license,
+                    sourceUrl = audioMeta.sourceUrl,
                     isSeekable = audioMeta.isSeekable,
                     isAuthorized = true
                 )
                 val isCurrentTrack = playerState.audioMode == AudioPlaybackMode.DEVOTIONAL &&
                     playerState.currentTrack?.id == entry.id
+                val remainingMs = if (isCurrentTrack) playerState.sleepTimerRemainingMs() else null
+
+                if (audioMeta.performerOrSource?.isNotBlank() == true) {
+                    Text(
+                        text = "${audioMeta.performerOrSource} • ${audioMeta.license}",
+                        fontFamily = RobotoFontFamily,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -575,17 +594,25 @@ private fun DevotionalAudioCard(
                         enabled = isCurrentTrack && playerState.hasPreviousTrack,
                         modifier = Modifier.testTag("devotional_audio_prev_btn")
                     ) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous track")
+                        Icon(
+                            Icons.Default.SkipPrevious,
+                            contentDescription = if (isTelugu) "మునుపటి ట్రాక్" else "Previous track"
+                        )
                     }
                     IconButton(
                         onClick = {
-                            if (isCurrentTrack) onTogglePlay() else onPlayAudio(track, listOf(track))
+                            if (isCurrentTrack) onTogglePlay()
+                            else onPlayAudio(track, authorizedQueue.ifEmpty { listOf(track) })
                         },
                         modifier = Modifier.testTag("devotional_audio_play_btn")
                     ) {
                         Icon(
                             imageVector = if (isCurrentTrack && playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play or pause devotional audio",
+                            contentDescription = when {
+                                isCurrentTrack && playerState.isPlaying -> if (isTelugu) "పాజ్ చేయండి" else "Pause devotional audio"
+                                isCurrentTrack && playerState.hasEnded -> if (isTelugu) "మళ్లీ ప్లే చేయండి" else "Replay devotional audio"
+                                else -> if (isTelugu) "ప్లే చేయండి" else "Play devotional audio"
+                            },
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(32.dp)
                         )
@@ -595,8 +622,19 @@ private fun DevotionalAudioCard(
                         enabled = isCurrentTrack && playerState.hasNextTrack,
                         modifier = Modifier.testTag("devotional_audio_next_btn")
                     ) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Next track")
+                        Icon(
+                            Icons.Default.SkipNext,
+                            contentDescription = if (isTelugu) "తదుపరి ట్రాక్" else "Next track"
+                        )
                     }
+                }
+
+                if (isCurrentTrack && playerState.isLoading) {
+                    Text(
+                        text = if (isTelugu) "బఫరింగ్ అవుతోంది..." else "Buffering audio...",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
 
                 if (isCurrentTrack && playerState.isSeekable && playerState.durationMs > 0L) {
@@ -608,21 +646,48 @@ private fun DevotionalAudioCard(
                     )
                 }
 
+                if (remainingMs != null && remainingMs > 0L) {
+                    val mins = (remainingMs / 60_000L)
+                    val secs = ((remainingMs % 60_000L) / 1_000L)
+                    Text(
+                        text = if (isTelugu) {
+                            "స్లీప్ టైమర్: ${mins}ని ${secs}సె మిగిలి ఉన్నాయి"
+                        } else {
+                            String.format(java.util.Locale.US, "Sleep timer: %02d:%02d remaining", mins, secs)
+                        },
+                        fontSize = 11.sp,
+                        color = muhurtham.goldAccent,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("devotional_sleep_remaining")
+                    )
+                }
+
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Bedtime,
-                        contentDescription = null,
+                        contentDescription = if (isTelugu) "స్లీప్ టైమర్" else "Sleep timer",
                         tint = muhurtham.goldAccent,
                         modifier = Modifier
                             .padding(top = 12.dp)
                             .size(16.dp)
                     )
-                    listOf(null to (if (isTelugu) "ఆఫ్" else "Off"), 10 to "10m", 15 to "15m", 30 to "30m", 60 to "60m").forEach { (mins, label) ->
+                    listOf(
+                        null to (if (isTelugu) "ఆఫ్" else "Off"),
+                        10 to (if (isTelugu) "10 ని" else "10m"),
+                        15 to (if (isTelugu) "15 ని" else "15m"),
+                        30 to (if (isTelugu) "30 ని" else "30m"),
+                        60 to (if (isTelugu) "60 ని" else "60m")
+                    ).forEach { (mins, label) ->
+                        val isSelected = if (mins == null) {
+                            playerState.sleepTimerEndMs == null
+                        } else {
+                            playerState.sleepTimerDurationMinutes == mins && playerState.sleepTimerEndMs != null
+                        }
                         FilterChip(
-                            selected = (mins == null && playerState.sleepTimerEndMs == null),
+                            selected = isSelected,
                             onClick = { onSetSleepTimer(mins) },
                             label = { Text(label, fontSize = 11.sp) },
                             modifier = Modifier.testTag("devotional_sleep_${mins ?: "off"}")

@@ -68,6 +68,13 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
                 festivalEnabled = prefs.festivalReminderEnabled,
                 forceReplace = true
             )
+            val p4bReminders = com.example.data.repository.PoojaCompanionRepository(appContext).state.value.reminders
+            Phase4BReminderScheduler.syncSchedule(
+                context = appContext,
+                notificationsEnabled = prefs.notificationsEnabled,
+                reminders = p4bReminders,
+                forceReplace = true
+            )
             val eclipses = EclipseCalculator.upcoming(
                 Instant.now(),
                 prefs.selectedCity.latitude,

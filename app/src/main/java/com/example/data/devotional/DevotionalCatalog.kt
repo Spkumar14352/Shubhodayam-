@@ -12,7 +12,23 @@ import java.time.LocalDate
  * - Zero guaranteed supernatural, medical, or financial benefit claims.
  */
 object DevotionalCatalog {
-    const val CATALOG_VERSION = "1.0.0"
+    const val CATALOG_VERSION = "1.1.0"
+
+    private val ZERO_WIDTH_REGEX = Regex("[\\u200B-\\u200F\\uFEFF]")
+    private val MULTI_SPACE_REGEX = Regex("\\s+")
+
+    /**
+     * Unicode-normalized lowercase search helper for accurate Telugu & English matching.
+     * Applies NFC normalization and removes invisible zero-width joiners/markers.
+     */
+    fun normalizeForSearch(input: String): String {
+        val nfc = java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFC)
+        return nfc
+            .replace(ZERO_WIDTH_REGEX, "")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+            .lowercase(java.util.Locale.ROOT)
+    }
 
     val entries: List<DevotionalEntry> = listOf(
         // 1. Slokas
@@ -404,6 +420,51 @@ object DevotionalCatalog {
 
     fun getById(id: String): DevotionalEntry? = entriesById[id]
 
+    /** Returns classification metadata distinguishing complete verses, excerpts, and retellings. */
+    fun textTypeFor(entry: DevotionalEntry): DevotionalTextType = when {
+        entry.category == DevotionalCategory.STORIES -> DevotionalTextType.ORIGINAL_RETELLING
+        entry.sourceAttribution.contains("Original Retelling", ignoreCase = true) ->
+            DevotionalTextType.ORIGINAL_RETELLING
+        entry.id in COMPLETE_SHORT_SLOKA_IDS -> DevotionalTextType.COMPLETE_TEXT
+        else -> DevotionalTextType.EXCERPT
+    }
+
+    /** Evidence-based verification status for each catalog record. */
+    fun verificationStatusFor(entry: DevotionalEntry): VerificationStatus = when {
+        entry.category == DevotionalCategory.STORIES -> VerificationStatus.EDITORIAL_SUMMARY
+        entry.id in SOURCE_REFERENCED_TRADITIONAL_IDS -> VerificationStatus.TRADITIONAL_SOURCE_REVIEWED
+        else -> VerificationStatus.PENDING_REVIEW
+    }
+
+    private val COMPLETE_SHORT_SLOKA_IDS = setOf(
+        "sloka_ganesha_shuklambaradharam",
+        "sloka_ganesha_vakratunda",
+        "sloka_guru_brahma",
+        "sloka_saraswati_namastubhyam",
+        "sloka_deepam_shubham",
+        "sloka_durga_sarvamangala",
+        "sloka_asato_ma",
+        "mantra_gayatri",
+        "mantra_mrityunjaya",
+        "mantra_shiva_panchakshara",
+        "mantra_vishnu_ashtakshara",
+        "harathi_karpura_gauram"
+    )
+
+    private val SOURCE_REFERENCED_TRADITIONAL_IDS = setOf(
+        "sloka_guru_brahma",
+        "sloka_lakshmi_namastestu",
+        "sloka_durga_sarvamangala",
+        "sloka_asato_ma",
+        "mantra_gayatri",
+        "mantra_mrityunjaya",
+        "mantra_shiva_panchakshara",
+        "mantra_vishnu_ashtakshara",
+        "suprabhatam_ramayana_kausalya",
+        "ashtottara_ganesha_dwadasa",
+        "harathi_karpura_gauram"
+    )
+
     /**
      * Deterministic offline daily devotional selection by date (zero network / Gemini calls).
      */
@@ -428,23 +489,23 @@ object DevotionalCatalog {
         } else {
             entries
         }
-        val normalized = query.trim().lowercase()
+        val normalized = normalizeForSearch(query)
         return base.filter { entry ->
             val matchesCategory = category == null || entry.category == category
             val matchesDeity = deity == null || entry.deity == deity
             val matchesFavorite = !favoritesOnly || favoriteIds.contains(entry.id)
             val matchesQuery = normalized.isEmpty() ||
-                entry.titleTe.lowercase().contains(normalized) ||
-                entry.titleEn.lowercase().contains(normalized) ||
-                entry.originalText.lowercase().contains(normalized) ||
-                entry.transliteration.lowercase().contains(normalized) ||
-                entry.meaningTe.lowercase().contains(normalized) ||
-                entry.meaningEn.lowercase().contains(normalized) ||
-                entry.deity.nameTe.lowercase().contains(normalized) ||
-                entry.deity.nameEn.lowercase().contains(normalized) ||
-                entry.category.titleTe.lowercase().contains(normalized) ||
-                entry.category.titleEn.lowercase().contains(normalized) ||
-                entry.keywords.any { it.lowercase().contains(normalized) }
+                normalizeForSearch(entry.titleTe).contains(normalized) ||
+                normalizeForSearch(entry.titleEn).contains(normalized) ||
+                normalizeForSearch(entry.originalText).contains(normalized) ||
+                normalizeForSearch(entry.transliteration).contains(normalized) ||
+                normalizeForSearch(entry.meaningTe).contains(normalized) ||
+                normalizeForSearch(entry.meaningEn).contains(normalized) ||
+                normalizeForSearch(entry.deity.nameTe).contains(normalized) ||
+                normalizeForSearch(entry.deity.nameEn).contains(normalized) ||
+                normalizeForSearch(entry.category.titleTe).contains(normalized) ||
+                normalizeForSearch(entry.category.titleEn).contains(normalized) ||
+                entry.keywords.any { normalizeForSearch(it).contains(normalized) }
             matchesCategory && matchesDeity && matchesFavorite && matchesQuery
         }
     }
@@ -469,12 +530,12 @@ object DevotionalCatalog {
             if (e.meaningTe.isBlank() || e.meaningEn.isBlank()) errors.add("Missing bilingual meaning: ${e.id}")
             if (e.sourceAttribution.isBlank()) errors.add("Missing sourceAttribution: ${e.id}")
             if (e.license.isBlank()) errors.add("Missing license: ${e.id}")
-            if (e.lastVerifiedDate.isBlank()) errors.add("Missing lastVerifiedDate: ${e.id}")
             e.relatedIds.forEach { rel ->
                 if (!entriesById.containsKey(rel)) errors.add("Broken relatedId '$rel' in ${e.id}")
+                if (rel == e.id) errors.add("Self-referential relatedId in ${e.id}")
             }
             e.audioMeta?.audioUrl?.let { url ->
-                if (!url.startsWith("https://", ignoreCase = true)) {
+                if (!url.trim().startsWith("https://", ignoreCase = true)) {
                     errors.add("Non-HTTPS audio URL in ${e.id}")
                 }
                 if (e.audioMeta.isAuthorized.not()) {

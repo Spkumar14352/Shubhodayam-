@@ -84,7 +84,10 @@ data class MainUiState(
     val isShareSheetVisible: Boolean = false,
     val shareTargetDate: LocalDate = LocalDate.now(),
     val devotionalUserState: com.example.data.repository.DevotionalUserState = com.example.data.repository.DevotionalUserState(),
-    val selectedDevotionalId: String? = null
+    val selectedDevotionalId: String? = null,
+    val poojaCompanionState: com.example.data.repository.PoojaCompanionState = com.example.data.repository.PoojaCompanionState(),
+    val selectedPoojaId: String? = null,
+    val startPoojaInGuidedMode: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -94,6 +97,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = UserPreferencesRepository(application)
     private val devotionalRepository = com.example.data.repository.DevotionalPreferencesRepository(application)
+    private val poojaRepository = com.example.data.repository.PoojaCompanionRepository(application)
     private val radioRepository = RadioRepository()
     private val radioPlayerManager = RadioPlayerManager(application)
     private val newsRepository = com.example.data.repository.NewsRepository(application)
@@ -143,6 +147,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.value = _uiState.value.copy(devotionalUserState = dState)
             }
         }
+
+        // Collect Phase 4B Pooja, Samagri, Session, and opt-in reminder state
+        viewModelScope.launch {
+            poojaRepository.state.collect { pState ->
+                _uiState.value = _uiState.value.copy(poojaCompanionState = pState)
+            }
+        }
+
+        observePhase4BReminders()
 
         // Load initial radio stations
         loadRadioStations("POPULAR")
@@ -255,6 +268,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observePhase4BReminders() {
+        viewModelScope.launch {
+            combine(
+                repository.userPreferences.map { it.notificationsEnabled }.distinctUntilChanged(),
+                poojaRepository.state.map { it.reminders }.distinctUntilChanged()
+            ) { notificationsEnabled, rem -> notificationsEnabled to rem }
+                .collectLatest { (notificationsEnabled, rem) ->
+                    com.example.services.Phase4BReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        reminders = rem
+                    )
+                }
+        }
+    }
+
     private fun initializeAiPandit() {
         val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI పండిట్‌ని. శుభ ముహూర్తాలు, పూజా విధానాలు, వ్రతాలు, తిథి నియమాలు లేదా మీ రాశిఫలాల గురించి ఏ సందేహం ఉన్నా నన్ను అడగవచ్చు. మీకు ఎలా సహాయపడగలను?"
         val initialMessageEn = "Namaste! I am your Shubhodaya AI Pandit. Feel free to ask about auspicious Muhurthams, puja procedures, fasting rules, or astrological insights. How may I assist you today?"
@@ -340,6 +369,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 selectTab(TabItem.MORE)
                 navigateToMoreDestination(MoreDestination.GRAHANAM)
             }
+            com.example.services.LocalNotificationScheduler.DEST_POOJA -> {
+                openPoojaHub()
+            }
+            com.example.services.LocalNotificationScheduler.DEST_VRATHAMS -> {
+                openVrathams()
+            }
         }
     }
 
@@ -357,7 +392,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun navigateBackFromMore() {
         _uiState.value = _uiState.value.copy(
             moreDestination = MoreDestination.NONE,
-            selectedDevotionalId = null
+            selectedDevotionalId = null,
+            selectedPoojaId = null,
+            startPoojaInGuidedMode = false
         )
     }
 
@@ -419,6 +456,95 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAudioSleepTimer(minutes: Int?) {
         radioPlayerManager.setSleepTimerMinutes(minutes)
+    }
+
+    // --- Pooja, Vratham & Festival Companion Methods (Phase 4B) ---
+    fun openPoojaHub() {
+        _uiState.value = _uiState.value.copy(
+            currentTab = TabItem.MORE,
+            moreDestination = MoreDestination.POOJA,
+            selectedPoojaId = null,
+            startPoojaInGuidedMode = false
+        )
+    }
+
+    fun openPoojaEntry(poojaId: String, guidedMode: Boolean = false) {
+        poojaRepository.recordPoojaViewed(poojaId)
+        _uiState.value = _uiState.value.copy(
+            currentTab = TabItem.MORE,
+            moreDestination = MoreDestination.POOJA,
+            selectedPoojaId = poojaId,
+            startPoojaInGuidedMode = guidedMode
+        )
+    }
+
+    fun closePoojaEntry() {
+        _uiState.value = _uiState.value.copy(
+            selectedPoojaId = null,
+            startPoojaInGuidedMode = false
+        )
+    }
+
+    fun openVrathams() {
+        _uiState.value = _uiState.value.copy(
+            currentTab = TabItem.MORE,
+            moreDestination = MoreDestination.VRATHAMS
+        )
+    }
+
+    fun togglePoojaFavorite(poojaId: String) {
+        poojaRepository.togglePoojaFavorite(poojaId)
+    }
+
+    fun toggleFestivalFavorite(baseId: String) {
+        poojaRepository.toggleFestivalFavorite(baseId)
+    }
+
+    fun toggleSamagriItem(checklistKey: String, itemId: String) {
+        poojaRepository.toggleSamagriItem(checklistKey, itemId)
+    }
+
+    fun setAllSamagriChecked(checklistKey: String, itemIds: List<String>, checked: Boolean) {
+        poojaRepository.setAllSamagriChecked(checklistKey, itemIds, checked)
+    }
+
+    fun addCustomSamagri(
+        checklistKey: String,
+        rawName: String,
+        builtInItems: List<com.example.data.pooja.SamagriItem>
+    ): Boolean = poojaRepository.addCustomSamagri(checklistKey, rawName, builtInItems)
+
+    fun removeCustomSamagri(checklistKey: String, itemId: String) {
+        poojaRepository.removeCustomSamagri(checklistKey, itemId)
+    }
+
+    fun resetChecklist(checklistKey: String) {
+        poojaRepository.resetChecklist(checklistKey)
+    }
+
+    fun updateGuidedPoojaSession(
+        poojaId: String,
+        stepIndex: Int,
+        completedSteps: Set<Int>,
+        keepScreenAwake: Boolean
+    ) {
+        poojaRepository.startOrUpdateSession(poojaId, stepIndex, completedSteps, keepScreenAwake)
+    }
+
+    fun clearGuidedPoojaSession() {
+        poojaRepository.clearSession()
+    }
+
+    fun setPoojaTextSize(sizeSp: Float) {
+        poojaRepository.setTextSizeSp(sizeSp)
+    }
+
+    fun setPoojaReadingMode(enabled: Boolean) {
+        poojaRepository.setReadingMode(enabled)
+    }
+
+    fun updatePhase4BReminders(updated: com.example.data.repository.Phase4BReminderPreferences) {
+        poojaRepository.updateReminders(updated)
     }
 
     fun setOnboardingStep(step: Int) {
