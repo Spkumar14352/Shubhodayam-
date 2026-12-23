@@ -228,17 +228,16 @@ class AiPanditService(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .build()
+            com.example.data.repository.BackendConfigValidator.createNoRedirectClient(
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 15L
+            )
         }
 
-        internal fun resolveHttpsProxy(raw: String): String? {
-            val trimmed = raw.trim()
-            if (trimmed.isEmpty() || trimmed.startsWith("MY_")) return null
-            return trimmed.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
-        }
+        internal fun resolveHttpsProxy(raw: String): String? =
+            com.example.data.repository.BackendConfigValidator
+                .validateFunctionUrl(raw, com.example.data.repository.BackendConfigValidator.PATH_AI_PROXY)
+                ?.toString()
 
         internal fun curatedFallback(query: String, isTe: Boolean, userRasi: Rasi): String {
             val q = query.lowercase()

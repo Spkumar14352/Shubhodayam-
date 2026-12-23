@@ -411,7 +411,7 @@ class RepositoryHardeningTest {
             context = context,
             client = forbidNetworkClient,
             apiKeyProvider = { "secret-cricket-key" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/cricket-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy" },
             authHeadersProvider = { null },
             isDebugBuild = false
         ).getCurrentMatches(forceRefresh = true)
@@ -420,7 +420,7 @@ class RepositoryHardeningTest {
         val missingSessionPandit = AiPanditService(
             client = forbidNetworkClient,
             apiKeyProvider = { "secret-gemini-key" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = { null },
             isDebugBuild = false
         ).ask("Test", Language.ENGLISH, RasiData.allRasis.first())
@@ -469,7 +469,7 @@ class RepositoryHardeningTest {
             context = context,
             client = proxyClient,
             apiKeyProvider = { "" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/cricket-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy" },
             authHeadersProvider = testAuth,
             isDebugBuild = false
         ).getCurrentMatches(forceRefresh = true)
@@ -478,7 +478,7 @@ class RepositoryHardeningTest {
         val panditRes = AiPanditService(
             client = proxyClient,
             apiKeyProvider = { "" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = testAuth,
             isDebugBuild = false
         ).ask("What is Ekadashi?", Language.ENGLISH, RasiData.allRasis.first())
@@ -487,7 +487,7 @@ class RepositoryHardeningTest {
         val babyRes = BabyNamesAiService(
             client = proxyClient,
             apiKeyProvider = { "" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = testAuth,
             isDebugBuild = false
         ).suggestNames("Ka", BabyGender.BOY, Language.ENGLISH)
@@ -496,7 +496,7 @@ class RepositoryHardeningTest {
         val greetingRes = GreetingAiService(
             client = proxyClient,
             apiKeyProvider = { "" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = testAuth,
             isDebugBuild = false
         ).generateGreetingMessage(
@@ -508,7 +508,7 @@ class RepositoryHardeningTest {
         val inviteRes = InvitationAiService(
             client = proxyClient,
             apiKeyProvider = { "" },
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = testAuth,
             isDebugBuild = false
         ).write(Invitation(occasion = Occasion.WEDDING, primaryName = "Rama"), telugu = false)
@@ -517,7 +517,7 @@ class RepositoryHardeningTest {
         assertEquals(5, capturedRequests.size)
         capturedRequests.forEach { req ->
             assertEquals("https", req.url.scheme)
-            assertEquals("example.supabase.co", req.url.host)
+            assertEquals("vdumcpaxmdgjzmfxeplu.supabase.co", req.url.host)
             assertNull("Proxy URL must not expose apikey query param", req.url.queryParameter("apikey"))
             assertNull("Proxy request must not send client-side x-goog-api-key", req.header("x-goog-api-key"))
             assertNull("Static x-app-client-token header must not be sent", req.header("x-app-client-token"))
@@ -577,8 +577,8 @@ class RepositoryHardeningTest {
         val provider = SupabaseSessionProvider(
             prefs = context.getSharedPreferences("shubhodaya_supabase_session", Context.MODE_PRIVATE),
             client = authClient,
-            supabaseUrlProvider = { "https://example.supabase.co" },
-            anonKeyProvider = { "public-anon-key" },
+            supabaseUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co" },
+            anonKeyProvider = { "sb_publishable_testkey_0123456789abcdef" },
             nowMs = { clockMs }
         )
         val first = provider.getAuthHeaders()

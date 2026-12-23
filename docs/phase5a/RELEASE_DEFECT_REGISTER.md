@@ -21,5 +21,5 @@ All Phase 5A mandatory release defects (`REL-001` through `REL-007`) are tracked
 | **BLK-001** | Signing | Production upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) not present in environment | Release Owner | **Open / Blocked** |
 | **BLK-002** | Device QA | Physical Android device QA (API 24–36, 16 KB page-size runtime, Doze/OEM battery, TalkBack, font scale 200%, dark mode) not executed | QA Owner | **Open / Pending** |
 | **BLK-003** | Backend | Live Supabase Edge Function & RLS verification on `vdumcpaxmdgjzmfxeplu` not executed | Backend Owner | **Open / Pending** |
-| **BLK-004** | Compliance | Hosted `PRIVACY_POLICY_URL`, public `SUPPORT_EMAIL`, and production AdMob IDs not configured | Product Owner | **Open / Pending** |
+| **BLK-004** | Compliance | Official `PRIVACY_POLICY_URL`/`TERMS_URL`/`SUPPORT_URL`/`DATA_DELETION_URL` (`https://shubhodayam.prodxstore.com/...`) & `prodxstoresupport@gmail.com` integrated in **Phase 5A.1**; web `data-deletion` sync, Data Safety form, and production AdMob IDs remain pending (see `docs/phase5a1/RELEASE_BLOCKER_REGISTER.md`) | Product Owner | **Partially Resolved / Pending Console** |
 | **BLK-005** | GIS Field Check | Field-surveyed entrance pins for 24 AP/TG temples pending | Content Owner | **Accepted with Caution Dialog** |

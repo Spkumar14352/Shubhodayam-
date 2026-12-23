@@ -182,10 +182,10 @@ class BabyNamesAiService(
         private const val PLACEHOLDER_KEY = "MY_GEMINI_API_KEY"
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(45, TimeUnit.SECONDS)
-                .build()
+            com.example.data.repository.BackendConfigValidator.createNoRedirectClient(
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 45L
+            )
         }
 
         internal fun parseNames(text: String): List<AiBabyName> {

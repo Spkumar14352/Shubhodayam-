@@ -18,17 +18,17 @@
 | **G7. Remote GitHub CI** | Push branch & confirm green Actions run | **PENDING** | Awaiting GitHub sync (`Spkumar14352/Shubhodayam-`) |
 | **G8. Live Supabase Verification** | Verify migrations, RLS, Edge Functions & 429 limits on `vdumcpaxmdgjzmfxeplu` | **PENDING** | Not executed (no live credentials in container) |
 | **G9. Physical Device QA** | Execute `DEVICE_QA_MATRIX.md` across API 24–36 & 16 KB runtime | **PENDING** | No device/emulator/ADB available in container |
-| **G10. Play Console & Privacy** | Host `PRIVACY_POLICY_URL`, set `SUPPORT_EMAIL`, production AdMob IDs, Data Safety, 12-tester closed test (if personal account) | **PENDING** | Owner actions in Play Console & web host |
+| **G10. Play Console & Privacy** | Production AdMob IDs, Data Safety, `data-deletion` web sync, 12-tester closed test (if personal account) | **PENDING** | Official URLs & `prodxstoresupport@gmail.com` wired in **Phase 5A.1**; see `docs/phase5a1/RELEASE_GATE_REPORT.md` |
 
 ---
 
 ## Clear Next Steps to Reach Production GO
 
-1. Push RC1 changes to `Spkumar14352/Shubhodayam-` and confirm `build-and-test` GitHub Actions job passes.
-2. Add production upload keystore & AdMob/privacy/support secrets in GitHub Actions; run the `release-candidate` workflow to produce signed `app-release.aab` + `app-release.apk` + `lintRelease` for manual review.
-3. Host the Privacy Policy URL, set `SUPPORT_EMAIL`, complete Play Console Data Safety & Content Rating forms, and run `app-ads.txt` for production AdMob.
-4. Execute live Supabase smoke tests on `vdumcpaxmdgjzmfxeplu`.
-5. Run `DEVICE_QA_MATRIX.md` on real Android devices (including 16 KB page-size runtime check) and complete closed testing (`12 testers × 14 days` if personal Play account) before manually promoting to Production.
+1. Push RC1 / Phase 5A.1 changes to `Spkumar14352/Shubhodayam-` and confirm `build-and-test` GitHub Actions job passes.
+2. Add production upload keystore & AdMob secrets in GitHub Actions; run the `release-candidate` workflow to produce signed `app-release.aab` + `app-release.apk` + `lintRelease` for manual review.
+3. Update `https://shubhodayam.prodxstore.com/data-deletion` to mirror the in-app + email deletion path, complete Play Console Data Safety & Content Rating forms, and publish `app-ads.txt` for production AdMob.
+4. Apply the Phase 5A.1 migration, deploy `live-status` & `delete-account`, and execute live Supabase smoke tests on `vdumcpaxmdgjzmfxeplu`.
+5. Run `DEVICE_QA_CHECKLIST.md` on real Android devices (including 16 KB page-size runtime check) and complete closed testing (`12 testers × 14 days` if personal Play account) before manually promoting to Production.
 
 **Confirmations:**
 - Google Play publishing was **NOT** executed.

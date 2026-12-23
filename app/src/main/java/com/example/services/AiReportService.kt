@@ -543,10 +543,10 @@ class AiReportService(
         private val CONTROL_CHARS_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(12, TimeUnit.SECONDS)
-                .build()
+            com.example.data.repository.BackendConfigValidator.createNoRedirectClient(
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 12L
+            )
         }
     }
 }

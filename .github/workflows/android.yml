@@ -90,6 +90,12 @@ jobs:
           LIVE_STATUS_URL: ${{ secrets.LIVE_STATUS_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/live-status' }}
           AI_PROXY_URL: ${{ secrets.AI_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy' }}
           CRICKET_PROXY_URL: ${{ secrets.CRICKET_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy' }}
+          DELETE_ACCOUNT_URL: ${{ secrets.DELETE_ACCOUNT_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account' }}
+          PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL || 'https://shubhodayam.prodxstore.com/privacy-policy' }}
+          TERMS_URL: ${{ secrets.TERMS_URL || 'https://shubhodayam.prodxstore.com/terms' }}
+          SUPPORT_URL: ${{ secrets.SUPPORT_URL || 'https://shubhodayam.prodxstore.com/support' }}
+          DATA_DELETION_URL: ${{ secrets.DATA_DELETION_URL || 'https://shubhodayam.prodxstore.com/data-deletion' }}
+          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'prodxstoresupport@gmail.com' }}
           REQUIRE_CONNECTED_BACKEND: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_connected_qa == true) || startsWith(github.ref, 'refs/heads/release/') }}
         run: |
           set -euo pipefail
@@ -99,11 +105,32 @@ jobs:
           fi
           ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
-      - name: Record Debug APK Checksum
+      - name: Record Debug APK Checksum & Secret-Free Build Manifest
+        env:
+          BUILD_KIND: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_connected_qa == true) || startsWith(github.ref, 'refs/heads/release/')) && 'connected-qa' || 'offline-capable-debug' }}
+          HAS_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY != '' && 'configured' || 'missing' }}
         run: |
           set -euo pipefail
-          ls -lh app/build/outputs/apk/debug/*.apk
-          sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          ls -lh "${APK_PATH}"
+          SHA256=$(sha256sum "${APK_PATH}" | awk '{print $1}')
+          BYTES=$(stat -c%s "${APK_PATH}")
+          echo "${SHA256}  ${APK_PATH}" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+          cat > app/build/outputs/apk/debug/build-manifest.json <<EOF
+          {
+            "appId": "com.spk.shubhodaya",
+            "versionName": "1.0.0-rc1",
+            "versionCode": 2,
+            "commitSha": "${GITHUB_SHA}",
+            "buildType": "debug",
+            "artifactProfile": "${BUILD_KIND}",
+            "supabaseProjectRef": "vdumcpaxmdgjzmfxeplu",
+            "supabaseKeyStatus": "${HAS_ANON_KEY}",
+            "apkBytes": ${BYTES},
+            "apkSha256": "${SHA256}"
+          }
+          EOF
+          cat app/build/outputs/apk/debug/build-manifest.json
 
       - name: Run Unit & Robolectric Tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
@@ -121,7 +148,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: shubhodaya-ci-reports
+          name: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_connected_qa == true) || startsWith(github.ref, 'refs/heads/release/')) && 'shubhodaya-connected-qa-apk' || 'shubhodaya-ci-reports' }}
           if-no-files-found: warn
           path: |
             app/build/reports/tests/testDebugUnitTest/
@@ -130,6 +157,7 @@ jobs:
             app/build/reports/debug-dependencies.txt
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/debug/SHA256SUMS.txt
+            app/build/outputs/apk/debug/build-manifest.json
           retention-days: 14
 
   release-candidate:
@@ -178,13 +206,17 @@ jobs:
           LIVE_STATUS_URL: ${{ secrets.LIVE_STATUS_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/live-status' }}
           AI_PROXY_URL: ${{ secrets.AI_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy' }}
           CRICKET_PROXY_URL: ${{ secrets.CRICKET_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy' }}
+          DELETE_ACCOUNT_URL: ${{ secrets.DELETE_ACCOUNT_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account' }}
           REQUIRE_CONNECTED_BACKEND: "true"
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_UNIT_ID: ${{ secrets.ADMOB_BANNER_UNIT_ID }}
           ADMOB_INTERSTITIAL_UNIT_ID: ${{ secrets.ADMOB_INTERSTITIAL_UNIT_ID }}
           ADMOB_NATIVE_UNIT_ID: ${{ secrets.ADMOB_NATIVE_UNIT_ID }}
-          PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL }}
-          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL }}
+          PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL || 'https://shubhodayam.prodxstore.com/privacy-policy' }}
+          TERMS_URL: ${{ secrets.TERMS_URL || 'https://shubhodayam.prodxstore.com/terms' }}
+          SUPPORT_URL: ${{ secrets.SUPPORT_URL || 'https://shubhodayam.prodxstore.com/support' }}
+          DATA_DELETION_URL: ${{ secrets.DATA_DELETION_URL || 'https://shubhodayam.prodxstore.com/data-deletion' }}
+          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'prodxstoresupport@gmail.com' }}
         run: |
           set -euo pipefail
           if [ -z "${KEYSTORE_B64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then

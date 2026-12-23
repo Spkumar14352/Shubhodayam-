@@ -170,7 +170,7 @@ class Phase3_1ReleaseCandidateTest {
         val service = AiReportService(
             prefs = prefs,
             client = client,
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = { ProxyAuthHeaders("jwt.token", "anon-key") },
             cipher = cipher,
             clockMs = { now },

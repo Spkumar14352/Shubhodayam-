@@ -193,7 +193,7 @@ class Phase3SecurityAndRegressionTest {
         val onlineService = AiReportService(
             prefs = prefs,
             client = onlineClient,
-            proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+            proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
             authHeadersProvider = { ProxyAuthHeaders("user.jwt.token", "public-anon") },
             cipher = FakeTestCipher()
         )
@@ -220,7 +220,7 @@ class Phase3SecurityAndRegressionTest {
             AiReportService(
                 prefs = prefs,
                 client = cancelClient,
-                proxyUrlProvider = { "https://example.supabase.co/functions/v1/ai-proxy" },
+                proxyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy" },
                 authHeadersProvider = { ProxyAuthHeaders("jwt", "anon") },
                 cipher = FakeTestCipher()
             ).submitReport(AiReportFeature.BABY_NAMES, AiReportReason.OFFENSIVE, "Name", "", Language.ENGLISH, false)

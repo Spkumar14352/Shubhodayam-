@@ -134,10 +134,9 @@ class MainActivity : ComponentActivity() {
         isLocalStartupReady = true
         startupCoordinator.markLocalReady()
 
+        // Notification permission is requested contextually when enabling reminders
+        // or completing onboarding — never inside onCreate where it could obscure the splash screen.
         com.example.ads.AdsManager.initializeAndRequestConsent(this)
-        if (prefsLoaded.hasCompletedOnboarding) {
-            requestNotificationPermissionIfNeeded()
-        }
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()

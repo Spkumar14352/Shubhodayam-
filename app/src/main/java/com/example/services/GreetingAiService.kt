@@ -260,10 +260,10 @@ class GreetingAiService(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .build()
+            com.example.data.repository.BackendConfigValidator.createNoRedirectClient(
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 15L
+            )
         }
     }
 }

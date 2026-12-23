@@ -105,3 +105,22 @@ test("live-status rechecks known live videos, preserves unavailable status, and 
   assert.match(src, /MAX_STALE_MS/);
 });
 
+test("delete-account derives identity from JWT, blocks cross-user deletion, and uses service_role-only migration", () => {
+  const fn = read("supabase/functions/delete-account/index.ts");
+  assert.match(fn, /authenticateRequest\(req\)/);
+  assert.match(fn, /Forbidden: cannot delete another user account/);
+  assert.match(fn, /body\.confirm !== true/);
+  assert.match(fn, /enforceRateAndQuota/);
+  assert.match(fn, /delete_user_account_data/);
+  assert.match(fn, /isAlreadyDeletedError/);
+  assert.match(fn, /auth\.admin\.deleteUser\(ctx\.userId\)/);
+
+  const m5a1 = read("supabase/migrations/20261223000000_phase5a1_account_deletion.sql");
+  assert.match(m5a1, /enable row level security/i);
+  assert.match(m5a1, /revoke all on table public\.account_deletion_audit from public, anon, authenticated/i);
+  assert.match(m5a1, /revoke all on function public\.delete_user_account_data\(uuid\) from public, anon, authenticated/i);
+  assert.match(m5a1, /grant execute on function public\.delete_user_account_data\(uuid\) to service_role/i);
+  assert.doesNotMatch(m5a1, /grant delete.*to\s+(anon|public|authenticated)/i);
+});
+
+

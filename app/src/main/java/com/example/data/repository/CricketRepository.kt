@@ -61,13 +61,14 @@ class CricketRepository(
 
     suspend fun getCurrentMatches(forceRefresh: Boolean = false): CricketResult = withContext(Dispatchers.IO) {
         requestMutex.withLock {
-            val rawProxyUrl = proxyUrlProvider().trim()
-            val proxyHttpUrl = rawProxyUrl
-                .takeIf { it.isNotEmpty() && !it.startsWith("MY_") }
-                ?.toHttpUrlOrNull()
-                ?.takeIf { it.isHttps }
-            if (rawProxyUrl.isNotEmpty() && !rawProxyUrl.startsWith("MY_") && proxyHttpUrl == null) {
-                runCatching { Log.w(TAG, "CRICKET_PROXY_URL must be HTTPS; ignoring it") }
+            val rawProxyUrl = proxyUrlProvider()
+            val proxyHttpUrl = BackendConfigValidator.validateFunctionUrl(
+                rawProxyUrl,
+                BackendConfigValidator.PATH_CRICKET_PROXY
+            )
+            val cleanedProxy = BackendConfigValidator.clean(rawProxyUrl)
+            if (cleanedProxy.isNotEmpty() && !BackendConfigValidator.isPlaceholder(cleanedProxy) && proxyHttpUrl == null) {
+                runCatching { Log.w(TAG, "CRICKET_PROXY_URL rejected: must be approved HTTPS Supabase endpoint") }
             }
 
             val rawKey = apiKeyProvider().trim()
@@ -332,10 +333,7 @@ class CricketRepository(
         private const val DEFAULT_ENDPOINT = "https://api.cricapi.com/v1/currentMatches"
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(12, TimeUnit.SECONDS)
-                .build()
+            BackendConfigValidator.createNoRedirectClient(connectTimeoutSec = 10L, readTimeoutSec = 12L)
         }
     }
 }

@@ -112,13 +112,15 @@ class LiveStatusRepository(
     private val nowMs: () -> Long = System::currentTimeMillis,
     isDebugBuild: Boolean = BuildConfig.DEBUG
 ) : LiveStatusSource {
-    private val serverHttpUrl: HttpUrl? = serverUrl.trim()
-        .takeIf { it.isNotEmpty() && !it.startsWith("MY_") }
-        ?.let { url ->
-            url.toHttpUrlOrNull()?.takeIf { it.isHttps }.also {
-                if (it == null) runCatching { Log.w(TAG, "LIVE_STATUS_URL must be HTTPS; ignoring it") }
-            }
+    private val serverHttpUrl: HttpUrl? = BackendConfigValidator.validateFunctionUrl(
+        serverUrl,
+        BackendConfigValidator.PATH_LIVE_STATUS
+    ).also {
+        val cleaned = BackendConfigValidator.clean(serverUrl)
+        if (cleaned.isNotEmpty() && !BackendConfigValidator.isPlaceholder(cleaned) && it == null) {
+            runCatching { Log.w(TAG, "LIVE_STATUS_URL rejected: must be approved HTTPS Supabase endpoint") }
         }
+    }
     private val key: String = if (isDebugBuild) {
         apiKey.trim().takeIf { it.isNotEmpty() && it != PLACEHOLDER_KEY }.orEmpty()
     } else {
@@ -261,10 +263,7 @@ class LiveStatusRepository(
         val CHANNEL_ID = Regex("UC[A-Za-z0-9_-]{22}")
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build()
+            BackendConfigValidator.createNoRedirectClient(connectTimeoutSec = 10L, readTimeoutSec = 20L)
         }
 
         internal fun parseIsoMillis(raw: String): Long? =

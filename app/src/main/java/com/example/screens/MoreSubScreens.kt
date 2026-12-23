@@ -1872,6 +1872,7 @@ fun SettingsSubScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showWidgetDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2399,6 +2400,14 @@ fun SettingsSubScreen(
                 }
             }
 
+            // Card 4: Official Privacy, Legal, Support & Account Deletion
+            item {
+                PrivacyAndDataCard(
+                    language = language,
+                    onOpenDeleteAccount = { showDeleteAccountDialog = true }
+                )
+            }
+
             // Footer Version
             item {
                 Column(
@@ -2582,6 +2591,28 @@ fun SettingsSubScreen(
                 TextButton(onClick = { showPrivacyDialog = false }) {
                     Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        OfficialLegalLinks.openHttpsUrl(context, OfficialLegalLinks.privacyPolicyUrl)
+                    }
+                ) {
+                    Text(
+                        if (isTelugu) "వెబ్‌సైట్‌లో చదవండి" else "Open Online",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        )
+    }
+
+    if (showDeleteAccountDialog) {
+        DeleteAccountAndDataDialog(
+            language = language,
+            onDismiss = { showDeleteAccountDialog = false },
+            onDataClearedMessage = { msg ->
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
             }
         )
     }
@@ -2646,6 +2677,29 @@ fun SettingsSubScreen(
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(
+                                onClick = { OfficialLegalLinks.openHttpsUrl(context, OfficialLegalLinks.supportUrl) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    if (isTelugu) "సపోర్ట్: shubhodayam.prodxstore.com/support"
+                                    else "Support: shubhodayam.prodxstore.com/support",
+                                    fontSize = 12.sp
+                                )
+                            }
+                            TextButton(
+                                onClick = { OfficialLegalLinks.openSupportEmail(context) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    OfficialLegalLinks.supportEmail,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                     }
                 }
             },

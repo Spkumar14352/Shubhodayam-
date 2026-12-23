@@ -87,7 +87,7 @@ class LiveStatusTest {
         assertEquals(LiveSource.YOUTUBE_API, LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey", isDebugBuild = true).source)
         assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "", apiKey = "AIzaKey", isDebugBuild = false).source)
         assertEquals(LiveSource.NONE, LiveStatusRepository(serverUrl = "http://insecure.example/live-status", apiKey = "", isDebugBuild = false).source)
-        assertEquals(LiveSource.SERVER, LiveStatusRepository(serverUrl = "https://x.supabase.co/functions/v1/live-status", apiKey = "AIzaKey", isDebugBuild = false).source)
+        assertEquals(LiveSource.SERVER, LiveStatusRepository(serverUrl = "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/live-status", apiKey = "AIzaKey", isDebugBuild = false).source)
     }
 
     @Test
@@ -97,7 +97,7 @@ class LiveStatusTest {
         assertNull(LiveStatusRepository(serverUrl = "", apiKey = "").fetchAll())
         assertNull(
             LiveStatusRepository(
-                serverUrl = "https://x.supabase.co/functions/v1/live-status",
+                serverUrl = "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/live-status",
                 apiKey = "",
                 authHeadersProvider = { null },
                 isDebugBuild = false

@@ -35,11 +35,28 @@ node --test supabase/tests/backend_contracts.test.mjs
 
 ## Backend Guidelines (Supabase)
 
-All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
+All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`, `delete-account`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
+
+## Phase 5A.1 Documentation — Connected QA, Backend Security & Production Readiness
+
+Latest verified Phase 5A.1 baseline (`1.0.0-rc1`, `versionCode = 2`): **45 suites / 235 Android tests passed**, **8/8 backend contract tests passed**, **0 lint errors / 127 warnings / 1 hint**, **33,586,192 bytes (32.03 MiB) debug APK** (`ef34d48c2c85cfcd3b79458c354329daa14860b3033d1aa350d27279a160b926`), **1 Activity (`.MainActivity`)**, **0 disallowed permissions**, **8/8 uncompressed `.so` entries**. Official website/legal links (`https://shubhodayam.prodxstore.com/...`) and `prodxstoresupport@gmail.com` are integrated in-app. Live Supabase deployment (`20261223000000_phase5a1_account_deletion.sql`, `live-status`, `delete-account`), live HTTP smoke tests, signed release artifacts, physical device QA, Play Console Data Safety, and remote GitHub CI remain **Pending / Not Executed** (`NO-GO` for public production until completed).
+
+- `docs/phase5a1/IMPLEMENTATION_REPORT.md`
+- `docs/phase5a1/BACKEND_CHANGE_SUMMARY.md`
+- `docs/phase5a1/DATABASE_MIGRATION_REPORT.md`
+- `docs/phase5a1/SECURITY_VERIFICATION.md`
+- `docs/phase5a1/ACCOUNT_DELETION_REPORT.md`
+- `docs/phase5a1/CONNECTED_QA_TEST_REPORT.md`
+- `docs/phase5a1/LIVE_TV_VERIFICATION.md`
+- `docs/phase5a1/DEVICE_QA_CHECKLIST.md`
+- `docs/phase5a1/PRIVACY_COMPLIANCE_REPORT.md`
+- `docs/phase5a1/APK_ARTIFACT_MANIFEST.json`
+- `docs/phase5a1/RELEASE_BLOCKER_REGISTER.md`
+- `docs/phase5a1/RELEASE_GATE_REPORT.md`
 
 ## Phase 5A RC1 & Addendum Documentation (`1.0.0-rc1`, `versionCode = 2`)
 
-Latest verified Phase 5A Addendum baseline (Live TV fix + Temple Sunrise splash): **44 suites / 226 Android tests passed**, **7/7 backend contract tests passed**, **0 lint errors / 123 warnings / 1 hint**, **33,586,192 bytes (32.03 MiB) debug APK** (`ecc0ad2f4c40...`), **1 Activity (`MainActivity`, zero duplicate splash)**, **0 disallowed permissions**, **0 hardcoded secrets**, **8/8 native `.so` entries uncompressed**. Note: `SUPABASE_ANON_KEY` is not set in the container (connected QA builds require the real publishable key via `.env` or CI Secrets with `REQUIRE_CONNECTED_BACKEND=true`). Live Supabase deployment, signed release artifacts, physical device QA, hosted privacy/support URLs, and remote GitHub CI remain **Pending / Not Executed** (`NO-GO` for public production until completed).
+Latest verified Phase 5A Addendum baseline (Live TV fix + Temple Sunrise splash): **44 suites / 226 Android tests passed**, **7/7 backend contract tests passed**, **0 lint errors / 123 warnings / 1 hint**, **33,586,192 bytes (32.03 MiB) debug APK** (`ecc0ad2f4c40...`), **1 Activity (`MainActivity`, zero duplicate splash)**, **0 disallowed permissions**, **0 hardcoded secrets**, **8/8 native `.so` entries uncompressed**. Note: `SUPABASE_ANON_KEY` is not set in the container (connected QA builds require the real publishable key via `.env` or CI Secrets with `REQUIRE_CONNECTED_BACKEND=true`). Live Supabase deployment, signed release artifacts, physical device QA, and remote GitHub CI remain **Pending / Not Executed** (`NO-GO` for public production until completed).
 
 - `docs/phase5a/ADDENDUM_LIVE_TV_AND_SPLASH.md`
 - `docs/phase5a/RC1_IMPLEMENTATION_REPORT.md`

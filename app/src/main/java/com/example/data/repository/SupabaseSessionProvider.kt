@@ -54,16 +54,14 @@ class SupabaseSessionProvider(
     private var cachedExpiresAtMs: Long = 0L
 
     fun isConfigured(): Boolean {
-        val baseUrl = resolveHttpsBaseUrl(supabaseUrlProvider()) ?: return false
-        val anonKey = anonKeyProvider().trim()
-        return baseUrl.isHttps && anonKey.isNotEmpty() && !anonKey.startsWith("MY_")
+        val baseUrl = BackendConfigValidator.validateSupabaseBaseUrl(supabaseUrlProvider()) ?: return false
+        val anonKey = BackendConfigValidator.validatePublicAnonKey(anonKeyProvider()) ?: return false
+        return baseUrl.isHttps && anonKey.isNotEmpty()
     }
 
     suspend fun getAuthHeaders(forceRefresh: Boolean = false): ProxyAuthHeaders? = withContext(Dispatchers.IO) {
-        val baseUrl = resolveHttpsBaseUrl(supabaseUrlProvider()) ?: return@withContext null
-        val anonKey = anonKeyProvider().trim().takeIf {
-            it.isNotEmpty() && !it.startsWith("MY_")
-        } ?: return@withContext null
+        val baseUrl = BackendConfigValidator.validateSupabaseBaseUrl(supabaseUrlProvider()) ?: return@withContext null
+        val anonKey = BackendConfigValidator.validatePublicAnonKey(anonKeyProvider()) ?: return@withContext null
 
         mutex.withLock {
             loadFromStorageIfNeeded()
@@ -145,6 +143,32 @@ class SupabaseSessionProvider(
             ?.apply()
     }
 
+    fun hasStoredSession(): Boolean {
+        loadFromStorageIfNeeded()
+        return !cachedAccessToken.isNullOrBlank() || !cachedRefreshToken.isNullOrBlank()
+    }
+
+    suspend fun revokeAndClearSession() = withContext(Dispatchers.IO) {
+        val baseUrl = BackendConfigValidator.validateSupabaseBaseUrl(supabaseUrlProvider())
+        val anonKey = BackendConfigValidator.validatePublicAnonKey(anonKeyProvider())
+        val token = mutex.withLock {
+            loadFromStorageIfNeeded()
+            cachedAccessToken
+        }
+        if (baseUrl != null && anonKey != null && !token.isNullOrBlank()) {
+            runCatching {
+                val req = Request.Builder()
+                    .url(baseUrl.newBuilder().addPathSegments("auth/v1/logout").build())
+                    .header("Authorization", "Bearer $token")
+                    .header("apikey", anonKey)
+                    .post("{}".toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { /* best effort server logout */ }
+            }
+        }
+        mutex.withLock { clearSession() }
+    }
+
     fun clearSession() {
         cachedAccessToken = null
         cachedRefreshToken = null
@@ -207,10 +231,7 @@ class SupabaseSessionProvider(
         private var sharedInstance: SupabaseSessionProvider? = null
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .build()
+            BackendConfigValidator.createNoRedirectClient(connectTimeoutSec = 10L, readTimeoutSec = 15L)
         }
 
         fun init(context: Context) {
@@ -223,17 +244,25 @@ class SupabaseSessionProvider(
         fun isDefaultConfigured(): Boolean =
             (sharedInstance ?: SupabaseSessionProvider()).isConfigured()
 
+        fun hasDefaultStoredSession(): Boolean =
+            (sharedInstance ?: SupabaseSessionProvider()).hasStoredSession()
+
         suspend fun defaultAuthHeaders(forceRefresh: Boolean = false): ProxyAuthHeaders? =
             (sharedInstance ?: SupabaseSessionProvider()).getAuthHeaders(forceRefresh)
+
+        suspend fun defaultRevokeAndClearSession() {
+            (sharedInstance ?: SupabaseSessionProvider()).revokeAndClearSession()
+        }
+
+        fun defaultClearSession() {
+            (sharedInstance ?: SupabaseSessionProvider()).clearSession()
+        }
 
         internal fun resetForTest() {
             sharedInstance = null
         }
 
-        internal fun resolveHttpsBaseUrl(raw: String): HttpUrl? {
-            val trimmed = raw.trim().trimEnd('/')
-            if (trimmed.isEmpty() || trimmed.startsWith("MY_")) return null
-            return trimmed.toHttpUrlOrNull()?.takeIf { it.isHttps }
-        }
+        internal fun resolveHttpsBaseUrl(raw: String): HttpUrl? =
+            BackendConfigValidator.validateSupabaseBaseUrl(raw)
     }
 }

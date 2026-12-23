@@ -154,10 +154,10 @@ class InvitationAiService(
         const val MAX_WORDS = 60
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(45, TimeUnit.SECONDS)
-                .build()
+            com.example.data.repository.BackendConfigValidator.createNoRedirectClient(
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 45L
+            )
         }
 
         /** Trims quotes and markdown and cuts to [max] words. */

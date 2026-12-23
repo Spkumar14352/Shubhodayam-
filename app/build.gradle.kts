@@ -1,3 +1,5 @@
+import java.net.URI
+import java.util.Base64
 import java.util.Properties
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
@@ -24,26 +26,130 @@ fun envOrProperty(name: String): String {
   return ""
 }
 
+val approvedSupabaseHost = "vdumcpaxmdgjzmfxeplu.supabase.co"
+val officialPrivacyPolicyUrl = "https://shubhodayam.prodxstore.com/privacy-policy"
+val officialTermsUrl = "https://shubhodayam.prodxstore.com/terms"
+val officialSupportUrl = "https://shubhodayam.prodxstore.com/support"
+val officialDataDeletionUrl = "https://shubhodayam.prodxstore.com/data-deletion"
+val officialSupportEmail = "prodxstoresupport@gmail.com"
+
 fun cleanConfigValue(raw: String): String =
   raw.trim().trim('"', '\'').trim()
 
 val uuidPlaceholderPattern =
   Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+val publishableKeyPattern = Regex("^sb_publishable_[A-Za-z0-9_-]{16,}$")
+val jwtShapePattern = Regex("^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$")
 
-fun resolveEndpointUrl(explicit: String, supabaseUrl: String, functionName: String): String {
-  val cleaned = cleanConfigValue(explicit)
-  val isPlaceholder = cleaned.isEmpty() ||
+fun isPlaceholderValue(raw: String): Boolean {
+  val cleaned = cleanConfigValue(raw)
+  return cleaned.isEmpty() ||
     cleaned.startsWith("MY_", ignoreCase = true) ||
     cleaned.startsWith("YOUR_", ignoreCase = true) ||
+    cleaned.startsWith("REPLACE_", ignoreCase = true) ||
     uuidPlaceholderPattern.matches(cleaned) ||
     (cleaned.startsWith("<") && cleaned.endsWith(">"))
-  return when {
-    isPlaceholder -> if (supabaseUrl.isNotEmpty()) "$supabaseUrl/functions/v1/$functionName" else ""
-    cleaned.startsWith("https://", ignoreCase = true) -> cleaned.trimEnd('/')
-    cleaned.startsWith("functions/", ignoreCase = true) || cleaned.startsWith("/functions/", ignoreCase = true) ->
-      if (supabaseUrl.isNotEmpty()) "$supabaseUrl/${cleaned.trimStart('/')}" else cleaned
-    else -> cleaned
+}
+
+fun parseApprovedHttpsOrigin(raw: String): String? {
+  val cleaned = cleanConfigValue(raw).trimEnd('/')
+  if (isPlaceholderValue(cleaned)) return null
+  val uri = runCatching { URI(cleaned) }.getOrNull() ?: return null
+  if (!"https".equals(uri.scheme, ignoreCase = true)) return null
+  if (uri.userInfo != null) return null
+  if (!approvedSupabaseHost.equals(uri.host, ignoreCase = true)) return null
+  if (uri.port != -1 && uri.port != 443) return null
+  if (!uri.rawPath.isNullOrEmpty() && uri.rawPath != "/") return null
+  if (uri.rawQuery != null || uri.rawFragment != null) return null
+  return "https://$approvedSupabaseHost"
+}
+
+fun resolveApprovedFunctionUrl(explicit: String, approvedBaseOrigin: String, expectedPath: String): String {
+  val cleaned = cleanConfigValue(explicit).trimEnd('/')
+  if (isPlaceholderValue(cleaned)) {
+    return if (approvedBaseOrigin.isNotEmpty()) "$approvedBaseOrigin$expectedPath" else ""
   }
+  val candidate = if (
+    cleaned.startsWith("functions/", ignoreCase = true) ||
+    cleaned.startsWith("/functions/", ignoreCase = true)
+  ) {
+    if (approvedBaseOrigin.isNotEmpty()) "$approvedBaseOrigin/${cleaned.trimStart('/')}" else cleaned
+  } else {
+    cleaned
+  }
+  val uri = runCatching { URI(candidate) }.getOrNull() ?: return candidate
+  return if (
+    "https".equals(uri.scheme, ignoreCase = true) &&
+    uri.userInfo == null &&
+    approvedSupabaseHost.equals(uri.host, ignoreCase = true) &&
+    (uri.port == -1 || uri.port == 443) &&
+    uri.rawPath == expectedPath &&
+    uri.rawQuery == null &&
+    uri.rawFragment == null
+  ) {
+    "https://$approvedSupabaseHost$expectedPath"
+  } else {
+    candidate
+  }
+}
+
+fun isValidApprovedFunctionUrl(url: String, expectedPath: String): Boolean {
+  val uri = runCatching { URI(url) }.getOrNull() ?: return false
+  return "https".equals(uri.scheme, ignoreCase = true) &&
+    uri.userInfo == null &&
+    approvedSupabaseHost.equals(uri.host, ignoreCase = true) &&
+    (uri.port == -1 || uri.port == 443) &&
+    uri.rawPath == expectedPath &&
+    uri.rawQuery == null &&
+    uri.rawFragment == null
+}
+
+fun isRejectedSecretKey(raw: String): Boolean {
+  val lower = cleanConfigValue(raw).lowercase()
+  if (
+    lower.startsWith("sb_secret_") ||
+    lower.startsWith("sk-") ||
+    lower.startsWith("sk_") ||
+    lower.startsWith("aizasy") ||
+    lower.startsWith("ghp_") ||
+    lower.startsWith("akia") ||
+    lower.contains("service_role") ||
+    lower.contains("private key")
+  ) return true
+  if (jwtShapePattern.matches(cleanConfigValue(raw))) {
+    val role = runCatching {
+      val payload = cleanConfigValue(raw).split('.')[1]
+      val json = String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+      Regex("\"role\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.getOrNull(1)?.lowercase()
+    }.getOrNull()
+    if (role == "service_role" || role == "admin" || role == "supabase_admin") return true
+  }
+  return false
+}
+
+fun isValidPublicSupabaseKey(raw: String): Boolean {
+  val cleaned = cleanConfigValue(raw)
+  if (isPlaceholderValue(cleaned) || isRejectedSecretKey(cleaned)) return false
+  if (publishableKeyPattern.matches(cleaned)) return true
+  if (jwtShapePattern.matches(cleaned)) {
+    val role = runCatching {
+      val payload = cleaned.split('.')[1]
+      val json = String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+      Regex("\"role\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.getOrNull(1)?.lowercase()
+    }.getOrNull()
+    return role == "anon"
+  }
+  return false
+}
+
+fun resolveLegalHttpsUrl(raw: String, fallback: String): String {
+  val cleaned = cleanConfigValue(raw)
+  if (isPlaceholderValue(cleaned)) return fallback
+  val uri = runCatching { URI(cleaned) }.getOrNull() ?: return fallback
+  if (!"https".equals(uri.scheme, ignoreCase = true) || uri.userInfo != null || uri.host.isNullOrBlank()) {
+    return fallback
+  }
+  return cleaned
 }
 
 fun quoteBuildConfig(value: String): String =
@@ -75,40 +181,65 @@ android {
     // Public HTTPS Supabase backend configuration.
     // Default endpoints derive cleanly from SUPABASE_URL when overrides are blank.
     // Private Gemini, Cricket, and YouTube API keys remain strictly on the backend and are NEVER shipped in release APKs.
-    val configuredSupabaseUrl = cleanConfigValue(envOrProperty("SUPABASE_URL")).trimEnd('/')
-    val configuredAnonKey = cleanConfigValue(envOrProperty("SUPABASE_ANON_KEY"))
-    val rawLiveStatusUrl = envOrProperty("LIVE_STATUS_URL")
-    val resolvedLiveStatusUrl = resolveEndpointUrl(rawLiveStatusUrl, configuredSupabaseUrl, "live-status")
-    val resolvedAiProxyUrl = resolveEndpointUrl(envOrProperty("AI_PROXY_URL"), configuredSupabaseUrl, "ai-proxy")
-    val resolvedCricketProxyUrl = resolveEndpointUrl(envOrProperty("CRICKET_PROXY_URL"), configuredSupabaseUrl, "cricket-proxy")
+    val rawSupabaseUrl = cleanConfigValue(envOrProperty("SUPABASE_URL")).trimEnd('/')
+    val approvedSupabaseOrigin = parseApprovedHttpsOrigin(rawSupabaseUrl).orEmpty()
+    val rawAnonKey = cleanConfigValue(envOrProperty("SUPABASE_ANON_KEY"))
+    check(!isRejectedSecretKey(rawAnonKey)) {
+      "SUPABASE_ANON_KEY must NOT be a secret or service-role key."
+    }
+
+    val resolvedLiveStatusUrl = resolveApprovedFunctionUrl(
+      envOrProperty("LIVE_STATUS_URL"), approvedSupabaseOrigin, "/functions/v1/live-status"
+    )
+    val resolvedAiProxyUrl = resolveApprovedFunctionUrl(
+      envOrProperty("AI_PROXY_URL"), approvedSupabaseOrigin, "/functions/v1/ai-proxy"
+    )
+    val resolvedCricketProxyUrl = resolveApprovedFunctionUrl(
+      envOrProperty("CRICKET_PROXY_URL"), approvedSupabaseOrigin, "/functions/v1/cricket-proxy"
+    )
+    val resolvedDeleteAccountUrl = resolveApprovedFunctionUrl(
+      envOrProperty("DELETE_ACCOUNT_URL"), approvedSupabaseOrigin, "/functions/v1/delete-account"
+    )
     val requireConnectedBackend = cleanConfigValue(envOrProperty("REQUIRE_CONNECTED_BACKEND")).equals("true", ignoreCase = true)
     if (requireConnectedBackend) {
-      check(configuredSupabaseUrl.startsWith("https://", ignoreCase = true)) {
-        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS SUPABASE_URL."
+      check(approvedSupabaseOrigin.isNotEmpty()) {
+        "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_URL to be https://$approvedSupabaseHost with no credentials, port, or path."
       }
-      check(configuredAnonKey.isNotEmpty() && !configuredAnonKey.startsWith("MY_", ignoreCase = true)) {
-        "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_ANON_KEY (public publishable/anon key)."
+      check(isValidPublicSupabaseKey(rawAnonKey)) {
+        "REQUIRE_CONNECTED_BACKEND=true requires a valid public Supabase publishable key or legacy anon JWT."
       }
-      check(resolvedLiveStatusUrl.startsWith("https://", ignoreCase = true)) {
-        val hint = when {
-          resolvedLiveStatusUrl.isEmpty() -> "empty"
-          resolvedLiveStatusUrl.startsWith("http://", ignoreCase = true) -> "http:// (must be https://)"
-          uuidPlaceholderPattern.matches(resolvedLiveStatusUrl) -> "UUID placeholder"
-          resolvedLiveStatusUrl.contains("://") -> "other URL scheme (${resolvedLiveStatusUrl.substringBefore("://")})"
-          resolvedLiveStatusUrl.contains("/") -> "path without https:// scheme (len=${resolvedLiveStatusUrl.length})"
-          else -> "non-URL value (len=${resolvedLiveStatusUrl.length}, hasDot=${resolvedLiveStatusUrl.contains('.')}, hasDash=${resolvedLiveStatusUrl.contains('-')})"
-        }
-        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS LIVE_STATUS_URL (got $hint)."
+      check(isValidApprovedFunctionUrl(resolvedAiProxyUrl, "/functions/v1/ai-proxy")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires a valid HTTPS AI_PROXY_URL on $approvedSupabaseHost/functions/v1/ai-proxy."
+      }
+      check(isValidApprovedFunctionUrl(resolvedCricketProxyUrl, "/functions/v1/cricket-proxy")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires a valid HTTPS CRICKET_PROXY_URL on $approvedSupabaseHost/functions/v1/cricket-proxy."
+      }
+      check(isValidApprovedFunctionUrl(resolvedLiveStatusUrl, "/functions/v1/live-status")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires a valid HTTPS LIVE_STATUS_URL on $approvedSupabaseHost/functions/v1/live-status."
       }
     }
 
-    buildConfigField("String", "SUPABASE_URL", quoteBuildConfig(configuredSupabaseUrl))
-    buildConfigField("String", "SUPABASE_ANON_KEY", quoteBuildConfig(configuredAnonKey))
-    buildConfigField("String", "LIVE_STATUS_URL", quoteBuildConfig(resolvedLiveStatusUrl))
-    buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(resolvedAiProxyUrl))
-    buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(resolvedCricketProxyUrl))
-    buildConfigField("String", "PRIVACY_POLICY_URL", quoteBuildConfig(envOrProperty("PRIVACY_POLICY_URL")))
-    buildConfigField("String", "SUPPORT_EMAIL", quoteBuildConfig(envOrProperty("SUPPORT_EMAIL")))
+    val safeAnonKey = if (isValidPublicSupabaseKey(rawAnonKey)) rawAnonKey else ""
+    val safePrivacyUrl = resolveLegalHttpsUrl(envOrProperty("PRIVACY_POLICY_URL"), officialPrivacyPolicyUrl)
+    val safeTermsUrl = resolveLegalHttpsUrl(envOrProperty("TERMS_URL"), officialTermsUrl)
+    val safeSupportUrl = resolveLegalHttpsUrl(envOrProperty("SUPPORT_URL"), officialSupportUrl)
+    val safeDataDeletionUrl = resolveLegalHttpsUrl(envOrProperty("DATA_DELETION_URL"), officialDataDeletionUrl)
+    val safeSupportEmail = cleanConfigValue(envOrProperty("SUPPORT_EMAIL")).let {
+      if (!isPlaceholderValue(it) && it.contains("@")) it else officialSupportEmail
+    }
+
+    buildConfigField("String", "SUPABASE_URL", quoteBuildConfig(approvedSupabaseOrigin))
+    buildConfigField("String", "SUPABASE_ANON_KEY", quoteBuildConfig(safeAnonKey))
+    buildConfigField("String", "LIVE_STATUS_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedLiveStatusUrl, "/functions/v1/live-status")) resolvedLiveStatusUrl else ""))
+    buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedAiProxyUrl, "/functions/v1/ai-proxy")) resolvedAiProxyUrl else ""))
+    buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedCricketProxyUrl, "/functions/v1/cricket-proxy")) resolvedCricketProxyUrl else ""))
+    buildConfigField("String", "DELETE_ACCOUNT_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedDeleteAccountUrl, "/functions/v1/delete-account")) resolvedDeleteAccountUrl else ""))
+    buildConfigField("String", "PRIVACY_POLICY_URL", quoteBuildConfig(safePrivacyUrl))
+    buildConfigField("String", "TERMS_URL", quoteBuildConfig(safeTermsUrl))
+    buildConfigField("String", "SUPPORT_URL", quoteBuildConfig(safeSupportUrl))
+    buildConfigField("String", "DATA_DELETION_URL", quoteBuildConfig(safeDataDeletionUrl))
+    buildConfigField("String", "SUPPORT_EMAIL", quoteBuildConfig(safeSupportEmail))
+    buildConfigField("boolean", "CONNECTED_BACKEND_REQUIRED", requireConnectedBackend.toString())
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -202,12 +333,16 @@ secrets {
       "LIVE_STATUS_URL",
       "AI_PROXY_URL",
       "CRICKET_PROXY_URL",
+      "DELETE_ACCOUNT_URL",
       "REQUIRE_CONNECTED_BACKEND",
       "ADMOB_APP_ID",
       "ADMOB_BANNER_UNIT_ID",
       "ADMOB_INTERSTITIAL_UNIT_ID",
       "ADMOB_NATIVE_UNIT_ID",
       "PRIVACY_POLICY_URL",
+      "TERMS_URL",
+      "SUPPORT_URL",
+      "DATA_DELETION_URL",
       "SUPPORT_EMAIL"
     )
   )
