@@ -67,21 +67,8 @@ jobs:
       - name: Verify Manifest Permissions & Static Secret Hygiene
         run: |
           set -euo pipefail
-          echo "Checking AndroidManifest.xml for disallowed broad permissions..."
-          if grep -E "READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|MANAGE_EXTERNAL_STORAGE|REQUEST_INSTALL_PACKAGES|READ_SMS|READ_CONTACTS|READ_CALL_LOG" app/src/main/AndroidManifest.xml; then
-            echo "::error::Disallowed broad/sensitive permission found in AndroidManifest.xml"
-            exit 1
-          fi
-          echo "Checking source files for hardcoded service-role / AI secret patterns..."
-          if grep -rnIE "service_role|SUPABASE_SERVICE_ROLE|AIzaSy[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|PRIVATE KEY-----" app/src/main/ --exclude-dir=build; then
-            echo "::error::Potential secret pattern detected in Android source code"
-            exit 1
-          fi
-          if grep -rnIE "AIzaSy[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|PRIVATE KEY-----" supabase/functions/; then
-            echo "::error::Potential hardcoded key pattern detected in Edge Functions"
-            exit 1
-          fi
-          echo "Static manifest and secret hygiene checks passed."
+          node --test .github/scripts/check_static_hygiene.test.mjs
+          node .github/scripts/check_static_hygiene.mjs
 
       - name: Build Debug APK
         env:
