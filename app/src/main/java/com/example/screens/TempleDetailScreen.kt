@@ -62,8 +62,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.devotional.DevotionalCatalog
 import com.example.data.model.City
 import com.example.data.model.Language
+import com.example.data.pooja.PoojaCatalog
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlan
 import com.example.data.temple.TempleCatalog
@@ -86,6 +88,8 @@ fun TempleDetailScreen(
     onAddToPlan: (String, String) -> Unit,
     onCreatePlanWithTemple: (String, String) -> Unit,
     onSelectNearbyTemple: (String) -> Unit,
+    onOpenDevotionalEntry: (String) -> Unit = {},
+    onOpenPoojaEntry: (String) -> Unit = {},
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -109,6 +113,12 @@ fun TempleDetailScreen(
         GeoDistanceEngine.bearingDegrees(referenceCity.latitude, referenceCity.longitude, temple.latitude, temple.longitude)
     }
     val nearby = remember(temple.id) { TempleCatalog.nearbyTemples(temple, limit = 5) }
+    val linkedDevotionals = remember(temple.id) {
+        temple.linkedDevotionalIds.mapNotNull { DevotionalCatalog.getById(it) }
+    }
+    val linkedPooja = remember(temple.id) {
+        temple.linkedPoojaId?.let { PoojaCatalog.getById(it) }
+    }
 
     Column(
         modifier = modifier
@@ -214,23 +224,25 @@ fun TempleDetailScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
                             )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                            ) {
-                                val distText = GeoDistanceEngine.formatDistance(distanceKm, language)
-                                val dirText = GeoDistanceEngine.cardinalDirection(bearing, language)
-                                val cityLabel = if (isTelugu) referenceCity.nameTe else referenceCity.nameEn
-                                Text(
-                                    text = if (isTelugu) {
-                                        "$cityLabel నుండి $distText ($dirText) • సరళ రేఖ దూరం"
-                                    } else {
-                                        "$distText ($dirText) from $cityLabel • Straight-line"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                            if (distanceKm != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                                ) {
+                                    val distText = GeoDistanceEngine.formatDistance(distanceKm, language)
+                                    val dirText = bearing?.let { GeoDistanceEngine.cardinalDirection(it, language) } ?: "—"
+                                    val cityLabel = if (isTelugu) referenceCity.nameTe else referenceCity.nameEn
+                                    Text(
+                                        text = if (isTelugu) {
+                                            "$cityLabel నుండి $distText ($dirText) • సరళ రేఖ దూరం"
+                                        } else {
+                                            "$distText ($dirText) from $cityLabel • Straight-line"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -415,15 +427,37 @@ fun TempleDetailScreen(
                             )
                         }
                         Text(
-                            text = "${temple.officialSourceName} • Reviewed ${temple.lastReviewedIso}",
+                            text = temple.officialSourceName + (temple.sourceVerifiedDateIso?.let { " • Source checked $it" } ?: " • Live verification pending"),
                             style = MaterialTheme.typography.bodySmall
                         )
-                        val coords = String.format(Locale.US, "%.4f°N, %.4f°E", temple.latitude, temple.longitude)
+                        val coords = if (temple.hasValidCoordinates()) {
+                            String.format(Locale.US, "%.4f°N, %.4f°E", temple.latitude, temple.longitude)
+                        } else {
+                            if (isTelugu) "అందుబాటులో లేదు" else "Unavailable"
+                        }
+                        val accuracyText = temple.coordinateAccuracy.label(language)
+                        val uncertaintySuffix = temple.uncertaintyMeters?.let { " (±${it}m est.)" }.orEmpty()
                         Text(
-                            text = "WGS-84: $coords",
+                            text = "WGS-84: $coords • $accuracyText$uncertaintySuffix",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            text = "${temple.locationVerificationStatus.label(language)} — ${temple.coordinateSource}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (temple.needsLocationCaution()) {
+                            Text(
+                                text = if (isTelugu) {
+                                    "గమనిక: ఇది సుమారు ప్రాంత/క్షేత్ర స్థానం. ప్రయాణానికి ముందు మ్యాప్ పిన్‌ను ధృవీకరించుకోండి."
+                                } else {
+                                    "Pin accuracy note: Approximate town/shrine reference. Confirm exact entrance pin in your maps app before traveling."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
                         OutlinedButton(
                             onClick = {
                                 TempleIntentsHelper.openOfficialSource(context, temple.officialSourceUrl, language, onShowMessage)
@@ -443,6 +477,64 @@ fun TempleDetailScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+
+            // Linked Devotional Prayers & Pooja Guide
+            if (linkedDevotionals.isNotEmpty() || linkedPooja != null) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isTelugu) "సంబంధిత శ్లోకాలు & పూజా విధానం" else "Related Prayers & Pooja Guide",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (linkedDevotionals.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    linkedDevotionals.forEach { dev ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier
+                                                .clickable { onOpenDevotionalEntry(dev.id) }
+                                                .testTag("temple_linked_devotional_${dev.id}")
+                                        ) {
+                                            Text(
+                                                text = if (isTelugu) dev.titleTe else dev.titleEn,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (linkedPooja != null) {
+                                OutlinedButton(
+                                    onClick = { onOpenPoojaEntry(linkedPooja.id) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("temple_linked_pooja_${linkedPooja.id}")
+                                ) {
+                                    Text(
+                                        if (isTelugu) "పూజా విధానం: ${linkedPooja.titleTe}"
+                                        else "Open Pooja Guide: ${linkedPooja.titleEn}"
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

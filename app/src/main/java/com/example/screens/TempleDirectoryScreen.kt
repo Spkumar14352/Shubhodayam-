@@ -64,6 +64,7 @@ import com.example.data.model.Language
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlan
 import com.example.data.temple.TempleCatalog
+import com.example.data.temple.TempleCategory
 import com.example.data.temple.TempleDeity
 import com.example.data.temple.TempleRadiusFilter
 import com.example.data.temple.TempleSortMode
@@ -83,6 +84,9 @@ fun TempleDirectoryScreen(
     onSaveNote: (String, String) -> Unit,
     onAddToPlan: (String, String) -> Unit,
     onCreatePlanWithTemple: (String, String) -> Unit,
+    onClearHistory: () -> Unit = {},
+    onOpenDevotionalEntry: (String) -> Unit = {},
+    onOpenPoojaEntry: (String) -> Unit = {},
     onOpenPlanner: () -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
@@ -105,6 +109,8 @@ fun TempleDirectoryScreen(
             onAddToPlan = onAddToPlan,
             onCreatePlanWithTemple = onCreatePlanWithTemple,
             onSelectNearbyTemple = { onSelectTemple(it) },
+            onOpenDevotionalEntry = onOpenDevotionalEntry,
+            onOpenPoojaEntry = onOpenPoojaEntry,
             onShowMessage = onShowMessage,
             modifier = modifier
         )
@@ -118,21 +124,31 @@ fun TempleDirectoryScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var stateFilter by remember { mutableStateOf<TempleState?>(null) }
+    var districtFilter by remember { mutableStateOf<String?>(null) }
     var deityFilter by remember { mutableStateOf<TempleDeity?>(null) }
+    var categoryFilter by remember { mutableStateOf<TempleCategory?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var visitedOnly by remember { mutableStateOf(false) }
     var radiusFilter by remember { mutableStateOf(TempleRadiusFilter.ALL) }
     var sortMode by remember { mutableStateOf(TempleSortMode.NEAREST) }
     var showCityPicker by remember { mutableStateOf(false) }
 
+    val availableDistricts = remember(stateFilter) { TempleCatalog.districts(stateFilter) }
+    val recentTemples = remember(userState.recentlyViewedIds) {
+        userState.recentlyViewedIds.mapNotNull { TempleCatalog.getById(it) }.take(8)
+    }
+
     val results = remember(
-        searchQuery, stateFilter, deityFilter, favoritesOnly, visitedOnly,
-        radiusFilter, sortMode, userState.favoriteIds, userState.visitedDatesByTempleId, referenceCity
+        searchQuery, stateFilter, districtFilter, deityFilter, categoryFilter,
+        favoritesOnly, visitedOnly, radiusFilter, sortMode,
+        userState.favoriteIds, userState.visitedDatesByTempleId, referenceCity
     ) {
         TempleCatalog.filterAndSort(
             query = searchQuery,
             stateFilter = stateFilter,
+            districtFilter = districtFilter,
             deityFilter = deityFilter,
+            categoryFilter = categoryFilter,
             favoritesOnly = favoritesOnly,
             visitedOnly = visitedOnly,
             radiusFilter = radiusFilter,
@@ -254,7 +270,7 @@ fun TempleDirectoryScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = {
-                        Text(if (isTelugu) "ఆలయం, జిల్లా లేదా దేవుని పేరు వెతకండి..." else "Search temple, district, town, or deity...")
+                        Text(if (isTelugu) "ఆలయం, జిల్లా, మారుపేరు లేదా దేవుడు..." else "Search temple, district, alias, or deity...")
                     },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
@@ -290,7 +306,10 @@ fun TempleDirectoryScreen(
                     item {
                         FilterChip(
                             selected = stateFilter == TempleState.ANDHRA_PRADESH,
-                            onClick = { stateFilter = if (stateFilter == TempleState.ANDHRA_PRADESH) null else TempleState.ANDHRA_PRADESH },
+                            onClick = {
+                                stateFilter = if (stateFilter == TempleState.ANDHRA_PRADESH) null else TempleState.ANDHRA_PRADESH
+                                districtFilter = null
+                            },
                             label = { Text(if (isTelugu) "ఆంధ్రప్రదేశ్" else "Andhra Pradesh") },
                             modifier = Modifier.testTag("temple_filter_ap")
                         )
@@ -298,7 +317,10 @@ fun TempleDirectoryScreen(
                     item {
                         FilterChip(
                             selected = stateFilter == TempleState.TELANGANA,
-                            onClick = { stateFilter = if (stateFilter == TempleState.TELANGANA) null else TempleState.TELANGANA },
+                            onClick = {
+                                stateFilter = if (stateFilter == TempleState.TELANGANA) null else TempleState.TELANGANA
+                                districtFilter = null
+                            },
                             label = { Text(if (isTelugu) "తెలంగాణ" else "Telangana") },
                             modifier = Modifier.testTag("temple_filter_ts")
                         )
@@ -360,6 +382,88 @@ fun TempleDirectoryScreen(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = categoryFilter == null,
+                            onClick = { categoryFilter = null },
+                            label = { Text(if (isTelugu) "అన్ని వర్గాలు" else "All Categories") },
+                            modifier = Modifier.testTag("temple_category_all")
+                        )
+                    }
+                    items(TempleCategory.entries) { cat ->
+                        FilterChip(
+                            selected = categoryFilter == cat,
+                            onClick = { categoryFilter = if (categoryFilter == cat) null else cat },
+                            label = { Text(cat.label(language)) },
+                            modifier = Modifier.testTag("temple_category_${cat.name.lowercase()}")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = districtFilter == null,
+                            onClick = { districtFilter = null },
+                            label = { Text(if (isTelugu) "అన్ని జిల్లాలు" else "All Districts") },
+                            modifier = Modifier.testTag("temple_district_all")
+                        )
+                    }
+                    items(availableDistricts) { dist ->
+                        FilterChip(
+                            selected = districtFilter == dist,
+                            onClick = { districtFilter = if (districtFilter == dist) null else dist },
+                            label = { Text(dist) }
+                        )
+                    }
+                }
+            }
+
+            // Recently Viewed History
+            if (recentTemples.isNotEmpty() && searchQuery.isBlank()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isTelugu) "ఇటీవల చూసిన ఆలయాలు" else "Recently Viewed",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = onClearHistory,
+                                modifier = Modifier.testTag("temple_clear_history_btn")
+                            ) {
+                                Text(if (isTelugu) "చరిత్ర తొలగించు" else "Clear History")
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(recentTemples, key = { "recent_${it.id}" }) { rt ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .clickable { onSelectTemple(rt.id) }
+                                        .testTag("recent_temple_${rt.id}")
+                                ) {
+                                    Text(
+                                        text = rt.name(language),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Results Count & Planner Quick Card
@@ -410,7 +514,9 @@ fun TempleDirectoryScreen(
                                 onClick = {
                                     searchQuery = ""
                                     stateFilter = null
+                                    districtFilter = null
                                     deityFilter = null
+                                    categoryFilter = null
                                     favoritesOnly = false
                                     visitedOnly = false
                                     radiusFilter = TempleRadiusFilter.ALL

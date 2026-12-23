@@ -11,6 +11,164 @@ import java.text.Normalizer
 object TempleCatalog {
     const val CATALOG_VERSION = "1.0.0"
 
+    private data class TempleEnrichment(
+        val altTe: List<String> = emptyList(),
+        val altEn: List<String> = emptyList(),
+        val coordSource: String = "Offline regional town/shrine reference (field check pending)",
+        val accuracy: CoordinateAccuracy = CoordinateAccuracy.APPROXIMATE_TOWN,
+        val locStatus: LocationVerificationStatus = LocationVerificationStatus.APPROXIMATE,
+        val uncertaintyMeters: Int? = 1500,
+        val devotionalIds: List<String> = emptyList(),
+        val poojaId: String? = null
+    )
+
+    private val enrichmentById: Map<String, TempleEnrichment> = mapOf(
+        "ap_tirumala_venkateswara" to TempleEnrichment(
+            altTe = listOf("తిరుపతి బాలాజీ", "వేంకటాచలం", "ఏడుకొండలవాడు"),
+            altEn = listOf("Tirupati Balaji", "TTD", "Venkatachalam", "Saptagiri"),
+            devotionalIds = listOf("stotram_venkateswara_dhyana", "suprabhatam_kausalya"),
+            poojaId = "pooja_venkateswara"
+        ),
+        "ap_srisailam_mallikarjuna" to TempleEnrichment(
+            altTe = listOf("శ్రీగిరి", "మల్లన్న"),
+            altEn = listOf("Srigiri", "Mallanna", "Bhramaramba"),
+            devotionalIds = listOf("mantra_shiva_panchakshara", "sloka_shiva_kshamapana"),
+            poojaId = "pooja_shiva"
+        ),
+        "ap_vijayawada_kanakadurga" to TempleEnrichment(
+            altTe = listOf("దుర్గమ్మ", "ఇంద్రకీలాద్రి"),
+            altEn = listOf("Durgamma", "Indrakeeladri", "Bezwada"),
+            devotionalIds = listOf("sloka_durga_sarvamangala"),
+            poojaId = "pooja_durga"
+        ),
+        "ap_simhachalam_narasimha" to TempleEnrichment(
+            altTe = listOf("అప్పన్న"),
+            altEn = listOf("Appanna", "Simhadri"),
+            devotionalIds = listOf("mantra_vishnu_narayana"),
+            poojaId = "pooja_vishnu"
+        ),
+        "ap_annavaram_satyanarayana" to TempleEnrichment(
+            altTe = listOf("సత్యదేవుడు", "రత్నగిరి"),
+            altEn = listOf("Satyadevudu", "Ratnagiri"),
+            devotionalIds = listOf("mantra_vishnu_narayana"),
+            poojaId = "pooja_satyanarayana"
+        ),
+        "ap_kanipakam_vinayaka" to TempleEnrichment(
+            altTe = listOf("కాణిపాకం వినాయకుడు"),
+            altEn = listOf("Varasiddhi Vinayaka", "Bahuda"),
+            devotionalIds = listOf("sloka_ganesha_vakratunda", "ashtottara_ganesha_dwadasa"),
+            poojaId = "pooja_ganesh"
+        ),
+        "ap_srikalahasti_shiva" to TempleEnrichment(
+            altTe = listOf("దక్షిణ కైలాసం", "వాయులింగం"),
+            altEn = listOf("Dakshina Kailasam", "Vayu Lingam"),
+            devotionalIds = listOf("mantra_shiva_panchakshara", "mantra_maha_mrityunjaya"),
+            poojaId = "pooja_shiva"
+        ),
+        "ap_ahobilam_narasimha" to TempleEnrichment(
+            altTe = listOf("నవ నరసింహులు", "అహోబిల క్షేత్రం"),
+            altEn = listOf("Nava Narasimha", "Upper Ahobilam", "Lower Ahobilam"),
+            devotionalIds = listOf("mantra_vishnu_narayana"),
+            poojaId = "pooja_vishnu"
+        ),
+        "ap_arassavalli_surya" to TempleEnrichment(
+            altTe = listOf("సూర్యదేవాలయం"),
+            altEn = listOf("Arasavalli Sun Temple"),
+            devotionalIds = listOf("mantra_gayatri"),
+            poojaId = "pooja_nitya"
+        ),
+        "ap_draksharamam_bhimeswara" to TempleEnrichment(
+            altTe = listOf("మాణిక్యాంబ", "పంచారామం"),
+            altEn = listOf("Manikyamba", "Draksharama"),
+            devotionalIds = listOf("mantra_shiva_panchakshara"),
+            poojaId = "pooja_shiva"
+        ),
+        "ap_lepakshi_veerabhadra" to TempleEnrichment(
+            altTe = listOf("వీరభద్ర ఆలయం"),
+            altEn = listOf("Hanging Pillar Temple", "Nandi Lepakshi"),
+            devotionalIds = listOf("sloka_shiva_kshamapana"),
+            poojaId = "pooja_shiva"
+        ),
+        "ap_mantralayam_raghavendra" to TempleEnrichment(
+            altTe = listOf("రాయరు", "రాఘవేంద్ర స్వామి"),
+            altEn = listOf("Rayaru", "SRS Matha"),
+            devotionalIds = listOf("sloka_guru_brahma"),
+            poojaId = "pooja_nitya"
+        ),
+        "ts_yadadri_narasimha" to TempleEnrichment(
+            altTe = listOf("యాదగిరిగుట్ట"),
+            altEn = listOf("Yadagirigutta", "Yadadri"),
+            devotionalIds = listOf("mantra_vishnu_narayana"),
+            poojaId = "pooja_vishnu"
+        ),
+        "ts_bhadrachalam_rama" to TempleEnrichment(
+            altTe = listOf("భద్రాద్రి రామయ్య"),
+            altEn = listOf("Bhadradri", "Ramayya"),
+            devotionalIds = listOf("suprabhatam_kausalya", "story_shabari_devotion"),
+            poojaId = "pooja_vishnu"
+        ),
+        "ts_vemulawada_rajarajeswara" to TempleEnrichment(
+            altTe = listOf("రాజన్న", "వేములవాడ"),
+            altEn = listOf("Rajanna", "Dakshina Kashi"),
+            devotionalIds = listOf("mantra_shiva_panchakshara"),
+            poojaId = "pooja_shiva"
+        ),
+        "ts_basara_saraswati" to TempleEnrichment(
+            altTe = listOf("బాసర సరస్వతి", "అక్షరాభ్యాసం"),
+            altEn = listOf("Basar", "Aksharabhyasam"),
+            devotionalIds = listOf("sloka_saraswati_namastubhyam"),
+            poojaId = "pooja_saraswati"
+        ),
+        "ts_alampur_jogulamba" to TempleEnrichment(
+            altTe = listOf("నవ బ్రహ్మ ఆలయాలు", "జోగులాంబ"),
+            altEn = listOf("Nava Brahma", "Jogulamba"),
+            devotionalIds = listOf("sloka_durga_sarvamangala"),
+            poojaId = "pooja_durga"
+        ),
+        "ts_warangal_bhadrakali" to TempleEnrichment(
+            altTe = listOf("వరంగల్ భద్రకాళి"),
+            altEn = listOf("Bhadrakali Warangal"),
+            devotionalIds = listOf("sloka_durga_sarvamangala"),
+            poojaId = "pooja_durga"
+        ),
+        "ts_warangal_ramappa" to TempleEnrichment(
+            altTe = listOf("రుద్రేశ్వర ఆలయం", "పాలంపేట"),
+            altEn = listOf("Rudreshwara Temple", "Palampet", "UNESCO"),
+            devotionalIds = listOf("mantra_shiva_panchakshara"),
+            poojaId = "pooja_shiva"
+        ),
+        "ts_kaleshwaram_mukteswara" to TempleEnrichment(
+            altTe = listOf("త్రిలింగ క్షేత్రం", "కాళేశ్వరం"),
+            altEn = listOf("Trilinga Kshetram", "Mukteswara"),
+            devotionalIds = listOf("mantra_shiva_panchakshara"),
+            poojaId = "pooja_shiva"
+        ),
+        "ts_kondagattu_anjaneya" to TempleEnrichment(
+            altTe = listOf("కొండగట్టు అంజన్న"),
+            altEn = listOf("Kondagattu Anjanna"),
+            devotionalIds = listOf("stotram_hanuman_buddhirbalam"),
+            poojaId = "pooja_hanuman"
+        ),
+        "ts_hyderabad_birla_mandir" to TempleEnrichment(
+            altTe = listOf("బిర్లా మందిర్", "నౌబత్ పహాడ్"),
+            altEn = listOf("Naubat Pahad", "Birla Mandir"),
+            devotionalIds = listOf("stotram_venkateswara_dhyana"),
+            poojaId = "pooja_venkateswara"
+        ),
+        "ts_hyderabad_chilkur_balaji" to TempleEnrichment(
+            altTe = listOf("వీసా బాలాజీ", "చిలుకూరు"),
+            altEn = listOf("Visa Balaji", "Chilkur"),
+            devotionalIds = listOf("stotram_venkateswara_dhyana"),
+            poojaId = "pooja_venkateswara"
+        ),
+        "ts_keesaragutta_ramalingeswara" to TempleEnrichment(
+            altTe = listOf("కీసరగుట్ట"),
+            altEn = listOf("Keesara", "Ramalingeswara"),
+            devotionalIds = listOf("mantra_shiva_panchakshara"),
+            poojaId = "pooja_shiva"
+        )
+    )
+
     val entries: List<TempleEntry> = listOf(
         // ==================== ANDHRA PRADESH (12) ====================
         TempleEntry(
@@ -543,7 +701,21 @@ object TempleCatalog {
             officialSourceName = "Telangana Endowments Department",
             officialSourceUrl = "https://endowments.telangana.gov.in/"
         )
-    )
+    ).map { base ->
+        val meta = enrichmentById[base.id]
+        if (meta == null) base else base.copy(
+            alternateNamesTe = meta.altTe,
+            alternateNamesEn = meta.altEn,
+            coordinateSource = meta.coordSource,
+            coordinateAccuracy = meta.accuracy,
+            locationVerificationStatus = meta.locStatus,
+            uncertaintyMeters = meta.uncertaintyMeters,
+            sourceVerifiedDateIso = null, // No live HTTP/field verification executed inside offline build container
+            lastReviewedIso = null,
+            linkedDevotionalIds = meta.devotionalIds,
+            linkedPoojaId = meta.poojaId
+        )
+    }
 
     private val byIdMap: Map<String, TempleEntry> = entries.associateBy { it.id }
 
@@ -551,13 +723,22 @@ object TempleCatalog {
 
     fun validIds(): Set<String> = byIdMap.keys
 
+    fun districts(stateFilter: TempleState? = null): List<String> =
+        entries
+            .filter { stateFilter == null || it.state == stateFilter }
+            .map { it.districtEn }
+            .distinct()
+            .sorted()
+
     fun normalizeQuery(text: String): String =
         Normalizer.normalize(text.trim(), Normalizer.Form.NFC).lowercase()
 
     fun filterAndSort(
         query: String = "",
         stateFilter: TempleState? = null,
+        districtFilter: String? = null,
         deityFilter: TempleDeity? = null,
+        categoryFilter: TempleCategory? = null,
         favoritesOnly: Boolean = false,
         visitedOnly: Boolean = false,
         radiusFilter: TempleRadiusFilter = TempleRadiusFilter.ALL,
@@ -568,11 +749,14 @@ object TempleCatalog {
         originLon: Double
     ): List<TempleWithDistance> {
         val norm = normalizeQuery(query)
+        val normDistrict = districtFilter?.trim()?.takeIf { it.isNotEmpty() }
         val ranked = GeoDistanceEngine.rankTemples(entries, originLat, originLon)
         val filtered = ranked.filter { item ->
             val t = item.temple
             val matchesState = stateFilter == null || t.state == stateFilter
+            val matchesDistrict = normDistrict == null || t.districtEn.equals(normDistrict, ignoreCase = true)
             val matchesDeity = deityFilter == null || t.deity == deityFilter
+            val matchesCategory = categoryFilter == null || categoryFilter in t.categories
             val matchesFav = !favoritesOnly || t.id in favoriteIds
             val matchesVisited = !visitedOnly || t.id in visitedIds
             val maxKm = radiusFilter.radiusKm
@@ -585,12 +769,15 @@ object TempleCatalog {
                 normalizeQuery(t.townEn).contains(norm) ||
                 normalizeQuery(t.townTe).contains(norm) ||
                 normalizeQuery(t.deity.labelEn).contains(norm) ||
-                normalizeQuery(t.deity.labelTe).contains(norm)
-            matchesState && matchesDeity && matchesFav && matchesVisited && matchesRadius && matchesQuery
+                normalizeQuery(t.deity.labelTe).contains(norm) ||
+                t.alternateNamesEn.any { normalizeQuery(it).contains(norm) } ||
+                t.alternateNamesTe.any { normalizeQuery(it).contains(norm) }
+            matchesState && matchesDistrict && matchesDeity && matchesCategory &&
+                matchesFav && matchesVisited && matchesRadius && matchesQuery
         }
         return when (sortMode) {
-            TempleSortMode.NEAREST -> filtered.sortedBy { it.distanceKm }
-            TempleSortMode.NAME -> filtered.sortedBy { it.temple.nameEn.lowercase() }
+            TempleSortMode.NEAREST -> filtered.sortedWith(compareBy<TempleWithDistance> { it.distanceKm }.thenBy { it.temple.id })
+            TempleSortMode.NAME -> filtered.sortedWith(compareBy<TempleWithDistance> { it.temple.nameEn.lowercase() }.thenBy { it.temple.id })
         }
     }
 
@@ -607,8 +794,12 @@ object TempleCatalog {
         }
         appendLine(temple.significance(language))
         appendLine()
-        appendLine(if (language == Language.TELUGU) "మ్యాప్: ${GeoDistanceEngine.buildMapPinWebUrl(temple)}" else "Map: ${GeoDistanceEngine.buildMapPinWebUrl(temple)}")
-        appendLine(if (language == Language.TELUGU) "అధికారిక మూలం: ${temple.officialSourceUrl}" else "Official Source: ${temple.officialSourceUrl}")
+        GeoDistanceEngine.buildMapPinWebUrl(temple)?.let { mapUrl ->
+            appendLine(if (language == Language.TELUGU) "మ్యాప్: $mapUrl" else "Map: $mapUrl")
+        }
+        if (GeoDistanceEngine.isValidHttpsUrl(temple.officialSourceUrl)) {
+            appendLine(if (language == Language.TELUGU) "అధికారిక మూలం: ${temple.officialSourceUrl}" else "Official Source: ${temple.officialSourceUrl}")
+        }
     }
 
     fun validateCatalog(): List<String> {
@@ -624,10 +815,14 @@ object TempleCatalog {
                 errors.add("Invalid coordinates on ${t.id}: (${t.latitude}, ${t.longitude})")
             }
             if (t.significanceTe.isBlank() || t.significanceEn.isBlank()) errors.add("Missing significance on ${t.id}")
-            if (t.officialSourceName.isBlank() || !t.officialSourceUrl.startsWith("https://")) {
+            if (t.officialSourceName.isBlank() || !GeoDistanceEngine.isValidHttpsUrl(t.officialSourceUrl)) {
                 errors.add("Invalid official source URL on ${t.id}: ${t.officialSourceUrl}")
             }
             if (t.categories.isEmpty()) errors.add("Missing categories on ${t.id}")
+            if (t.coordinateSource.isBlank()) errors.add("Missing coordinateSource on ${t.id}")
+            if (t.uncertaintyMeters != null && t.uncertaintyMeters <= 0) {
+                errors.add("Invalid uncertaintyMeters on ${t.id}: ${t.uncertaintyMeters}")
+            }
         }
         return errors
     }

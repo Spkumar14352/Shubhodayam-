@@ -50,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,9 +109,9 @@ fun PanchangScreen(
     modifier: Modifier = Modifier
 ) {
     // 0 = Daily, 1 = Monthly, 2 = Yearly, 3 = Agenda (rotation-safe)
-    var viewMode by rememberSaveable(initialViewMode) { mutableStateOf(initialViewMode) }
-    var selectedYear by rememberSaveable { mutableStateOf(selectedDate.year) }
-    var dragAccumulator by remember { mutableStateOf(0f) }
+    var viewMode by rememberSaveable(initialViewMode) { mutableIntStateOf(initialViewMode) }
+    var selectedYear by rememberSaveable { mutableIntStateOf(selectedDate.year) }
+    var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = modifier

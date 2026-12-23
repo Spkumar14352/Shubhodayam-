@@ -10,24 +10,41 @@ import com.example.data.temple.TempleEntry
 
 object TempleIntentsHelper {
     fun openMapPin(context: Context, temple: TempleEntry, language: Language, onError: (String) -> Unit) {
-        val geoIntent = Intent(Intent.ACTION_VIEW, GeoDistanceEngine.buildGeoUri(temple).toUri())
+        val geoUri = GeoDistanceEngine.buildGeoUri(temple)
+        val webUrl = GeoDistanceEngine.buildMapPinWebUrl(temple)
+        if (geoUri == null || webUrl == null) {
+            onError(
+                if (language == Language.TELUGU) "ఈ ఆలయానికి సరైన మ్యాప్ స్థానం అందుబాటులో లేదు."
+                else "Valid map coordinates are unavailable for this temple."
+            )
+            return
+        }
+        val geoIntent = Intent(Intent.ACTION_VIEW, geoUri.toUri())
         try {
             context.startActivity(geoIntent)
         } catch (_: ActivityNotFoundException) {
-            openExternalUrl(context, GeoDistanceEngine.buildMapPinWebUrl(temple), language, onError)
+            openExternalUrl(context, webUrl, language, onError)
         }
     }
 
     fun openDirections(context: Context, temple: TempleEntry, language: Language, onError: (String) -> Unit) {
-        openExternalUrl(context, GeoDistanceEngine.buildDirectionsWebUrl(temple), language, onError)
+        val webUrl = GeoDistanceEngine.buildDirectionsWebUrl(temple)
+        if (webUrl == null) {
+            onError(
+                if (language == Language.TELUGU) "ఈ ఆలయానికి సరైన మార్గ నిర్దేశాలు అందుబాటులో లేవు."
+                else "Valid coordinates are unavailable for directions to this temple."
+            )
+            return
+        }
+        openExternalUrl(context, webUrl, language, onError)
     }
 
     fun openOfficialSource(context: Context, url: String, language: Language, onError: (String) -> Unit) {
-        if (!url.startsWith("https://")) {
+        if (!GeoDistanceEngine.isValidHttpsUrl(url)) {
             onError(if (language == Language.TELUGU) "అధికారిక లింక్ అందుబాటులో లేదు." else "Official link is unavailable.")
             return
         }
-        openExternalUrl(context, url, language, onError)
+        openExternalUrl(context, url.trim(), language, onError)
     }
 
     private fun openExternalUrl(context: Context, url: String, language: Language, onError: (String) -> Unit) {

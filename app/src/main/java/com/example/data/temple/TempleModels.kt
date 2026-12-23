@@ -1,6 +1,7 @@
 package com.example.data.temple
 
 import com.example.data.model.Language
+import java.time.LocalDate
 import java.util.UUID
 
 enum class TempleState(val code: String, val labelTe: String, val labelEn: String) {
@@ -44,6 +45,22 @@ enum class VerificationStatus(val labelTe: String, val labelEn: String) {
     fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
 }
 
+enum class CoordinateAccuracy(val labelTe: String, val labelEn: String) {
+    EXACT_PIN("ఖచ్చితమైన స్థానం", "Exact Pin"),
+    APPROXIMATE_TOWN("సుమారు పట్టణ/క్షేత్ర స్థానం", "Approximate Town/Shrine"),
+    UNVERIFIED("నిర్ధారించబడలేదు", "Unverified");
+
+    fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
+}
+
+enum class LocationVerificationStatus(val labelTe: String, val labelEn: String) {
+    SOURCE_VERIFIED("మూలం నిర్ధారించబడింది", "Source Verified"),
+    APPROXIMATE("సుమారుగా గుర్తించబడింది", "Approximate (Field Check Pending)"),
+    UNVERIFIED("నిర్ధారించబడలేదు", "Unverified");
+
+    fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
+}
+
 data class TempleEntry(
     val id: String,
     val nameTe: String,
@@ -65,8 +82,19 @@ data class TempleEntry(
     val visitingGuidanceEn: String,
     val officialSourceName: String,
     val officialSourceUrl: String,
+    val alternateNamesTe: List<String> = emptyList(),
+    val alternateNamesEn: List<String> = emptyList(),
+    val verifiedAddressTe: String? = null,
+    val verifiedAddressEn: String? = null,
     val verificationStatus: VerificationStatus = VerificationStatus.OFFICIAL_SOURCE_LISTED,
-    val lastReviewedIso: String = "2026-12-22"
+    val coordinateSource: String = "Offline regional gazetteer reference",
+    val coordinateAccuracy: CoordinateAccuracy = CoordinateAccuracy.APPROXIMATE_TOWN,
+    val locationVerificationStatus: LocationVerificationStatus = LocationVerificationStatus.APPROXIMATE,
+    val uncertaintyMeters: Int? = 1500,
+    val sourceVerifiedDateIso: String? = null,
+    val lastReviewedIso: String? = null,
+    val linkedDevotionalIds: List<String> = emptyList(),
+    val linkedPoojaId: String? = null
 ) {
     fun name(language: Language): String = if (language == Language.TELUGU) nameTe else nameEn
     fun district(language: Language): String = if (language == Language.TELUGU) districtTe else districtEn
@@ -75,6 +103,9 @@ data class TempleEntry(
     fun significance(language: Language): String = if (language == Language.TELUGU) significanceTe else significanceEn
     fun festivals(language: Language): List<String> = if (language == Language.TELUGU) majorFestivalsTe else majorFestivalsEn
     fun visitingGuidance(language: Language): String = if (language == Language.TELUGU) visitingGuidanceTe else visitingGuidanceEn
+    fun hasValidCoordinates(): Boolean = GeoDistanceEngine.isValidCoordinate(latitude, longitude)
+    fun needsLocationCaution(): Boolean = locationVerificationStatus != LocationVerificationStatus.SOURCE_VERIFIED ||
+        coordinateAccuracy != CoordinateAccuracy.EXACT_PIN
 }
 
 enum class TempleSortMode(val labelTe: String, val labelEn: String) {
@@ -115,14 +146,18 @@ data class PilgrimagePlan(
     val createdAtMs: Long = System.currentTimeMillis()
 ) {
     fun isValid(): Boolean = id.isNotBlank() && title.trim().isNotEmpty()
+    fun parsedTargetDate(): LocalDate? = targetDateIso?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        runCatching { LocalDate.parse(it) }.getOrNull()
+    }
     val visitedCount: Int get() = stops.count { it.isVisited }
 }
 
 data class TempleUserState(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val favoriteIds: Set<String> = emptySet(),
     val visitedDatesByTempleId: Map<String, String> = emptyMap(),
-    val notesByTempleId: Map<String, String> = emptyMap()
+    val notesByTempleId: Map<String, String> = emptyMap(),
+    val recentlyViewedIds: List<String> = emptyList()
 ) {
     fun isFavorite(templeId: String): Boolean = templeId in favoriteIds
     fun isVisited(templeId: String): Boolean = templeId in visitedDatesByTempleId

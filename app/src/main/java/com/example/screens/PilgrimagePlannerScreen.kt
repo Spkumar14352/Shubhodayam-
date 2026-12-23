@@ -59,8 +59,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material3.Checkbox
 import com.example.data.model.City
 import com.example.data.model.Language
+import com.example.data.repository.PilgrimagePlannerRepository
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlannerState
 import com.example.data.temple.TempleCatalog
@@ -80,7 +83,8 @@ fun PilgrimagePlannerScreen(
     onToggleStopVisited: (String, String) -> Unit,
     onOptimizeOrder: (String, Double, Double) -> Unit,
     onOpenTempleDetail: (String) -> Unit,
-    onFormatShareText: (com.example.data.temple.PilgrimagePlan) -> String,
+    onAddPlanReminder: (String) -> Unit = {},
+    onFormatShareText: (com.example.data.temple.PilgrimagePlan, Boolean) -> String = { _, _ -> "" },
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -95,6 +99,8 @@ fun PilgrimagePlannerScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddStopDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var shareIncludeNotes by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var newDate by remember { mutableStateOf("") }
     var newNotes by remember { mutableStateOf("") }
@@ -240,8 +246,8 @@ fun PilgrimagePlannerScreen(
                                 }
                                 IconButton(
                                     onClick = {
-                                        val shareBody = onFormatShareText(activePlan)
-                                        TempleIntentsHelper.shareText(context, shareBody, activePlan.title, language, onShowMessage)
+                                        shareIncludeNotes = false
+                                        showShareDialog = true
                                     },
                                     modifier = Modifier.testTag("planner_share_btn")
                                 ) {
@@ -307,11 +313,23 @@ fun PilgrimagePlannerScreen(
                                     Text(if (isTelugu) "క్రమం సర్దు" else "Optimize")
                                 }
                             }
+                            if (activePlan.parsedTargetDate() != null) {
+                                OutlinedButton(
+                                    onClick = { onAddPlanReminder(activePlan.id) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("planner_add_reminder_btn")
+                                ) {
+                                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (isTelugu) "యాత్ర రిమైండర్ జోడించు" else "Add Visit Reminder to Calendar")
+                                }
+                            }
                             Text(
                                 text = if (isTelugu) {
-                                    "గమనిక: ఇది సరళ రేఖ (Haversine) క్రమ సూచన మాత్రమే; రోడ్డు మార్గ దూరాలు మరియు ట్రాఫిక్ వేరుగా ఉంటాయి."
+                                    "గమనిక: ఇది గ్రీడీ సరళ రేఖ (Haversine) క్రమ సూచన మాత్రమే; రోడ్డు మార్గ దూరాలు మరియు ట్రాఫిక్ వేరుగా ఉంటాయి."
                                 } else {
-                                    "Note: Straight-line (Haversine) ordering suggestion only; actual road routes and traffic vary."
+                                    "Note: Greedy straight-line (Haversine) ordering heuristic only — not an optimal road route."
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
@@ -334,7 +352,7 @@ fun PilgrimagePlannerScreen(
                         val temple = lookup[stop.templeId] ?: return@itemsIndexed
                         val prevLat = if (idx == 0) selectedCity.latitude else (lookup[activePlan.stops[idx - 1].templeId]?.latitude ?: selectedCity.latitude)
                         val prevLon = if (idx == 0) selectedCity.longitude else (lookup[activePlan.stops[idx - 1].templeId]?.longitude ?: selectedCity.longitude)
-                        val legKm = GeoDistanceEngine.haversineKm(prevLat, prevLon, temple.latitude, temple.longitude)
+                        val legKm = GeoDistanceEngine.haversineKm(prevLat, prevLon, temple.latitude, temple.longitude) ?: 0.0
 
                         Card(
                             shape = RoundedCornerShape(14.dp),
@@ -434,27 +452,35 @@ fun PilgrimagePlannerScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("planner_title_input")
                     )
+                    val trimmedDate = newDate.trim()
+                    val isDateInvalid = trimmedDate.isNotEmpty() && PilgrimagePlannerRepository.validateOptionalDateIso(trimmedDate) == null
                     OutlinedTextField(
                         value = newDate,
                         onValueChange = { newDate = it.take(20) },
                         label = { Text(if (isTelugu) "లక్ష్య తేదీ (ఐచ్ఛికం, YYYY-MM-DD)" else "Target Date (optional, YYYY-MM-DD)") },
+                        isError = isDateInvalid,
+                        supportingText = if (isDateInvalid) {
+                            { Text(if (isTelugu) "సరైన తేదీని YYYY-MM-DD ఆకృతిలో ఇవ్వండి" else "Enter a valid calendar date (YYYY-MM-DD)") }
+                        } else null,
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("planner_date_input")
                     )
                     OutlinedTextField(
                         value = newNotes,
                         onValueChange = { newNotes = it.take(200) },
-                        label = { Text(if (isTelugu) "గమనికలు (ఐచ్ఛికం)" else "Notes (optional)") },
+                        label = { Text(if (isTelugu) "వ్యక్తిగత గమనికలు (డిఫాల్ట్‌గా షేర్ చేయబడవు)" else "Private notes (excluded from share by default)") },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
+                val trimmedDate = newDate.trim()
+                val isDateValidOrBlank = trimmedDate.isEmpty() || PilgrimagePlannerRepository.validateOptionalDateIso(trimmedDate) != null
                 Button(
-                    enabled = newTitle.trim().isNotEmpty(),
+                    enabled = newTitle.trim().isNotEmpty() && isDateValidOrBlank,
                     onClick = {
-                        onCreatePlan(newTitle.trim(), newDate.trim().ifBlank { null }, newNotes.trim())
+                        onCreatePlan(newTitle.trim(), trimmedDate.ifBlank { null }, newNotes.trim())
                         newTitle = ""
                         newDate = ""
                         newNotes = ""
@@ -467,6 +493,57 @@ fun PilgrimagePlannerScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
+                    Text(if (isTelugu) "రద్దు" else "Cancel")
+                }
+            }
+        )
+    }
+
+    if (showShareDialog && activePlan != null) {
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text(if (isTelugu) "యాత్ర ప్లాన్ షేర్ చేయండి" else "Share Itinerary") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isTelugu) {
+                            "గోప్యత కోసం మీ వ్యక్తిగత గమనికలు డిఫాల్ట్‌గా షేర్ చేయబడవు."
+                        } else {
+                            "For privacy, your personal notes are excluded by default."
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { shareIncludeNotes = !shareIncludeNotes }
+                    ) {
+                        Checkbox(
+                            checked = shareIncludeNotes,
+                            onCheckedChange = { shareIncludeNotes = it }
+                        )
+                        Text(
+                            text = if (isTelugu) "వ్యక్తిగత గమనికలను చేర్చండి" else "Include private notes",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val shareBody = onFormatShareText(activePlan, shareIncludeNotes)
+                        showShareDialog = false
+                        TempleIntentsHelper.shareText(context, shareBody, activePlan.title, language, onShowMessage)
+                    },
+                    modifier = Modifier.testTag("planner_confirm_share_btn")
+                ) {
+                    Text(if (isTelugu) "షేర్ చేయి" else "Share")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showShareDialog = false }) {
                     Text(if (isTelugu) "రద్దు" else "Cancel")
                 }
             }

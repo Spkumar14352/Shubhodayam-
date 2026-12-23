@@ -162,12 +162,20 @@ class LocalNotificationScheduler(private val context: Context) {
         val panchangIntent = openDestinationPendingIntent(DEST_PANCHANG, requestCode = 100)
         val horoscopeIntent = openDestinationPendingIntent(DEST_HOROSCOPE, requestCode = 101)
 
+        val publicPlaceholder = NotificationCompat.Builder(context, CHANNEL_PANCHANG_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(if (isTelugu) "శుభోదయం" else "Shubhodaya")
+            .setContentText(if (isTelugu) "రోజువారీ పంచాంగం సిద్ధంగా ఉంది" else "Daily Panchangam is ready")
+            .build()
+
         val notification = NotificationCompat.Builder(context, CHANNEL_PANCHANG_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(summary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicPlaceholder)
             .setContentIntent(panchangIntent)
             .addAction(
                 0,
@@ -276,15 +284,35 @@ class LocalNotificationScheduler(private val context: Context) {
         title: String,
         body: String,
         eventId: String,
-        eventDate: String
-    ): Boolean = showPhase4BSpiritualReminder(
-        notificationId = stableNotificationId,
-        title = title,
-        body = body,
-        destination = DEST_CALENDAR,
-        eventId = eventId,
-        eventDate = eventDate
-    )
+        eventDate: String,
+        language: Language = Language.ENGLISH
+    ): Boolean {
+        val isTelugu = language == Language.TELUGU
+        val pendingIntent = openDestinationPendingIntent(
+            destination = DEST_CALENDAR,
+            requestCode = stableNotificationId,
+            eventId = eventId,
+            eventDate = eventDate
+        )
+        // Protect family names, occasions, and personal event details on locked screens.
+        val publicPlaceholder = NotificationCompat.Builder(context, CHANNEL_FESTIVALS_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(if (isTelugu) "శుభోదయం స్మరణ" else "Shubhodaya Reminder")
+            .setContentText(if (isTelugu) "మీ క్యాలెండర్‌లో వ్యక్తిగత స్మరణ ఉంది" else "You have a personal calendar reminder")
+            .build()
+        val notification = NotificationCompat.Builder(context, CHANNEL_FESTIVALS_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicPlaceholder)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        return safeNotify(stableNotificationId, notification)
+    }
 
     fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData): Boolean = when (type) {
         "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)

@@ -37,6 +37,23 @@ node --test supabase/tests/backend_contracts.test.mjs
 
 All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
 
+## Phase 4E Documentation (Release Stabilization & QA)
+
+Latest verified Phase 4E baseline: **37 suites / 196 Android tests passed**, **6/6 backend contract tests passed**, **0 lint errors / 123 warnings / 1 hint**, **33.03 MiB debug APK** (`0fec0a909798...`), **0 banned permissions**, **0 secrets**. Live Supabase checks, physical device QA, and remote GitHub CI remain **Not Executed / Pending**.
+
+- `docs/phase4e/IMPLEMENTATION_REPORT.md`
+- `docs/phase4e/MASTER_DEFECT_REGISTER.md`
+- `docs/phase4e/FUNCTIONAL_TEST_MATRIX.md`
+- `docs/phase4e/QA_TEST_REPORT.md`
+- `docs/phase4e/SECURITY_AUDIT.md`
+- `docs/phase4e/PERFORMANCE_REPORT.md`
+- `docs/phase4e/GIS_DATA_QUALITY_REPORT.md`
+- `docs/phase4e/CONTENT_VERIFICATION_REPORT.md`
+- `docs/phase4e/BACKEND_CHANGE_SUMMARY.md`
+- `docs/phase4e/DEVICE_QA_CHECKLIST.md`
+- `docs/phase4e/RELEASE_READINESS_REPORT.md`
+- `docs/phase4e/KNOWN_LIMITATIONS.md`
+
 ## Phase 4D Documentation
 
 - `docs/phase4d/IMPLEMENTATION_REPORT.md`

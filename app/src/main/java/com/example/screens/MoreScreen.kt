@@ -218,7 +218,9 @@ fun MoreScreen(
     onMovePlanStopDown: (String, String) -> Unit = { _, _ -> },
     onTogglePlanStopVisited: (String, String) -> Unit = { _, _ -> },
     onOptimizePlanOrder: (String, Double, Double) -> Unit = { _, _, _ -> },
-    onFormatPlanShareText: (com.example.data.temple.PilgrimagePlan) -> String = { "" },
+    onClearTempleHistory: () -> Unit = {},
+    onAddPilgrimagePlanReminder: (String) -> Unit = {},
+    onFormatPlanShareText: (com.example.data.temple.PilgrimagePlan, Boolean) -> String = { _, _ -> "" },
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
@@ -325,6 +327,15 @@ fun MoreScreen(
             onSaveNote = onSaveTempleNote,
             onAddToPlan = onAddTempleToPlan,
             onCreatePlanWithTemple = onCreatePlanWithTemple,
+            onClearHistory = onClearTempleHistory,
+            onOpenDevotionalEntry = { id ->
+                onSelectDevotionalEntry(id)
+                onNavigate(MoreDestination.DEVOTIONAL)
+            },
+            onOpenPoojaEntry = { id ->
+                onSelectPooja(id, false)
+                onNavigate(MoreDestination.POOJA)
+            },
             onOpenPlanner = { onNavigate(MoreDestination.PILGRIMAGE_PLANNER) },
             onShowMessage = onShowMessage,
             onBack = onBack
@@ -346,6 +357,7 @@ fun MoreScreen(
                 onSelectTemple(id)
                 onNavigate(MoreDestination.TEMPLES)
             },
+            onAddPlanReminder = onAddPilgrimagePlanReminder,
             onFormatShareText = onFormatPlanShareText,
             onShowMessage = onShowMessage,
             onBack = onBack

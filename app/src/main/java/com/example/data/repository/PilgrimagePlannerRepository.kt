@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.example.data.model.Language
+import com.example.data.phase4c.EventCategory
+import com.example.data.phase4c.PersonalEvent
+import com.example.data.phase4c.RecurrenceType
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlan
 import com.example.data.temple.PilgrimagePlannerState
@@ -14,10 +17,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /**
  * Local-only persistence for multi-stop Pilgrimage Planner itineraries.
  * Excluded automatically from Android cloud backup via backup_rules.xml allowlist.
+ * Strictly validates optional ISO dates, excludes private notes from shared text by default,
+ * and supports deterministic reminder creation into FamilyAndEventsRepository.
  */
 class PilgrimagePlannerRepository(
     context: Context? = null,
@@ -53,6 +59,8 @@ class PilgrimagePlannerRepository(
                     val obj = arr.optJSONObject(i) ?: continue
                     val id = obj.optString("id").trim().takeIf { it.isNotEmpty() && seenIds.add(it) } ?: continue
                     val title = obj.optString("title").trim().takeIf { it.isNotEmpty() } ?: continue
+                    val rawDate = obj.optString("targetDateIso").trim().takeIf { it.isNotEmpty() }
+                    val validDate = validateOptionalDateIso(rawDate)
                     val stopsArr = obj.optJSONArray("stops") ?: JSONArray()
                     val stops = buildList {
                         val seenStops = mutableSetOf<String>()
@@ -75,7 +83,7 @@ class PilgrimagePlannerRepository(
                         PilgrimagePlan(
                             id = id,
                             title = title,
-                            targetDateIso = obj.optString("targetDateIso").takeIf { it.isNotBlank() },
+                            targetDateIso = validDate,
                             notes = obj.optString("notes", "").trim(),
                             stops = stops,
                             createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
@@ -121,9 +129,13 @@ class PilgrimagePlannerRepository(
     fun createPlan(title: String, targetDateIso: String? = null, notes: String = ""): PilgrimagePlan? {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return null
+        val cleanedDateRaw = targetDateIso?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanedDateRaw != null && validateOptionalDateIso(cleanedDateRaw) == null) {
+            return null
+        }
         val plan = PilgrimagePlan(
             title = cleanTitle,
-            targetDateIso = targetDateIso?.trim()?.takeIf { it.isNotEmpty() },
+            targetDateIso = cleanedDateRaw,
             notes = notes.trim()
         )
         persist(_state.value.plans + plan, plan.id)
@@ -134,13 +146,17 @@ class PilgrimagePlannerRepository(
     fun updatePlanMeta(planId: String, title: String, targetDateIso: String?, notes: String): Boolean {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return false
+        val cleanedDateRaw = targetDateIso?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanedDateRaw != null && validateOptionalDateIso(cleanedDateRaw) == null) {
+            return false
+        }
         val current = _state.value.plans
         if (current.none { it.id == planId }) return false
         val updated = current.map {
             if (it.id == planId) {
                 it.copy(
                     title = cleanTitle,
-                    targetDateIso = targetDateIso?.trim()?.takeIf { d -> d.isNotEmpty() },
+                    targetDateIso = cleanedDateRaw,
                     notes = notes.trim()
                 )
             } else {
@@ -251,12 +267,36 @@ class PilgrimagePlannerRepository(
         _state.value = PilgrimagePlannerState(schemaVersion = SCHEMA_VERSION)
     }
 
+    /**
+     * Builds a deterministic [PersonalEvent] for Reminder Center integration when the plan
+     * has a valid target date. Private plan notes are intentionally omitted from lock-screen-eligible reminders.
+     */
+    fun buildReminderEvent(plan: PilgrimagePlan, advanceOffsetDays: Int = 1): PersonalEvent? {
+        val date = plan.parsedTargetDate() ?: return null
+        return PersonalEvent(
+            id = "pilgrimage_${plan.id}",
+            title = plan.title,
+            category = EventCategory.PERSONAL_POOJA,
+            eventDate = date,
+            recurrenceType = RecurrenceType.ONE_TIME,
+            reminderEnabled = true,
+            advanceOffsetDays = advanceOffsetDays.coerceIn(0, 7),
+            notes = "${plan.stops.size} temple stops planned",
+            enabled = true
+        )
+    }
+
+    /**
+     * Formats an itinerary for sharing. Private plan notes and per-stop notes are excluded
+     * by default (`includeNotes = false`) to protect family/personal privacy.
+     */
     fun formatShareItinerary(
         plan: PilgrimagePlan,
         language: Language,
         originCityName: String,
         originLat: Double,
-        originLon: Double
+        originLon: Double,
+        includeNotes: Boolean = false
     ): String {
         val lookup = TempleCatalog.entries.associateBy { it.id }
         val totalKm = GeoDistanceEngine.totalStraightLineKm(plan.stops, lookup, originLat, originLon)
@@ -273,18 +313,24 @@ class PilgrimagePlannerRepository(
                     "Start City: $originCityName • Straight-line total: $totalStr"
                 }
             )
+            if (includeNotes && plan.notes.isNotBlank()) {
+                appendLine(if (language == Language.TELUGU) "గమనిక: ${plan.notes}" else "Notes: ${plan.notes}")
+            }
             appendLine()
             plan.stops.forEachIndexed { idx, stop ->
                 val temple = lookup[stop.templeId] ?: return@forEachIndexed
                 val mark = if (stop.isVisited) "[x]" else "[ ]"
                 appendLine("${idx + 1}. $mark ${temple.name(language)} — ${temple.locationLine(language)}")
+                if (includeNotes && stop.note.isNotBlank()) {
+                    appendLine("   • ${stop.note}")
+                }
             }
             appendLine()
             appendLine(
                 if (language == Language.TELUGU) {
-                    "గమనిక: దూరాలు సరళ రేఖ ఆధారంగా లెక్కించబడినవి; రోడ్డు మార్గ దూరాలు భిన్నంగా ఉండవచ్చు."
+                    "గమనిక: దూరాలు మరియు క్రమం గ్రీడీ సరళ రేఖ (Haversine) సూచనలు మాత్రమే; రోడ్డు మార్గ దూరాలు భిన్నంగా ఉండవచ్చు."
                 } else {
-                    "Note: Distances are straight-line estimates; actual road routes and temple timings may vary."
+                    "Note: Distances and ordering use a greedy straight-line (Haversine) heuristic, not an optimal road route."
                 }
             )
         }
@@ -297,5 +343,17 @@ class PilgrimagePlannerRepository(
         private const val KEY_SCHEMA_VERSION = "schema_version"
         private const val KEY_PLANS_JSON = "pilgrimage_plans_json"
         private const val KEY_ACTIVE_PLAN_ID = "active_pilgrimage_plan_id"
+
+        /** Strictly validates an ISO-8601 calendar date (`YYYY-MM-DD`). Rejects values like `"2027-02-30"` or `"abc"`. */
+        fun validateOptionalDateIso(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(trimmed)) return null
+            return runCatching {
+                val parsed = LocalDate.parse(trimmed)
+                // Guard against silent clamping edge cases by asserting exact round-trip string.
+                parsed.toString().takeIf { it == trimmed }
+            }.getOrNull()
+        }
     }
 }

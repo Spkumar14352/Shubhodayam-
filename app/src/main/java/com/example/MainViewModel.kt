@@ -985,6 +985,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openTemple(templeId: String?) {
+        if (templeId != null) {
+            templeUserRepository.recordTempleViewed(templeId)
+        }
         _uiState.update {
             if (templeId == null) {
                 it.copy(selectedTempleId = null)
@@ -996,6 +999,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    fun clearTempleHistory() {
+        templeUserRepository.clearTempleHistory()
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        showMessage(if (isTe) "ఇటీవల చూసిన ఆలయాల చరిత్ర తొలగించబడింది" else "Temple view history cleared")
     }
 
     fun openPilgrimagePlanner() {
@@ -1037,9 +1046,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun createPilgrimagePlan(title: String, targetDateIso: String?, notes: String) {
         val created = pilgrimagePlannerRepository.createPlan(title, targetDateIso, notes)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
         if (created != null) {
-            val isTe = _uiState.value.userPreferences.language == Language.TELUGU
             showMessage(if (isTe) "యాత్ర ప్లాన్ సృష్టించబడింది" else "Pilgrimage plan created")
+        } else {
+            showMessage(if (isTe) "సరైన యాత్ర పేరు లేదా తేదీని ఇవ్వండి" else "Enter a valid plan title and date (YYYY-MM-DD)")
         }
     }
 
@@ -1088,11 +1099,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pilgrimagePlannerRepository.optimizeRouteByDistance(planId, originLat, originLon)
     }
 
-    fun formatPlanShareText(plan: com.example.data.temple.PilgrimagePlan): String {
+    fun addPilgrimagePlanReminder(planId: String) {
+        val plan = pilgrimagePlannerRepository.state.value.plans.firstOrNull { it.id == planId } ?: return
+        val event = pilgrimagePlannerRepository.buildReminderEvent(plan, advanceOffsetDays = 1)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        if (event == null) {
+            showMessage(if (isTe) "రిమైండర్ కోసం ముందుగా లక్ష్య తేదీని జోడించండి" else "Add a valid target date first")
+            return
+        }
+        savePersonalEvent(event)
+        showMessage(if (isTe) "యాత్ర రిమైండర్ క్యాలెండర్‌లో జోడించబడింది" else "Visit reminder added to Calendar & Reminders")
+    }
+
+    fun formatPlanShareText(plan: com.example.data.temple.PilgrimagePlan, includeNotes: Boolean = false): String {
         val prefs = _uiState.value.userPreferences
         val city = prefs.selectedCity
         val cityName = if (prefs.language == Language.TELUGU) city.nameTe else city.nameEn
-        return pilgrimagePlannerRepository.formatShareItinerary(plan, prefs.language, cityName, city.latitude, city.longitude)
+        return pilgrimagePlannerRepository.formatShareItinerary(
+            plan = plan,
+            language = prefs.language,
+            originCityName = cityName,
+            originLat = city.latitude,
+            originLon = city.longitude,
+            includeNotes = includeNotes
+        )
     }
 
     override fun onCleared() {

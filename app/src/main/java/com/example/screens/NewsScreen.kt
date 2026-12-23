@@ -678,6 +678,10 @@ internal fun InAppArticleBrowserDialog(
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                settings.safeBrowsingEnabled = true
+                            }
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,

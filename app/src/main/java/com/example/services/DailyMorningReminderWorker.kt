@@ -2,10 +2,11 @@ package com.example.services
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.model.PanchangProvider
@@ -21,9 +22,10 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * WorkManager worker that runs each morning at the user's configured time to compute
- * today's Panchangam (for the user's city) and Daily Horoscope (for the user's Rasi)
- * and post a localized reminder notification.
+ * Self-rescheduling WorkManager worker that runs each morning at the user's configured local time
+ * to compute today's Panchangam (for the user's city) and Daily Horoscope (for the user's Rasi)
+ * and post a localized notification. Recalculates next local occurrence after every run to avoid
+ * fixed 24-hour periodic drift across DST transitions or execution jitter.
  */
 class DailyMorningReminderWorker(
     appContext: Context,
@@ -34,6 +36,7 @@ class DailyMorningReminderWorker(
         try {
             val prefs = UserPreferencesRepository(applicationContext).userPreferences.value
             if (!prefs.notificationsEnabled || !prefs.morningNotificationEnabled) {
+                DailyMorningReminderScheduler.cancel(applicationContext)
                 return@withContext ListenableWorker.Result.success()
             }
 
@@ -43,20 +46,28 @@ class DailyMorningReminderWorker(
                 Context.MODE_PRIVATE
             )
             val todayKey = today.toString()
-            if (schedulerPrefs.getString(KEY_LAST_POSTED_MORNING_DATE, null) == todayKey) {
-                return@withContext ListenableWorker.Result.success()
+            if (schedulerPrefs.getString(KEY_LAST_POSTED_MORNING_DATE, null) != todayKey) {
+                val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
+                val scheduler = LocalNotificationScheduler(applicationContext)
+                val posted = scheduler.showMorningPanchangNotification(
+                    panchang = panchang,
+                    language = prefs.language,
+                    rasi = prefs.selectedRasi
+                )
+                if (posted) {
+                    schedulerPrefs.edit { putString(KEY_LAST_POSTED_MORNING_DATE, todayKey) }
+                }
             }
 
-            val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
-            val scheduler = LocalNotificationScheduler(applicationContext)
-            val posted = scheduler.showMorningPanchangNotification(
-                panchang = panchang,
-                language = prefs.language,
-                rasi = prefs.selectedRasi
+            // Reschedule for next local morning target time to eliminate 24h periodic drift.
+            DailyMorningReminderScheduler.syncSchedule(
+                context = applicationContext,
+                notificationsEnabled = true,
+                morningEnabled = true,
+                timeStr = prefs.morningNotificationTime,
+                forceReplace = true,
+                now = ZonedDateTime.now().plusMinutes(1)
             )
-            if (posted) {
-                schedulerPrefs.edit().putString(KEY_LAST_POSTED_MORNING_DATE, todayKey).apply()
-            }
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to post daily morning Panchangam & Horoscope notification", e)
@@ -77,7 +88,7 @@ class DailyMorningReminderWorker(
 
 /**
  * Manages scheduling and cancellation of the daily morning Panchangam & Horoscope
- * WorkManager periodic job.
+ * self-rescheduling WorkManager job.
  */
 object DailyMorningReminderScheduler {
     const val UNIQUE_WORK_NAME = "shubhodaya_daily_morning_panchang_horoscope"
@@ -128,11 +139,6 @@ object DailyMorningReminderScheduler {
         return Duration.between(now, nextRun).toMillis().coerceAtLeast(1_000L)
     }
 
-    /**
-     * Synchronizes the WorkManager periodic reminder with the user's current notification
-     * preferences. Cancels work when disabled, preserves existing cadence if unchanged,
-     * and immediately reschedules with the new initial delay when the target time changes.
-     */
     fun syncSchedule(
         context: Context,
         notificationsEnabled: Boolean,
@@ -150,29 +156,25 @@ object DailyMorningReminderScheduler {
         }
 
         val targetTime = parseMorningTime(timeStr)
-        val normalizedTime = toStorageTime(targetTime.hour, targetTime.minute)
+        val normalizedTime = "${toStorageTime(targetTime.hour, targetTime.minute)}_${now.zone.id}"
         val lastScheduledTime = prefs.getString(KEY_LAST_SCHEDULED_TIME, null)
         val shouldReplace = forceReplace || lastScheduledTime != normalizedTime
         val initialDelayMillis = computeInitialDelayMillis(targetTime, now)
 
-        val request = PeriodicWorkRequestBuilder<DailyMorningReminderWorker>(24, TimeUnit.HOURS)
+        val request = OneTimeWorkRequestBuilder<DailyMorningReminderWorker>()
             .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
             .addTag(WORK_TAG)
             .build()
 
-        val policy = if (shouldReplace) {
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
-        }
+        val policy = if (shouldReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
 
         try {
-            WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 policy,
                 request
             )
-            prefs.edit().putString(KEY_LAST_SCHEDULED_TIME, normalizedTime).apply()
+            prefs.edit { putString(KEY_LAST_SCHEDULED_TIME, normalizedTime) }
         } catch (e: IllegalStateException) {
             Log.w(TAG, "WorkManager is not initialized; skipping schedule sync", e)
         }
@@ -181,9 +183,7 @@ object DailyMorningReminderScheduler {
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_LAST_SCHEDULED_TIME)
-            .apply()
+            .edit { remove(KEY_LAST_SCHEDULED_TIME) }
         try {
             WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
         } catch (e: IllegalStateException) {

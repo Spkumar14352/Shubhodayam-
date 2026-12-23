@@ -8,11 +8,13 @@ import com.example.data.temple.TempleUserState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * Local-only persistence for temple favorites, visited records, and personal visit notes.
+ * Local-only persistence for temple favorites, visited records, personal visit notes,
+ * and bounded recently viewed history.
  * Excluded automatically from Android cloud backup via the strict allowlist in backup_rules.xml.
  */
 class TempleUserRepository(
@@ -35,11 +37,13 @@ class TempleUserRepository(
             .orEmpty()
         val visited = parseStringMap(p.getString(KEY_VISITED_JSON, null), validIds)
         val notes = parseStringMap(p.getString(KEY_NOTES_JSON, null), validIds)
+        val recent = parseIdList(p.getString(KEY_RECENTLY_VIEWED_JSON, null), validIds)
         return TempleUserState(
             schemaVersion = SCHEMA_VERSION,
             favoriteIds = favorites,
             visitedDatesByTempleId = visited,
-            notesByTempleId = notes
+            notesByTempleId = notes,
+            recentlyViewedIds = recent
         )
     }
 
@@ -60,12 +64,38 @@ class TempleUserRepository(
         }.getOrDefault(emptyMap())
     }
 
+    private fun parseIdList(raw: String?, validIds: Set<String>): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val seen = mutableSetOf<String>()
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val id = arr.optString(i).trim()
+                    if (id in validIds && seen.add(id)) {
+                        add(id)
+                        if (size >= MAX_RECENT_HISTORY) break
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private fun persistMap(key: String, map: Map<String, String>) {
         val obj = JSONObject()
         map.forEach { (k, v) -> obj.put(k, v) }
         prefs?.edit {
             putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION)
             putString(key, obj.toString())
+        }
+    }
+
+    private fun persistIdList(key: String, ids: List<String>) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        prefs?.edit {
+            putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION)
+            putString(key, arr.toString())
         }
     }
 
@@ -90,7 +120,9 @@ class TempleUserRepository(
             current.remove(templeId)
             false
         } else {
-            current[templeId] = dateIso.ifBlank { LocalDate.now().toString() }
+            val safeDate = runCatching { LocalDate.parse(dateIso.trim()).toString() }
+                .getOrElse { LocalDate.now().toString() }
+            current[templeId] = safeDate
             true
         }
         persistMap(KEY_VISITED_JSON, current)
@@ -110,6 +142,25 @@ class TempleUserRepository(
     }
 
     @Synchronized
+    fun recordTempleViewed(templeId: String): Boolean {
+        if (templeId !in TempleCatalog.validIds()) return false
+        val updated = (listOf(templeId) + _state.value.recentlyViewedIds.filterNot { it == templeId })
+            .take(MAX_RECENT_HISTORY)
+        persistIdList(KEY_RECENTLY_VIEWED_JSON, updated)
+        _state.value = _state.value.copy(recentlyViewedIds = updated)
+        return true
+    }
+
+    @Synchronized
+    fun clearTempleHistory() {
+        prefs?.edit {
+            putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION)
+            remove(KEY_RECENTLY_VIEWED_JSON)
+        }
+        _state.value = _state.value.copy(recentlyViewedIds = emptyList())
+    }
+
+    @Synchronized
     fun clearAllLocalData() {
         prefs?.edit { clear() }
         _state.value = TempleUserState(schemaVersion = SCHEMA_VERSION)
@@ -117,12 +168,14 @@ class TempleUserRepository(
 
     companion object {
         const val PREFS_NAME = "shubhodaya_temple_prefs"
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         const val MAX_NOTE_LENGTH = 500
+        const val MAX_RECENT_HISTORY = 20
 
         private const val KEY_SCHEMA_VERSION = "schema_version"
         private const val KEY_FAVORITES = "favorite_temple_ids"
         private const val KEY_VISITED_JSON = "visited_temples_json"
         private const val KEY_NOTES_JSON = "temple_notes_json"
+        private const val KEY_RECENTLY_VIEWED_JSON = "recently_viewed_temple_ids_json"
     }
 }

@@ -2,10 +2,11 @@ package com.example.services
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.repository.UserPreferencesRepository
@@ -18,8 +19,9 @@ import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
- * Daily evening WorkManager job that notifies the user only if tomorrow is a major
- * festival for their configured city and language.
+ * Self-rescheduling daily evening WorkManager job that notifies the user only if tomorrow is a
+ * major festival for their configured city and language. Avoids fixed 24-hour periodic drift
+ * across DST and timezone changes.
  */
 class FestivalReminderWorker(
     appContext: Context,
@@ -40,41 +42,48 @@ class FestivalReminderWorker(
                 DailyMorningReminderScheduler.PREFS_NAME,
                 Context.MODE_PRIVATE
             )
-            if (schedulerPrefs.getString(KEY_LAST_POSTED_FESTIVAL_TARGET_DATE, null) == targetDateKey) {
-                return@withContext ListenableWorker.Result.success()
-            }
-
-            val notifier = LocalNotificationScheduler(applicationContext)
-            val centerRepo = com.example.data.repository.ReminderCenterRepository(applicationContext)
-            if (!notifier.areNotificationsAllowed()) {
-                centerRepo.recordExecution(
-                    com.example.data.phase4c.ReminderExecutionRecord(
-                        type = "FESTIVAL",
-                        targetDate = targetDateKey,
-                        status = com.example.data.phase4c.NotificationDeliveryStatus.SKIPPED_PERMISSION,
-                        summary = "OS notifications disabled"
+            if (schedulerPrefs.getString(KEY_LAST_POSTED_FESTIVAL_TARGET_DATE, null) != targetDateKey) {
+                val notifier = LocalNotificationScheduler(applicationContext)
+                val centerRepo = com.example.data.repository.ReminderCenterRepository(applicationContext)
+                if (!notifier.areNotificationsAllowed()) {
+                    centerRepo.recordExecution(
+                        com.example.data.phase4c.ReminderExecutionRecord(
+                            type = "FESTIVAL",
+                            targetDate = targetDateKey,
+                            status = com.example.data.phase4c.NotificationDeliveryStatus.SKIPPED_PERMISSION,
+                            summary = "OS notifications disabled"
+                        )
                     )
-                )
-                return@withContext ListenableWorker.Result.success()
+                } else {
+                    val posted = notifier.showUpcomingFestivalNotification(
+                        language = prefs.language,
+                        city = prefs.selectedCity,
+                        onlyIfTomorrowMajor = true,
+                        today = today
+                    )
+                    if (posted) {
+                        schedulerPrefs.edit { putString(KEY_LAST_POSTED_FESTIVAL_TARGET_DATE, targetDateKey) }
+                        centerRepo.recordExecution(
+                            com.example.data.phase4c.ReminderExecutionRecord(
+                                type = "FESTIVAL",
+                                targetDate = targetDateKey,
+                                status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
+                                summary = prefs.selectedCity.nameEn
+                            )
+                        )
+                    }
+                }
             }
 
-            val posted = notifier.showUpcomingFestivalNotification(
-                language = prefs.language,
-                city = prefs.selectedCity,
-                onlyIfTomorrowMajor = true,
-                today = today
+            // Reschedule for next local evening target time to eliminate 24h periodic drift.
+            FestivalReminderScheduler.syncSchedule(
+                context = applicationContext,
+                notificationsEnabled = true,
+                festivalEnabled = true,
+                forceReplace = true,
+                now = ZonedDateTime.now().plusMinutes(1),
+                cityId = prefs.selectedCity.id
             )
-            if (posted) {
-                schedulerPrefs.edit().putString(KEY_LAST_POSTED_FESTIVAL_TARGET_DATE, targetDateKey).apply()
-                centerRepo.recordExecution(
-                    com.example.data.phase4c.ReminderExecutionRecord(
-                        type = "FESTIVAL",
-                        targetDate = targetDateKey,
-                        status = com.example.data.phase4c.NotificationDeliveryStatus.POSTED,
-                        summary = prefs.selectedCity.nameEn
-                    )
-                )
-            }
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to evaluate upcoming festival notification", e)
@@ -135,27 +144,23 @@ object FestivalReminderScheduler {
         val shouldReplace = forceReplace || !wasActive || lastSig != sig
         val delayMillis = computeInitialDelayMillis(DEFAULT_EVENING_TIME, now)
 
-        val request = PeriodicWorkRequestBuilder<FestivalReminderWorker>(24, TimeUnit.HOURS)
+        val request = OneTimeWorkRequestBuilder<FestivalReminderWorker>()
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .addTag(WORK_TAG)
             .build()
 
-        val policy = if (shouldReplace) {
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
-        }
+        val policy = if (shouldReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
 
         try {
-            WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 policy,
                 request
             )
-            prefs.edit()
-                .putBoolean(KEY_LAST_SCHEDULED, true)
-                .putString(KEY_LAST_SIGNATURE, sig)
-                .apply()
+            prefs.edit {
+                putBoolean(KEY_LAST_SCHEDULED, true)
+                putString(KEY_LAST_SIGNATURE, sig)
+            }
         } catch (e: IllegalStateException) {
             Log.w(TAG, "WorkManager not initialized; skipping festival schedule", e)
         }
@@ -164,10 +169,10 @@ object FestivalReminderScheduler {
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         appContext.getSharedPreferences(DailyMorningReminderScheduler.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_LAST_SCHEDULED)
-            .remove(KEY_LAST_SIGNATURE)
-            .apply()
+            .edit {
+                remove(KEY_LAST_SCHEDULED)
+                remove(KEY_LAST_SIGNATURE)
+            }
         try {
             WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
         } catch (e: IllegalStateException) {

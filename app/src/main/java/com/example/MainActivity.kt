@@ -437,7 +437,9 @@ class MainActivity : ComponentActivity() {
                                             onMovePlanStopDown = { pId, tId -> viewModel.movePlanStopDown(pId, tId) },
                                             onTogglePlanStopVisited = { pId, tId -> viewModel.togglePlanStopVisited(pId, tId) },
                                             onOptimizePlanOrder = { pId, lat, lon -> viewModel.optimizePlanOrder(pId, lat, lon) },
-                                            onFormatPlanShareText = { plan -> viewModel.formatPlanShareText(plan) }
+                                            onClearTempleHistory = { viewModel.clearTempleHistory() },
+                                            onAddPilgrimagePlanReminder = { viewModel.addPilgrimagePlanReminder(it) },
+                                            onFormatPlanShareText = { plan, includeNotes -> viewModel.formatPlanShareText(plan, includeNotes) }
                                         )
                                     }
 

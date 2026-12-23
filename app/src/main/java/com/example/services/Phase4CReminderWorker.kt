@@ -4,9 +4,9 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.festivals.FestivalCalendar
@@ -26,12 +26,14 @@ import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
- * Opt-in daily WorkManager worker evaluating Phase 4C personal event reminders
+ * Opt-in self-rescheduling daily WorkManager worker evaluating Phase 4C personal event reminders
  * (birthdays, anniversaries, family occasions, personal poojas, custom reminders)
  * and individual user-subscribed festival alerts.
  *
- * Uses zero exact-alarm permissions. Deduplicates per occurrence date and records
- * honest OS delivery outcomes in [ReminderCenterRepository].
+ * Uses zero exact-alarm permissions. Deduplicates per occurrence date AND advance offset so an
+ * advance-day reminder never suppresses the same-day reminder. Avoids duplicate festival alerts
+ * across legacy FestivalReminderWorker and Phase4BReminderWorker. Recalculates next local run
+ * after every execution to prevent fixed 24-hour periodic drift across DST transitions.
  */
 class Phase4CReminderWorker(
     appContext: Context,
@@ -71,127 +73,156 @@ class Phase4CReminderWorker(
                         summary = "OS notifications disabled"
                     )
                 )
-                return@withContext ListenableWorker.Result.success()
-            }
-
-            val schedulerPrefs = applicationContext.getSharedPreferences(
-                Phase4CReminderScheduler.PREFS_NAME,
-                Context.MODE_PRIVATE
-            )
-            val sentKeys = schedulerPrefs.getStringSet(KEY_SENT_KEYS, emptySet()).orEmpty().toMutableSet()
-            // Keep dedup set compact by pruning keys older than today minus 7 days.
-            val pruneBefore = today.minusDays(7).toString()
-            sentKeys.removeAll { entry ->
-                val datePart = entry.substringAfterLast('|', "")
-                datePart.isNotEmpty() && datePart < pruneBefore
-            }
-
-            val isTelugu = userPrefs.language == Language.TELUGU
-
-            // 1. Personal Events (including advanceOffsetDays)
-            if (center.personalEventRemindersEnabled) {
-                for (event in events) {
-                    if (!event.enabled || !event.reminderEnabled) continue
-                    val linkedProfile = event.linkedProfileId?.let { profilesById[it] }
-                    if (linkedProfile != null && !linkedProfile.remindersEnabled) continue
-
-                    val targetDate = today.plusDays(event.advanceOffsetDays.toLong().coerceIn(0L, 30L))
-                    if (!EventRecurrencePolicy.occursOn(event, targetDate)) continue
-
-                    val dedupKey = "evt|${event.id}|$targetDate"
-                    if (dedupKey in sentKeys) continue
-
-                    val whenLabel = when {
-                        event.advanceOffsetDays == 0 -> if (isTelugu) "ఈరోజు" else "Today"
-                        event.advanceOffsetDays == 1 -> if (isTelugu) "రేపు" else "Tomorrow"
-                        else -> if (isTelugu) "మరో ${event.advanceOffsetDays} రోజుల్లో" else "In ${event.advanceOffsetDays} days"
-                    }
-                    val catLabel = event.category.label(userPrefs.language)
-                    val title = "$whenLabel: ${event.title}"
-                    val body = buildString {
-                        append(catLabel)
-                        if (linkedProfile != null) append(" • ${linkedProfile.displayName}")
-                        if (!event.eventTime.isNullOrBlank()) append(" • ${event.eventTime}")
-                    }
-                    val posted = notifier.showPersonalEventReminder(
-                        stableNotificationId = event.stableNotificationId(LocalNotificationScheduler.NOTIFICATION_PERSONAL_EVENT_BASE_ID),
-                        title = title,
-                        body = body,
-                        eventId = event.id,
-                        eventDate = targetDate.toString()
-                    )
-                    if (posted) {
-                        sentKeys.add(dedupKey)
-                        centerRepo.recordExecution(
-                            ReminderExecutionRecord(
-                                type = "PERSONAL_EVENT",
-                                targetDate = targetDate.toString(),
-                                status = NotificationDeliveryStatus.POSTED,
-                                summary = event.title
-                            )
-                        )
-                    }
-                }
-            }
-
-            // 2. Individual subscribed festivals (skips ones already handled by legacy FestivalReminderWorker)
-            if (center.subscribedFestivalBaseIds.isNotEmpty()) {
-                val legacyPrefs = applicationContext.getSharedPreferences(
-                    DailyMorningReminderScheduler.PREFS_NAME,
+            } else {
+                val schedulerPrefs = applicationContext.getSharedPreferences(
+                    Phase4CReminderScheduler.PREFS_NAME,
                     Context.MODE_PRIVATE
                 )
-                val legacyTomorrowTarget = legacyPrefs.getString(
-                    FestivalReminderWorker.KEY_LAST_POSTED_FESTIVAL_TARGET_DATE,
-                    null
-                )
-                val checkDates = listOf(today, today.plusDays(1))
-                for (date in checkDates) {
-                    val fests = FestivalCalendar.on(
-                        applicationContext,
-                        date,
-                        userPrefs.selectedCity.latitude,
-                        userPrefs.selectedCity.longitude
-                    ).filter { it.baseId in center.subscribedFestivalBaseIds }
+                val sentKeys = schedulerPrefs.getStringSet(KEY_SENT_KEYS, emptySet()).orEmpty().toMutableSet()
+                // Keep dedup set compact by pruning keys whose occurrence date is older than today minus 7 days.
+                val pruneBefore = today.minusDays(7).toString()
+                sentKeys.removeAll { entry ->
+                    val datePart = Phase4CReminderScheduler.extractDateFromDedupKey(entry)
+                    datePart != null && datePart < pruneBefore
+                }
 
-                    for (fest in fests) {
-                        // Avoid duplicate if legacy festival-eve worker already posted tomorrow's major festival.
-                        if (date == today.plusDays(1) && fest.isMajor && legacyTomorrowTarget == date.toString()) {
-                            continue
-                        }
-                        val dedupKey = "fest_sub|${fest.baseId}|$date"
-                        if (dedupKey in sentKeys) continue
+                val isTelugu = userPrefs.language == Language.TELUGU
 
-                        val isTomorrow = date == today.plusDays(1)
-                        val title = if (isTelugu) {
-                            if (isTomorrow) "రేపు (మీరు ఎంచుకున్నది): ${fest.nameTe}" else "ఈరోజు: ${fest.nameTe}"
-                        } else {
-                            if (isTomorrow) "Tomorrow (Subscribed): ${fest.nameEn}" else "Today (Subscribed): ${fest.nameEn}"
-                        }
-                        val body = if (isTelugu) fest.tithiTe else fest.tithiEn
-                        val notifId = 1500 + (fest.baseId.hashCode() and 0x7FFFFFFF) % 400
-                        val posted = notifier.showPhase4BSpiritualReminder(
-                            notificationId = notifId,
-                            title = title,
-                            body = body,
-                            destination = LocalNotificationScheduler.DEST_CALENDAR,
-                            eventDate = date.toString()
-                        )
-                        if (posted) {
-                            sentKeys.add(dedupKey)
-                            centerRepo.recordExecution(
-                                ReminderExecutionRecord(
-                                    type = "FESTIVAL_SUB",
-                                    targetDate = date.toString(),
-                                    status = NotificationDeliveryStatus.POSTED,
-                                    summary = fest.nameEn
-                                )
+                // 1. Personal Events (distinct dedup key per event, occurrence date, and advance offset)
+                if (center.personalEventRemindersEnabled) {
+                    for (event in events) {
+                        if (!event.enabled || !event.reminderEnabled) continue
+                        val linkedProfile = event.linkedProfileId?.let { profilesById[it] }
+                        if (linkedProfile != null && !linkedProfile.remindersEnabled) continue
+
+                        val safeOffset = event.advanceOffsetDays.coerceIn(0, 30)
+                        val offsetsToEvaluate = if (safeOffset > 0) listOf(safeOffset, 0) else listOf(0)
+                        for (offset in offsetsToEvaluate) {
+                            val targetDate = today.plusDays(offset.toLong())
+                            if (!EventRecurrencePolicy.occursOn(event, targetDate)) continue
+
+                            val dedupKey = Phase4CReminderScheduler.buildEventDedupKey(event.id, targetDate, offset)
+                            if (dedupKey in sentKeys) continue
+
+                            val whenLabel = when (offset) {
+                                0 -> if (isTelugu) "ఈరోజు" else "Today"
+                                1 -> if (isTelugu) "రేపు" else "Tomorrow"
+                                else -> if (isTelugu) "మరో $offset రోజుల్లో" else "In $offset days"
+                            }
+                            val catLabel = event.category.label(userPrefs.language)
+                            val title = "$whenLabel: ${event.title}"
+                            val body = buildString {
+                                append(catLabel)
+                                if (linkedProfile != null) append(" • ${linkedProfile.displayName}")
+                                if (!event.eventTime.isNullOrBlank()) append(" • ${event.eventTime}")
+                            }
+                            val posted = notifier.showPersonalEventReminder(
+                                stableNotificationId = event.stableNotificationId(
+                                    LocalNotificationScheduler.NOTIFICATION_PERSONAL_EVENT_BASE_ID + offset
+                                ),
+                                title = title,
+                                body = body,
+                                eventId = event.id,
+                                eventDate = targetDate.toString(),
+                                language = userPrefs.language
                             )
+                            if (posted) {
+                                sentKeys.add(dedupKey)
+                                centerRepo.recordExecution(
+                                    ReminderExecutionRecord(
+                                        type = "PERSONAL_EVENT",
+                                        targetDate = targetDate.toString(),
+                                        status = NotificationDeliveryStatus.POSTED,
+                                        summary = event.title
+                                    )
+                                )
+                            }
                         }
                     }
                 }
+
+                // 2. Individual subscribed festivals (skips duplicates already handled by legacy or Phase 4B workers)
+                if (center.subscribedFestivalBaseIds.isNotEmpty()) {
+                    val legacyPrefs = applicationContext.getSharedPreferences(
+                        DailyMorningReminderScheduler.PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    )
+                    val p4bPrefs = applicationContext.getSharedPreferences(
+                        Phase4BReminderScheduler.PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    )
+                    val legacyTomorrowTarget = legacyPrefs.getString(
+                        FestivalReminderWorker.KEY_LAST_POSTED_FESTIVAL_TARGET_DATE,
+                        null
+                    )
+                    val p4bFestDayDate = p4bPrefs.getString(
+                        Phase4BReminderWorker.KEY_LAST_FEST_DAY_DATE,
+                        null
+                    )
+                    val checkDates = listOf(today, today.plusDays(1))
+                    for (date in checkDates) {
+                        val fests = FestivalCalendar.on(
+                            applicationContext,
+                            date,
+                            userPrefs.selectedCity.latitude,
+                            userPrefs.selectedCity.longitude
+                        ).filter { it.baseId in center.subscribedFestivalBaseIds }
+
+                        for (fest in fests) {
+                            if (date == today.plusDays(1) && fest.isMajor && legacyTomorrowTarget == date.toString()) {
+                                continue
+                            }
+                            if (date == today && fest.isMajor && p4bFestDayDate == date.toString()) {
+                                continue
+                            }
+                            val dedupKey = "fest_sub|${fest.baseId}|$date"
+                            if (dedupKey in sentKeys) continue
+
+                            val isTomorrow = date == today.plusDays(1)
+                            val title = if (isTelugu) {
+                                if (isTomorrow) "రేపు (మీరు ఎంచుకున్నది): ${fest.nameTe}" else "ఈరోజు: ${fest.nameTe}"
+                            } else {
+                                if (isTomorrow) "Tomorrow (Subscribed): ${fest.nameEn}" else "Today (Subscribed): ${fest.nameEn}"
+                            }
+                            val body = if (isTelugu) fest.tithiTe else fest.tithiEn
+                            val notifId = 1500 + (fest.baseId.hashCode() and 0x7FFFFFFF) % 400
+                            val posted = notifier.showPhase4BSpiritualReminder(
+                                notificationId = notifId,
+                                title = title,
+                                body = body,
+                                destination = LocalNotificationScheduler.DEST_CALENDAR,
+                                eventDate = date.toString()
+                            )
+                            if (posted) {
+                                sentKeys.add(dedupKey)
+                                centerRepo.recordExecution(
+                                    ReminderExecutionRecord(
+                                        type = "FESTIVAL_SUB",
+                                        targetDate = date.toString(),
+                                        status = NotificationDeliveryStatus.POSTED,
+                                        summary = fest.nameEn
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                schedulerPrefs.edit { putStringSet(KEY_SENT_KEYS, sentKeys) }
             }
 
-            schedulerPrefs.edit { putStringSet(KEY_SENT_KEYS, sentKeys) }
+            // Reschedule for next local target time to eliminate 24h periodic drift.
+            Phase4CReminderScheduler.syncSchedule(
+                context = applicationContext,
+                notificationsEnabled = true,
+                personalEventsEnabled = center.personalEventRemindersEnabled,
+                reminderTime = center.personalEventReminderTime,
+                events = events,
+                subscribedFestivalIds = center.subscribedFestivalBaseIds,
+                cityId = userPrefs.selectedCity.id,
+                forceReplace = true,
+                now = ZonedDateTime.now().plusMinutes(1)
+            )
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Phase 4C reminder worker failed", e)
@@ -210,6 +241,13 @@ object Phase4CReminderScheduler {
     const val WORK_TAG = "phase4c_personal_reminder"
     internal const val PREFS_NAME = "shubhodaya_phase4c_scheduler"
     private const val KEY_LAST_SIGNATURE = "p4c_last_schedule_signature"
+    private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+
+    fun buildEventDedupKey(eventId: String, targetDate: LocalDate, advanceOffsetDays: Int): String =
+        "evt|$eventId|$targetDate|offset_$advanceOffsetDays"
+
+    fun extractDateFromDedupKey(entry: String): String? =
+        entry.split('|').firstOrNull { ISO_DATE_REGEX.matches(it) }
 
     fun shouldRun(
         personalEventsEnabled: Boolean,
@@ -263,19 +301,15 @@ object Phase4CReminderScheduler {
         val shouldReplace = forceReplace || lastSig != sig
         val delayMs = computeInitialDelayMillis(reminderTime, now)
 
-        val request = PeriodicWorkRequestBuilder<Phase4CReminderWorker>(24, TimeUnit.HOURS)
+        val request = OneTimeWorkRequestBuilder<Phase4CReminderWorker>()
             .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
             .addTag(WORK_TAG)
             .build()
 
-        val policy = if (shouldReplace) {
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
-        }
+        val policy = if (shouldReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
 
         try {
-            WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 policy,
                 request

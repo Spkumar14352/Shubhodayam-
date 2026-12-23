@@ -7,6 +7,7 @@ import com.example.data.temple.PilgrimageStop
 import com.example.data.temple.TempleCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,8 +22,9 @@ class Phase4DGisDistanceTest {
 
     @Test
     fun haversineComputesAccurateStraightLineDistancesAndHandlesEdgeCases() {
-        assertEquals(0.0, GeoDistanceEngine.haversineKm(17.3850, 78.4867, 17.3850, 78.4867), 1e-9)
-        assertEquals(0.0, GeoDistanceEngine.haversineKm(Double.NaN, 78.0, 17.0, 78.0), 1e-9)
+        assertEquals(0.0, GeoDistanceEngine.haversineKm(17.3850, 78.4867, 17.3850, 78.4867)!!, 1e-9)
+        assertNull(GeoDistanceEngine.haversineKm(Double.NaN, 78.0, 17.0, 78.0))
+        assertNull(GeoDistanceEngine.haversineKm(Double.POSITIVE_INFINITY, 78.0, 17.0, 78.0))
         assertFalse(GeoDistanceEngine.isValidCoordinate(95.0, 78.0))
         assertFalse(GeoDistanceEngine.isValidCoordinate(17.0, 190.0))
         assertTrue(GeoDistanceEngine.isValidCoordinate(17.3850, 78.4867))
@@ -31,14 +33,14 @@ class Phase4DGisDistanceTest {
         val yadadri = TempleCatalog.getById("ts_yadadri_narasimha")!!
         val hydToYadadri = GeoDistanceEngine.haversineKm(
             hyderabad.latitude, hyderabad.longitude, yadadri.latitude, yadadri.longitude
-        )
+        )!!
         assertTrue("Expected ~50-58 km Hyderabad->Yadadri, got $hydToYadadri", hydToYadadri in 48.0..60.0)
 
         // Hyderabad -> Tirumala (~415-430 km straight-line)
         val tirumala = TempleCatalog.getById("ap_tirumala_venkateswara")!!
         val hydToTirumala = GeoDistanceEngine.haversineKm(
             hyderabad.latitude, hyderabad.longitude, tirumala.latitude, tirumala.longitude
-        )
+        )!!
         assertTrue("Expected ~400-440 km Hyderabad->Tirumala, got $hydToTirumala", hydToTirumala in 400.0..440.0)
     }
 
@@ -56,9 +58,9 @@ class Phase4DGisDistanceTest {
         assertEquals("250 km", GeoDistanceEngine.formatDistance(250.4, Language.ENGLISH))
 
         val srisailam = TempleCatalog.getById("ap_srisailam_mallikarjuna")!!
-        assertTrue(GeoDistanceEngine.buildGeoUri(srisailam).startsWith("geo:16.073600,78.868700"))
-        assertTrue(GeoDistanceEngine.buildDirectionsWebUrl(srisailam).startsWith("https://www.google.com/maps/dir/?api=1&destination="))
-        assertTrue(GeoDistanceEngine.buildMapPinWebUrl(srisailam).startsWith("https://www.google.com/maps/search/?api=1&query="))
+        assertTrue(GeoDistanceEngine.buildGeoUri(srisailam)!!.startsWith("geo:16.073600,78.868700"))
+        assertTrue(GeoDistanceEngine.buildDirectionsWebUrl(srisailam)!!.startsWith("https://www.google.com/maps/dir/?api=1&destination="))
+        assertTrue(GeoDistanceEngine.buildMapPinWebUrl(srisailam)!!.startsWith("https://www.google.com/maps/search/?api=1&query="))
     }
 
     @Test

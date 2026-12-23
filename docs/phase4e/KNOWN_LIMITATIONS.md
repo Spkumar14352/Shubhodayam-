@@ -1,0 +1,10 @@
+# Shubhodayam — Phase 4E Known Limitations
+
+1. **Approximate Offline Temple Coordinates:** All 24 AP/TS temple entries are labeled `CoordinateAccuracy.APPROXIMATE_TOWN` / `LocationVerificationStatus.APPROXIMATE` (`uncertaintyMeters = 1500`, `sourceVerifiedDateIso = null`). Exact sanctum/entrance pins require field or official-portal verification outside this offline container.
+2. **Straight-Line Heuristic Only (No Road Routing):** Distances and Pilgrimage Planner stop ordering use WGS-84 Haversine great-circle math with a greedy nearest-neighbor heuristic. They do NOT reflect road distance, driving time, traffic, or optimal TSP routes.
+3. **No Live Reachability Check on Official URLs:** Official temple portal URLs are syntax-validated (`https://` + host) only; live HTTP status checks were not executed in the offline build environment.
+4. **No Device/Emulator Instrumentation Tests:** ADB, streaming emulator interaction, runtime cold-start/memory/frame profiling, and release R8 build verification were **Not Executed** in this cloud environment.
+5. **No Live Supabase Admin Access:** Live verification of deployed migrations, RLS behavior, and Edge Functions on `vdumcpaxmdgjzmfxeplu` was **Not Executed**; only static contract tests (6/6) were executed.
+6. **Non-Blocking Lint Backlog:** 123 warnings and 1 hint remain (primarily `UseKtx` 54, `GradleDependency` 31, `ModifierParameter` 13, `NewerVersionAvailable` 10, `IconLauncherShape` 5, `HardcodedText` 4, `AndroidGradlePluginVersion` 2, `IconLocation` 2, `OldTargetApi` 1, `SetJavaScriptEnabled` 1, `AutoboxingStateCreation` 1). Dependency/AGP upgrades were intentionally deferred to avoid destabilizing the verified version matrix.
+7. **WorkManager Doze / OEM Battery Optimization:** Self-rescheduling `OneTimeWorkRequest` eliminates 24h periodic drift, but exact minute-level firing is intentionally not guaranteed because the app avoids requesting `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`.
+8. **GitHub Push Not Performed Directly:** This container has no `.git` remote credentials; synchronization must be completed via the AI Studio inline GitHub action button.
