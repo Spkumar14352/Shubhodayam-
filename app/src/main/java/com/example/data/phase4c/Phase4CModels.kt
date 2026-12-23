@@ -221,6 +221,7 @@ enum class HomeSectionId(val labelTe: String, val labelEn: String) {
     POOJA_COMPANION("నేటి పూజా సహాయకుడు", "Pooja Companion"),
     UPCOMING_FESTIVAL("రాబోయే పండుగ", "Upcoming Festival"),
     PERSONAL_EVENTS("వ్యక్తిగత కార్యక్రమాలు", "Personal Events"),
+    TEMPLE_DISCOVERY("ఆలయ దర్శిని & యాత్ర", "Temple Discovery"),
     LIVE_TV("లైవ్ టీవీ ఛానెళ్లు", "Live TV"),
     QUICK_TOOLS("త్వరిత సాధనాలు", "Quick Tools"),
     NEWS("తాజా వార్తలు", "Top News"),

@@ -91,7 +91,10 @@ data class MainUiState(
     val familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
     val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
     val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
-    val panchangInitialViewMode: Int = 0
+    val panchangInitialViewMode: Int = 0,
+    val templeUserState: com.example.data.temple.TempleUserState = com.example.data.temple.TempleUserState(),
+    val pilgrimagePlannerState: com.example.data.temple.PilgrimagePlannerState = com.example.data.temple.PilgrimagePlannerState(),
+    val selectedTempleId: String? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -105,6 +108,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val familyRepository = com.example.data.repository.FamilyAndEventsRepository(application)
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
     private val dashboardRepository = com.example.data.repository.HomeDashboardRepository(application)
+    private val templeUserRepository = com.example.data.repository.TempleUserRepository(application)
+    private val pilgrimagePlannerRepository = com.example.data.repository.PilgrimagePlannerRepository(application)
     val calendarPanchangCache = com.example.data.phase4c.CalendarPanchangCache()
     private val radioRepository = RadioRepository()
     private val radioPlayerManager = RadioPlayerManager(application)
@@ -182,6 +187,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         observePhase4CReminders()
+
+        // Collect Phase 4D Temple Directory & Pilgrimage Planner local-only state
+        viewModelScope.launch {
+            templeUserRepository.state.collect { tState ->
+                _uiState.value = _uiState.value.copy(templeUserState = tState)
+            }
+        }
+        viewModelScope.launch {
+            pilgrimagePlannerRepository.state.collect { pState ->
+                _uiState.value = _uiState.value.copy(pilgrimagePlannerState = pState)
+            }
+        }
 
         // Load initial radio stations
         loadRadioStations("POPULAR")
@@ -954,6 +971,128 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectNumerologyProfile(profileId: String) {
         repository.selectNumerologyProfile(profileId)
+    }
+
+    // ==================== Phase 4D: Temple Directory & Pilgrimage Planner ====================
+    fun openTempleDirectory() {
+        _uiState.update {
+            it.copy(
+                currentTab = TabItem.MORE,
+                moreDestination = MoreDestination.TEMPLES,
+                selectedTempleId = null
+            )
+        }
+    }
+
+    fun openTemple(templeId: String?) {
+        _uiState.update {
+            if (templeId == null) {
+                it.copy(selectedTempleId = null)
+            } else {
+                it.copy(
+                    currentTab = TabItem.MORE,
+                    moreDestination = MoreDestination.TEMPLES,
+                    selectedTempleId = templeId
+                )
+            }
+        }
+    }
+
+    fun openPilgrimagePlanner() {
+        _uiState.update {
+            it.copy(
+                currentTab = TabItem.MORE,
+                moreDestination = MoreDestination.PILGRIMAGE_PLANNER
+            )
+        }
+    }
+
+    fun toggleTempleFavorite(templeId: String) {
+        val added = templeUserRepository.toggleFavorite(templeId)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        showMessage(
+            if (added) {
+                if (isTe) "ఇష్టమైన ఆలయాలలో చేర్చబడింది" else "Added to favorite temples"
+            } else {
+                if (isTe) "ఇష్టమైన ఆలయాల నుండి తొలగించబడింది" else "Removed from favorites"
+            }
+        )
+    }
+
+    fun toggleTempleVisited(templeId: String) {
+        val visited = templeUserRepository.toggleVisited(templeId)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        showMessage(
+            if (visited) {
+                if (isTe) "దర్శించిన ఆలయంగా గుర్తించబడింది" else "Marked as visited"
+            } else {
+                if (isTe) "దర్శన గుర్తు తొలగించబడింది" else "Removed visited mark"
+            }
+        )
+    }
+
+    fun saveTempleNote(templeId: String, note: String) {
+        templeUserRepository.saveNote(templeId, note)
+    }
+
+    fun createPilgrimagePlan(title: String, targetDateIso: String?, notes: String) {
+        val created = pilgrimagePlannerRepository.createPlan(title, targetDateIso, notes)
+        if (created != null) {
+            val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+            showMessage(if (isTe) "యాత్ర ప్లాన్ సృష్టించబడింది" else "Pilgrimage plan created")
+        }
+    }
+
+    fun createPlanWithTemple(title: String, templeId: String) {
+        val created = pilgrimagePlannerRepository.createPlan(title)
+        if (created != null) {
+            pilgrimagePlannerRepository.addStop(created.id, templeId)
+            val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+            showMessage(if (isTe) "కొత్త ప్లాన్‌లో ఆలయం చేర్చబడింది" else "Created plan & added temple")
+        }
+    }
+
+    fun deletePilgrimagePlan(planId: String) {
+        pilgrimagePlannerRepository.deletePlan(planId)
+    }
+
+    fun selectActivePilgrimagePlan(planId: String) {
+        pilgrimagePlannerRepository.selectActivePlan(planId)
+    }
+
+    fun addTempleToPlan(planId: String, templeId: String) {
+        val added = pilgrimagePlannerRepository.addStop(planId, templeId)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        if (added) {
+            showMessage(if (isTe) "యాత్ర ప్లాన్‌లో చేర్చబడింది" else "Added stop to pilgrimage plan")
+        }
+    }
+
+    fun removeStopFromPlan(planId: String, templeId: String) {
+        pilgrimagePlannerRepository.removeStop(planId, templeId)
+    }
+
+    fun movePlanStopUp(planId: String, templeId: String) {
+        pilgrimagePlannerRepository.moveStopUp(planId, templeId)
+    }
+
+    fun movePlanStopDown(planId: String, templeId: String) {
+        pilgrimagePlannerRepository.moveStopDown(planId, templeId)
+    }
+
+    fun togglePlanStopVisited(planId: String, templeId: String) {
+        pilgrimagePlannerRepository.toggleStopVisited(planId, templeId)
+    }
+
+    fun optimizePlanOrder(planId: String, originLat: Double, originLon: Double) {
+        pilgrimagePlannerRepository.optimizeRouteByDistance(planId, originLat, originLon)
+    }
+
+    fun formatPlanShareText(plan: com.example.data.temple.PilgrimagePlan): String {
+        val prefs = _uiState.value.userPreferences
+        val city = prefs.selectedCity
+        val cityName = if (prefs.language == Language.TELUGU) city.nameTe else city.nameEn
+        return pilgrimagePlannerRepository.formatShareItinerary(plan, prefs.language, cityName, city.latitude, city.longitude)
     }
 
     override fun onCleared() {

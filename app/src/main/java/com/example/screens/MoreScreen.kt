@@ -38,11 +38,13 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TempleHindu
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -199,6 +201,24 @@ fun MoreScreen(
     onSetShowUpcomingEventOnWidget: (Boolean) -> Unit = {},
     onClearReminderHistory: () -> Unit = {},
     onTriggerTestNotificationWithResult: (String) -> Boolean = { false },
+    templeUserState: com.example.data.temple.TempleUserState = com.example.data.temple.TempleUserState(),
+    pilgrimagePlannerState: com.example.data.temple.PilgrimagePlannerState = com.example.data.temple.PilgrimagePlannerState(),
+    selectedTempleId: String? = null,
+    onSelectTemple: (String?) -> Unit = {},
+    onToggleTempleFavorite: (String) -> Unit = {},
+    onToggleTempleVisited: (String) -> Unit = {},
+    onSaveTempleNote: (String, String) -> Unit = { _, _ -> },
+    onCreatePilgrimagePlan: (String, String?, String) -> Unit = { _, _, _ -> },
+    onCreatePlanWithTemple: (String, String) -> Unit = { _, _ -> },
+    onDeletePilgrimagePlan: (String) -> Unit = {},
+    onSelectActivePilgrimagePlan: (String) -> Unit = {},
+    onAddTempleToPlan: (String, String) -> Unit = { _, _ -> },
+    onRemoveStopFromPlan: (String, String) -> Unit = { _, _ -> },
+    onMovePlanStopUp: (String, String) -> Unit = { _, _ -> },
+    onMovePlanStopDown: (String, String) -> Unit = { _, _ -> },
+    onTogglePlanStopVisited: (String, String) -> Unit = { _, _ -> },
+    onOptimizePlanOrder: (String, Double, Double) -> Unit = { _, _, _ -> },
+    onFormatPlanShareText: (com.example.data.temple.PilgrimagePlan) -> String = { "" },
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
@@ -292,6 +312,43 @@ fun MoreScreen(
             onToggleFestivalSubscription = onToggleFestivalSubscription,
             onTriggerTestNotification = onTriggerTestNotificationWithResult,
             onClearHistory = onClearReminderHistory
+        )
+        MoreDestination.TEMPLES -> TempleDirectoryScreen(
+            language = language,
+            selectedCity = selectedCity,
+            userState = templeUserState,
+            plans = pilgrimagePlannerState.plans,
+            selectedTempleId = selectedTempleId,
+            onSelectTemple = onSelectTemple,
+            onToggleFavorite = onToggleTempleFavorite,
+            onToggleVisited = onToggleTempleVisited,
+            onSaveNote = onSaveTempleNote,
+            onAddToPlan = onAddTempleToPlan,
+            onCreatePlanWithTemple = onCreatePlanWithTemple,
+            onOpenPlanner = { onNavigate(MoreDestination.PILGRIMAGE_PLANNER) },
+            onShowMessage = onShowMessage,
+            onBack = onBack
+        )
+        MoreDestination.PILGRIMAGE_PLANNER -> PilgrimagePlannerScreen(
+            language = language,
+            selectedCity = selectedCity,
+            plannerState = pilgrimagePlannerState,
+            onCreatePlan = onCreatePilgrimagePlan,
+            onDeletePlan = onDeletePilgrimagePlan,
+            onSelectPlan = onSelectActivePilgrimagePlan,
+            onAddStop = onAddTempleToPlan,
+            onRemoveStop = onRemoveStopFromPlan,
+            onMoveStopUp = onMovePlanStopUp,
+            onMoveStopDown = onMovePlanStopDown,
+            onToggleStopVisited = onTogglePlanStopVisited,
+            onOptimizeOrder = onOptimizePlanOrder,
+            onOpenTempleDetail = { id ->
+                onSelectTemple(id)
+                onNavigate(MoreDestination.TEMPLES)
+            },
+            onFormatShareText = onFormatPlanShareText,
+            onShowMessage = onShowMessage,
+            onBack = onBack
         )
         MoreDestination.RADIO -> RadioScreen(
             language = language,
@@ -511,6 +568,32 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFFC06A12),
                 iconTintDark = Color(0xFFF5C15C),
                 testTag = "more_grid_reminders"
+            ),
+            MoreFeatureTile(
+                id = "temples",
+                destination = MoreDestination.TEMPLES,
+                titleTe = "ఆలయ దర్శిని",
+                titleEn = "Temple Directory",
+                keywords = "temples ap ts tirumala srisailam yadadri bhadrachalam nearby map gis",
+                icon = Icons.Default.TempleHindu,
+                lightBg = Color(0xFFFFF3E6),
+                darkBg = Color(0xFF2B2014),
+                iconTintLight = Color(0xFFB35D0B),
+                iconTintDark = Color(0xFFF2BC72),
+                testTag = "more_grid_temples"
+            ),
+            MoreFeatureTile(
+                id = "pilgrimage_planner",
+                destination = MoreDestination.PILGRIMAGE_PLANNER,
+                titleTe = "తీర్థయాత్ర ప్లానర్",
+                titleEn = "Pilgrimage Planner",
+                keywords = "pilgrimage yatra itinerary route trip planner stops temples",
+                icon = Icons.Default.Route,
+                lightBg = Color(0xFFE7F4F6),
+                darkBg = Color(0xFF10242A),
+                iconTintLight = Color(0xFF0A6674),
+                iconTintDark = Color(0xFF66DAE8),
+                testTag = "more_grid_pilgrimage_planner"
             ),
             MoreFeatureTile(
                 id = "radio",

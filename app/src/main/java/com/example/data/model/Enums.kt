@@ -26,6 +26,8 @@ enum class MoreDestination {
     VRATHAMS,
     MY_FAMILY,
     REMINDERS,
+    TEMPLES,
+    PILGRIMAGE_PLANNER,
     RADIO,
     CRICKET,
     HOROSCOPE,

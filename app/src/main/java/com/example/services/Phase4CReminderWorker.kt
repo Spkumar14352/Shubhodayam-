@@ -2,6 +2,7 @@ package com.example.services
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ListenableWorker
@@ -190,7 +191,7 @@ class Phase4CReminderWorker(
                 }
             }
 
-            schedulerPrefs.edit().putStringSet(KEY_SENT_KEYS, sentKeys).apply()
+            schedulerPrefs.edit { putStringSet(KEY_SENT_KEYS, sentKeys) }
             ListenableWorker.Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Phase 4C reminder worker failed", e)
@@ -279,7 +280,7 @@ object Phase4CReminderScheduler {
                 policy,
                 request
             )
-            prefs.edit().putString(KEY_LAST_SIGNATURE, sig).apply()
+            prefs.edit { putString(KEY_LAST_SIGNATURE, sig) }
         } catch (e: IllegalStateException) {
             Log.w("Phase4CScheduler", "WorkManager unavailable", e)
         }
@@ -288,9 +289,7 @@ object Phase4CReminderScheduler {
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_LAST_SIGNATURE)
-            .apply()
+            .edit { remove(KEY_LAST_SIGNATURE) }
         try {
             WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
         } catch (e: IllegalStateException) {

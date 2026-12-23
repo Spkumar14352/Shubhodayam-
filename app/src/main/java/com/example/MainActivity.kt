@@ -240,7 +240,11 @@ class MainActivity : ComponentActivity() {
                                             onMoveHomeSectionUp = { viewModel.moveHomeSectionUp(it) },
                                             onMoveHomeSectionDown = { viewModel.moveHomeSectionDown(it) },
                                             onToggleHomeSectionVisibility = { viewModel.toggleHomeSectionVisibility(it) },
-                                            onResetHomeDashboard = { viewModel.resetHomeDashboard() }
+                                            onResetHomeDashboard = { viewModel.resetHomeDashboard() },
+                                            templeUserState = uiState.templeUserState,
+                                            onOpenTemples = { viewModel.openTempleDirectory() },
+                                            onOpenTempleDetail = { id -> viewModel.openTemple(id) },
+                                            onOpenPilgrimagePlanner = { viewModel.openPilgrimagePlanner() }
                                         )
 
                                         TabItem.PANCHANG -> PanchangScreen(
@@ -319,7 +323,9 @@ class MainActivity : ComponentActivity() {
                                                     MoreDestination.POOJA,
                                                     MoreDestination.VRATHAMS,
                                                     MoreDestination.MY_FAMILY,
-                                                    MoreDestination.REMINDERS
+                                                    MoreDestination.REMINDERS,
+                                                    MoreDestination.TEMPLES,
+                                                    MoreDestination.PILGRIMAGE_PLANNER
                                                 )
                                                 val hasActiveGuidedSession = uiState.poojaCompanionState.activeSession != null
                                                 viewModel.navigateBackFromMore()
@@ -413,7 +419,25 @@ class MainActivity : ComponentActivity() {
                                             onSetPersonalEventRemindersEnabled = { viewModel.setPersonalEventRemindersEnabled(it) },
                                             onSetShowUpcomingEventOnWidget = { viewModel.setShowUpcomingEventOnWidget(it) },
                                             onClearReminderHistory = { viewModel.clearReminderHistory() },
-                                            onTriggerTestNotificationWithResult = { viewModel.triggerTestNotification(it) }
+                                            onTriggerTestNotificationWithResult = { viewModel.triggerTestNotification(it) },
+                                            templeUserState = uiState.templeUserState,
+                                            pilgrimagePlannerState = uiState.pilgrimagePlannerState,
+                                            selectedTempleId = uiState.selectedTempleId,
+                                            onSelectTemple = { viewModel.openTemple(it) },
+                                            onToggleTempleFavorite = { viewModel.toggleTempleFavorite(it) },
+                                            onToggleTempleVisited = { viewModel.toggleTempleVisited(it) },
+                                            onSaveTempleNote = { id, note -> viewModel.saveTempleNote(id, note) },
+                                            onCreatePilgrimagePlan = { title, date, notes -> viewModel.createPilgrimagePlan(title, date, notes) },
+                                            onCreatePlanWithTemple = { title, tId -> viewModel.createPlanWithTemple(title, tId) },
+                                            onDeletePilgrimagePlan = { viewModel.deletePilgrimagePlan(it) },
+                                            onSelectActivePilgrimagePlan = { viewModel.selectActivePilgrimagePlan(it) },
+                                            onAddTempleToPlan = { pId, tId -> viewModel.addTempleToPlan(pId, tId) },
+                                            onRemoveStopFromPlan = { pId, tId -> viewModel.removeStopFromPlan(pId, tId) },
+                                            onMovePlanStopUp = { pId, tId -> viewModel.movePlanStopUp(pId, tId) },
+                                            onMovePlanStopDown = { pId, tId -> viewModel.movePlanStopDown(pId, tId) },
+                                            onTogglePlanStopVisited = { pId, tId -> viewModel.togglePlanStopVisited(pId, tId) },
+                                            onOptimizePlanOrder = { pId, lat, lon -> viewModel.optimizePlanOrder(pId, lat, lon) },
+                                            onFormatPlanShareText = { plan -> viewModel.formatPlanShareText(plan) }
                                         )
                                     }
 

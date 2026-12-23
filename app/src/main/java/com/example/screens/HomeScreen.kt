@@ -127,6 +127,10 @@ fun HomeScreen(
     onMoveHomeSectionDown: (com.example.data.phase4c.HomeSectionId) -> Unit = {},
     onToggleHomeSectionVisibility: (com.example.data.phase4c.HomeSectionId) -> Unit = {},
     onResetHomeDashboard: () -> Unit = {},
+    templeUserState: com.example.data.temple.TempleUserState = com.example.data.temple.TempleUserState(),
+    onOpenTemples: () -> Unit = {},
+    onOpenTempleDetail: (String) -> Unit = {},
+    onOpenPilgrimagePlanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -234,6 +238,16 @@ fun HomeScreen(
                         events = personalEvents,
                         onOpenFamily = { onNavigateMore(MoreDestination.MY_FAMILY) },
                         modifier = Modifier.padding(horizontal = ShubhodayaSpacing.screenHorizontal)
+                    )
+                }
+                com.example.data.phase4c.HomeSectionId.TEMPLE_DISCOVERY -> {
+                    com.example.components.HomeTempleDiscoveryCard(
+                        language = language,
+                        selectedCity = selectedCity,
+                        templeUserState = templeUserState,
+                        onOpenDirectory = onOpenTemples,
+                        onOpenTemple = onOpenTempleDetail,
+                        onOpenPlanner = onOpenPilgrimagePlanner
                     )
                 }
                 com.example.data.phase4c.HomeSectionId.LIVE_TV -> {
