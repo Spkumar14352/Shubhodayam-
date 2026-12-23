@@ -24,6 +24,28 @@ fun envOrProperty(name: String): String {
   return ""
 }
 
+fun cleanConfigValue(raw: String): String =
+  raw.trim().trim('"', '\'').trim()
+
+val uuidPlaceholderPattern =
+  Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+fun resolveEndpointUrl(explicit: String, supabaseUrl: String, functionName: String): String {
+  val cleaned = cleanConfigValue(explicit)
+  val isPlaceholder = cleaned.isEmpty() ||
+    cleaned.startsWith("MY_", ignoreCase = true) ||
+    cleaned.startsWith("YOUR_", ignoreCase = true) ||
+    uuidPlaceholderPattern.matches(cleaned) ||
+    (cleaned.startsWith("<") && cleaned.endsWith(">"))
+  return when {
+    isPlaceholder -> if (supabaseUrl.isNotEmpty()) "$supabaseUrl/functions/v1/$functionName" else ""
+    cleaned.startsWith("https://", ignoreCase = true) -> cleaned.trimEnd('/')
+    cleaned.startsWith("functions/", ignoreCase = true) || cleaned.startsWith("/functions/", ignoreCase = true) ->
+      if (supabaseUrl.isNotEmpty()) "$supabaseUrl/${cleaned.trimStart('/')}" else cleaned
+    else -> cleaned
+  }
+}
+
 fun quoteBuildConfig(value: String): String =
   "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
@@ -53,24 +75,30 @@ android {
     // Public HTTPS Supabase backend configuration.
     // Default endpoints derive cleanly from SUPABASE_URL when overrides are blank.
     // Private Gemini, Cricket, and YouTube API keys remain strictly on the backend and are NEVER shipped in release APKs.
-    val configuredSupabaseUrl = envOrProperty("SUPABASE_URL").trimEnd('/')
-    val configuredAnonKey = envOrProperty("SUPABASE_ANON_KEY")
-    val resolvedLiveStatusUrl = envOrProperty("LIVE_STATUS_URL")
-      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/live-status" else "" }
-    val resolvedAiProxyUrl = envOrProperty("AI_PROXY_URL")
-      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/ai-proxy" else "" }
-    val resolvedCricketProxyUrl = envOrProperty("CRICKET_PROXY_URL")
-      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/cricket-proxy" else "" }
-    val requireConnectedBackend = envOrProperty("REQUIRE_CONNECTED_BACKEND").equals("true", ignoreCase = true)
+    val configuredSupabaseUrl = cleanConfigValue(envOrProperty("SUPABASE_URL")).trimEnd('/')
+    val configuredAnonKey = cleanConfigValue(envOrProperty("SUPABASE_ANON_KEY"))
+    val rawLiveStatusUrl = envOrProperty("LIVE_STATUS_URL")
+    val resolvedLiveStatusUrl = resolveEndpointUrl(rawLiveStatusUrl, configuredSupabaseUrl, "live-status")
+    val resolvedAiProxyUrl = resolveEndpointUrl(envOrProperty("AI_PROXY_URL"), configuredSupabaseUrl, "ai-proxy")
+    val resolvedCricketProxyUrl = resolveEndpointUrl(envOrProperty("CRICKET_PROXY_URL"), configuredSupabaseUrl, "cricket-proxy")
+    val requireConnectedBackend = cleanConfigValue(envOrProperty("REQUIRE_CONNECTED_BACKEND")).equals("true", ignoreCase = true)
     if (requireConnectedBackend) {
-      check(configuredSupabaseUrl.startsWith("https://")) {
+      check(configuredSupabaseUrl.startsWith("https://", ignoreCase = true)) {
         "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS SUPABASE_URL."
       }
-      check(configuredAnonKey.isNotEmpty() && !configuredAnonKey.startsWith("MY_")) {
+      check(configuredAnonKey.isNotEmpty() && !configuredAnonKey.startsWith("MY_", ignoreCase = true)) {
         "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_ANON_KEY (public publishable/anon key)."
       }
-      check(resolvedLiveStatusUrl.startsWith("https://")) {
-        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS LIVE_STATUS_URL."
+      check(resolvedLiveStatusUrl.startsWith("https://", ignoreCase = true)) {
+        val hint = when {
+          resolvedLiveStatusUrl.isEmpty() -> "empty"
+          resolvedLiveStatusUrl.startsWith("http://", ignoreCase = true) -> "http:// (must be https://)"
+          uuidPlaceholderPattern.matches(resolvedLiveStatusUrl) -> "UUID placeholder"
+          resolvedLiveStatusUrl.contains("://") -> "other URL scheme (${resolvedLiveStatusUrl.substringBefore("://")})"
+          resolvedLiveStatusUrl.contains("/") -> "path without https:// scheme (len=${resolvedLiveStatusUrl.length})"
+          else -> "non-URL value (len=${resolvedLiveStatusUrl.length}, hasDot=${resolvedLiveStatusUrl.contains('.')}, hasDash=${resolvedLiveStatusUrl.contains('-')})"
+        }
+        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS LIVE_STATUS_URL (got $hint)."
       }
     }
 
@@ -174,6 +202,7 @@ secrets {
       "LIVE_STATUS_URL",
       "AI_PROXY_URL",
       "CRICKET_PROXY_URL",
+      "REQUIRE_CONNECTED_BACKEND",
       "ADMOB_APP_ID",
       "ADMOB_BANNER_UNIT_ID",
       "ADMOB_INTERSTITIAL_UNIT_ID",
