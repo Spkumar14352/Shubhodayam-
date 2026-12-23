@@ -5,10 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.components.BottomNavBar
 import com.example.components.CityPickerDialog
+import com.example.components.StartupCoordinator
+import com.example.components.TempleSunriseSplashOverlay
 import com.example.components.TopHeaderBar
 import com.example.data.model.MoreDestination
 import com.example.data.model.TabItem
@@ -45,11 +50,21 @@ import com.example.ui.theme.ShubhodayaTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
+    private val startupCoordinator = StartupCoordinator()
+    private val splashTimeoutHandler = Handler(Looper.getMainLooper())
+    private var showBrandSplashOverlay by mutableStateOf(false)
+    private var isLocalStartupReady = false
+
     override fun onStart() {
         super.onStart()
         viewModel.refreshWidgetData()
         viewModel.refreshEclipses()
         com.example.services.AiReportSyncScheduler.syncIfPending(applicationContext)
+    }
+
+    override fun onDestroy() {
+        splashTimeoutHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     // Eclipse reminders need the notification permission on Android 13 and later.
@@ -67,8 +82,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Warm/deep-link return must never replay the cold-launch overlay.
+        showBrandSplashOverlay = false
+        startupCoordinator.markOverlayCompleted()
         handleNotificationIntent(intent)
     }
+
+    private fun hasNotificationDeepLink(intent: Intent?): Boolean =
+        !intent?.getStringExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST).isNullOrBlank()
 
     private fun handleNotificationIntent(intent: Intent?) {
         val dest = intent?.getStringExtra(com.example.services.LocalNotificationScheduler.EXTRA_NOTIFICATION_DEST)
@@ -81,14 +102,42 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        val deepLinkLaunch = hasNotificationDeepLink(intent)
+        val isConfigChange = savedInstanceState != null
+        val reducedMotion = StartupCoordinator.isReducedMotionEnabled(applicationContext)
+        val initialLaunchState = startupCoordinator.onLaunchEvaluated(
+            isWarmLaunch = false,
+            isConfigurationChange = isConfigChange,
+            hasNotificationDeepLink = deepLinkLaunch,
+            reducedMotion = reducedMotion
+        )
+        showBrandSplashOverlay = initialLaunchState.showBrandOverlay
+
+        splashScreen.setKeepOnScreenCondition {
+            !isLocalStartupReady && startupCoordinator.state.isSystemSplashHeld
+        }
+        splashTimeoutHandler.postDelayed({
+            isLocalStartupReady = true
+            startupCoordinator.checkTimeout(StartupCoordinator.DEFAULT_MAX_SYSTEM_HOLD_MS)
+        }, StartupCoordinator.DEFAULT_MAX_SYSTEM_HOLD_MS)
+
+        // Initialize non-blocking local services; never wait on Supabase, feeds, or AdMob.
         com.example.data.repository.SupabaseSessionProvider.init(applicationContext)
         enableEdgeToEdge()
+        handleNotificationIntent(intent)
+
+        // Preferences & initial Panchangam are hydrated synchronously in MainViewModel.init.
+        val prefsLoaded = viewModel.uiState.value.userPreferences
+        isLocalStartupReady = true
+        startupCoordinator.markLocalReady()
+
         com.example.ads.AdsManager.initializeAndRequestConsent(this)
-        if (viewModel.uiState.value.userPreferences.hasCompletedOnboarding) {
+        if (prefsLoaded.hasCompletedOnboarding) {
             requestNotificationPermissionIfNeeded()
         }
-        handleNotificationIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -534,6 +583,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    TempleSunriseSplashOverlay(
+                        visible = showBrandSplashOverlay,
+                        language = uiState.userPreferences.language,
+                        onDismiss = {
+                            showBrandSplashOverlay = false
+                            startupCoordinator.markOverlayCompleted()
+                        }
+                    )
                 }
             }
         }

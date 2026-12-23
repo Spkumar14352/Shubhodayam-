@@ -14,10 +14,10 @@ object TempleCatalog {
     private data class TempleEnrichment(
         val altTe: List<String> = emptyList(),
         val altEn: List<String> = emptyList(),
-        val coordSource: String = "Offline regional town/shrine reference (field check pending)",
+        val coordSource: String = "Approximate locality reference (not field-surveyed entrance pin)",
         val accuracy: CoordinateAccuracy = CoordinateAccuracy.APPROXIMATE_TOWN,
         val locStatus: LocationVerificationStatus = LocationVerificationStatus.APPROXIMATE,
-        val uncertaintyMeters: Int? = 1500,
+        val uncertaintyMeters: Int? = null,
         val devotionalIds: List<String> = emptyList(),
         val poojaId: String? = null
     )

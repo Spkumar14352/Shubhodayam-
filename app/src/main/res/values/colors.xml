@@ -1,2 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources />
+<resources>
+    <color name="splash_teal_deep">#FF062F30</color>
+    <color name="splash_teal_secondary">#FF144645</color>
+    <color name="splash_temple_gold">#FFD6A344</color>
+    <color name="splash_warm_ivory">#FFFFF8E9</color>
+</resources>

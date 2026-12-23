@@ -95,3 +95,13 @@ test("Phase 3 and optional Phase 3.1 migrations preserve RLS and service_role-on
   assert.match(m31, /enable row level security/i);
   assert.match(m31, /revoke all on table public\.ai_content_reports from public, anon, authenticated/i);
 });
+
+test("live-status rechecks known live videos, preserves unavailable status, and emits X-Fetched-At", () => {
+  const src = read("supabase/functions/live-status/index.ts");
+  assert.match(src, /recheckKnownLiveVideos/);
+  assert.match(src, /RECENT_UPLOADS\s*=\s*25/);
+  assert.match(src, /status:\s*"unavailable"/);
+  assert.match(src, /"X-Fetched-At"/);
+  assert.match(src, /MAX_STALE_MS/);
+});
+

@@ -30,7 +30,7 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@style/Theme.MyApplication">
+            android:theme="@style/Theme.Shubhodaya.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

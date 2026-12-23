@@ -79,7 +79,7 @@ class Phase4EReminderRegressionTest {
             DailyMorningReminderScheduler.UNIQUE_WORK_NAME,
             FestivalReminderScheduler.UNIQUE_WORK_NAME,
             Phase4BReminderScheduler.UNIQUE_WORK_NAME,
-            Phase4CReminderScheduler.UNIQUE_WORK_NAME
+            Phase4CReminderScheduler.slotUniqueWorkName("08:00")
         )
         for (name in uniqueNames) {
             val infos = wm.getWorkInfosForUniqueWork(name).get()

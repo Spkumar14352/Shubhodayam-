@@ -104,6 +104,7 @@ fun TempleDetailScreen(
 
     var noteDraft by remember(temple.id, savedNote) { mutableStateOf(savedNote) }
     var showPlanPicker by remember { mutableStateOf(false) }
+    var showDirectionsCaution by remember { mutableStateOf(false) }
     var newPlanTitle by remember { mutableStateOf("") }
 
     val distanceKm = remember(temple.id, referenceCity) {
@@ -279,7 +280,13 @@ fun TempleDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { TempleIntentsHelper.openDirections(context, temple, language, onShowMessage) },
+                            onClick = {
+                                if (temple.needsLocationCaution()) {
+                                    showDirectionsCaution = true
+                                } else {
+                                    TempleIntentsHelper.openDirections(context, temple, language, onShowMessage)
+                                }
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("temple_directions_btn")
@@ -712,6 +719,43 @@ fun TempleDetailScreen(
             dismissButton = {
                 TextButton(onClick = { showPlanPicker = false }) {
                     Text(if (isTelugu) "మూసివేయి" else "Close")
+                }
+            }
+        )
+    }
+
+    if (showDirectionsCaution) {
+        AlertDialog(
+            onDismissRequest = { showDirectionsCaution = false },
+            title = {
+                Text(
+                    if (isTelugu) "సుమారు స్థాన గమనిక" else "Approximate Location Notice",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    if (isTelugu) {
+                        "ఈ ఆలయ కోఆర్డినేట్లు సుమారు ప్రాంత/పట్టణ సూచన మాత్రమే (ప్రవేశ ద్వారం పిన్ క్షేత్ర స్థాయిలో నిర్ధారించబడలేదు). ప్రయాణానికి ముందు మీ మ్యాప్స్ యాప్‌లో ఖచ్చితమైన ఆలయ ప్రవేశ ద్వారాన్ని సరిచూసుకోండి."
+                    } else {
+                        "These coordinates are an approximate locality reference (entrance pin is not field-verified). Please confirm the exact temple entrance pin inside your maps app before traveling."
+                    }
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showDirectionsCaution = false }) {
+                    Text(if (isTelugu) "రద్దు" else "Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDirectionsCaution = false
+                        TempleIntentsHelper.openDirections(context, temple, language, onShowMessage)
+                    },
+                    modifier = Modifier.testTag("temple_directions_confirm_btn")
+                ) {
+                    Text(if (isTelugu) "మ్యాప్స్ తెరవండి" else "Continue to Maps")
                 }
             }
         )

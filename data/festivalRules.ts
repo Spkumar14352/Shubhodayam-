@@ -138,19 +138,19 @@ export const festivalRules: FestivalRule[] = [
     "descriptionEn": "Beginning of the nine-night Autumn Navaratri festival honoring Goddess Durga across Ashwayuja Shukla Pratipada through Navami (concluding with Vijaya Dasami).",
     "descriptionTe": "ఆశ్వయుజ శుక్ల పాడ్యమి నుండి నవమి వరకు జరుపుకునే తొమ్మిది రాత్రుల దేవీ నవరాత్రి ఉత్సవాల ప్రారంభం (విజయదశమితో ముగుస్తుంది).",
     "ritualsEn": "Kalasha sthapana, daily Devi puja, Lalitha Sahasranama recitation, and community cultural celebrations.",
-    "ritualsTe": "కలశ స్థాపన, నిత్య దేవీ అలంకారం, లలితా సహస్రనామ పారాయణం మరియు భజనలు.",
-    "offsets": [
-      {
-        "id": "durgashtami", "days": 7, "nameEn": "Durgashtami (Navaratri Day 8)", "nameTe": "దుర్గాష్టమి (నవరాత్రి 8వ రోజు)",
-        "descriptionEn": "Eighth day of Sharannavaratri dedicated to Goddess Durga.",
-        "descriptionTe": "శరన్నవరాత్రులలో ఎనిమిదవ రోజు దుర్గాష్టమి పూజ."
-      },
-      {
-        "id": "mahanavami", "days": 8, "nameEn": "Mahanavami (Navaratri Day 9)", "nameTe": "మహర్నవమి (నవరాత్రి 9వ రోజు)",
-        "descriptionEn": "Ninth day of Sharannavaratri marked by Ayudha and Saraswati prayers.",
-        "descriptionTe": "శరన్నవరాత్రులలో తొమ్మిదవ రోజు ఆయుధ, సరస్వతీ పూజలు."
-      }
-    ]
+    "ritualsTe": "కలశ స్థాపన, నిత్య దేవీ అలంకారం, లలితా సహస్రనామ పారాయణం మరియు భజనలు."
+  },
+  {
+    "id": "durgashtami", "type": "tithi", "month": "Ashwayuja", "paksha": "shukla", "tithi": 8, "kala": "sunrise", "major": true,
+    "nameEn": "Durgashtami (Maha Ashtami)", "nameTe": "దుర్గాష్టమి (మహా అష్టమి)",
+    "descriptionEn": "Ashwayuja Shukla Ashtami during Sharannavaratri dedicated to Goddess Durga.",
+    "descriptionTe": "శరన్నవరాత్రులలో ఆశ్వయుజ శుక్ల అష్టమి నాడు జరుపుకునే దుర్గాష్టమి పూజ."
+  },
+  {
+    "id": "mahanavami", "type": "tithi", "month": "Ashwayuja", "paksha": "shukla", "tithi": 9, "kala": "aparahna", "major": true,
+    "nameEn": "Mahanavami (Ayudha Puja)", "nameTe": "మహర్నవమి (ఆయుధ పూజ)",
+    "descriptionEn": "Ashwayuja Shukla Navami during Sharannavaratri marked by Ayudha and Saraswati prayers.",
+    "descriptionTe": "శరన్నవరాత్రులలో ఆశ్వయుజ శుక్ల నవమి నాడు జరుపుకునే ఆయుధ, సరస్వతీ పూజలు."
   },
   {
     "id": "dasara", "type": "tithi", "month": "Ashwayuja", "paksha": "shukla", "tithi": 10, "kala": "aparahna", "major": true,

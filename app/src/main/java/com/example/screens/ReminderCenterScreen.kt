@@ -337,8 +337,8 @@ fun ReminderCenterScreen(
                         )
                         HorizontalDivider()
                         ReminderToggleRow(
-                            label = if (isTelugu) "వ్యక్తిగత కార్యక్రమాలు (${reminderCenter.personalEventReminderTime})" else "Personal Events (${reminderCenter.personalEventReminderTime})",
-                            subtitle = if (isTelugu) "పుట్టినరోజులు, వార్షికోత్సవాలు & పూజలు" else "Birthdays, anniversaries & custom events",
+                            label = if (isTelugu) "వ్యక్తిగత కార్యక్రమాలు (డిఫాల్ట్ ${reminderCenter.personalEventReminderTime})" else "Personal Events (default ${reminderCenter.personalEventReminderTime})",
+                            subtitle = if (isTelugu) "ప్రత్యేక రిమైండర్ సమయం లేకపోతే ఈ సమయాన్ని ఉపయోగిస్తుంది" else "Used when an event has no custom reminder time",
                             checked = reminderCenter.personalEventRemindersEnabled,
                             enabled = userPreferences.notificationsEnabled,
                             onCheckedChange = onSetPersonalEventRemindersEnabled,

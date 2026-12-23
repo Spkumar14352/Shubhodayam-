@@ -841,7 +841,6 @@ private fun LiveChannelCard(
     onClick: () -> Unit
 ) {
     val muhurtham = MaterialTheme.muhurthamColors
-    val isLive = channel.youtubeChannelId.isNotBlank()
     val isDevotional = channel.category == "Devotional"
 
     Card(
@@ -890,7 +889,10 @@ private fun LiveChannelCard(
                     )
                 }
 
-                LiveStatusPill(isLive = isLive)
+                LiveStatusPill(
+                    isLive = false,
+                    labelOverride = Translations.tr("live_watch_channel", language)
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))

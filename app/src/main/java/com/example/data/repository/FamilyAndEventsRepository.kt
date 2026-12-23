@@ -130,6 +130,7 @@ class FamilyAndEventsRepository(
                             linkedProfileId = linkedProfile,
                             eventDate = date,
                             eventTime = obj.optString("eventTime").takeIf { it.isNotBlank() },
+                            reminderTime = obj.optString("reminderTime").takeIf { it.isNotBlank() },
                             recurrenceType = recurrence,
                             reminderEnabled = obj.optBoolean("reminderEnabled", true),
                             advanceOffsetDays = obj.optInt("advanceOffsetDays", 0).coerceIn(0, 30),
@@ -183,6 +184,7 @@ class FamilyAndEventsRepository(
                     .put("linkedProfileId", e.linkedProfileId.orEmpty())
                     .put("eventDate", e.eventDate.toString())
                     .put("eventTime", e.eventTime.orEmpty())
+                    .put("reminderTime", e.reminderTime.orEmpty())
                     .put("recurrenceType", e.recurrenceType.name)
                     .put("reminderEnabled", e.reminderEnabled)
                     .put("advanceOffsetDays", e.advanceOffsetDays.coerceIn(0, 30))
@@ -279,6 +281,7 @@ class FamilyAndEventsRepository(
             title = event.title.trim(),
             linkedProfileId = validProfileId,
             eventTime = event.eventTime?.trim()?.takeIf { it.isNotEmpty() },
+            reminderTime = event.reminderTime?.trim()?.takeIf { it.isNotEmpty() },
             advanceOffsetDays = event.advanceOffsetDays.coerceIn(0, 30),
             notes = event.notes.trim()
         )

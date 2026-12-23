@@ -2,12 +2,13 @@ package com.example.services
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
+import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.example.data.AstronomyEngine
 import com.example.data.model.City
 import com.example.data.model.PanchangProvider
@@ -21,7 +22,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * WorkManager worker that notifies the user 15 minutes before Rahu Kalam begins
- * for their configured city and language, then schedules tomorrow's Rahu Kalam window.
+ * for their configured city and language, then safely chains tomorrow's Rahu Kalam window
+ * via [ReminderScheduleCoordinator] without cancelling the currently running worker.
  */
 class RahuKalamReminderWorker(
     appContext: Context,
@@ -30,6 +32,15 @@ class RahuKalamReminderWorker(
 
     override suspend fun doWork(): ListenableWorker.Result = withContext(Dispatchers.Default) {
         try {
+            if (ReminderScheduleCoordinator.isStaleGeneration(
+                    applicationContext,
+                    RahuKalamReminderScheduler.UNIQUE_WORK_NAME,
+                    inputData
+                )
+            ) {
+                return@withContext ListenableWorker.Result.success()
+            }
+
             val prefs = UserPreferencesRepository(applicationContext).userPreferences.value
             if (!prefs.notificationsEnabled || !prefs.rahuKalamReminderEnabled) {
                 RahuKalamReminderScheduler.cancel(applicationContext)
@@ -49,17 +60,14 @@ class RahuKalamReminderWorker(
                     language = prefs.language
                 )
                 if (posted) {
-                    schedulerPrefs.edit().putString(KEY_LAST_POSTED_RAHU_DATE, todayKey).apply()
+                    schedulerPrefs.edit { putString(KEY_LAST_POSTED_RAHU_DATE, todayKey) }
                 }
             }
 
-            // Schedule tomorrow's weekday/sunrise-specific Rahu Kalam alert.
-            RahuKalamReminderScheduler.syncSchedule(
+            RahuKalamReminderScheduler.enqueueNextOccurrence(
                 context = applicationContext,
-                notificationsEnabled = true,
-                rahuEnabled = true,
                 city = prefs.selectedCity,
-                forceReplace = true,
+                inputData = inputData,
                 now = ZonedDateTime.now().plusMinutes(20)
             )
             ListenableWorker.Result.success()
@@ -84,15 +92,10 @@ object RahuKalamReminderScheduler {
     const val UNIQUE_WORK_NAME = "shubhodaya_rahu_kalam_reminder"
     const val WORK_TAG = "rahu_kalam_reminder"
 
-    private const val TAG = "RahuKalamScheduler"
     private const val KEY_LAST_CITY_ID = "last_scheduled_rahu_city"
     private const val KEY_LAST_DATE = "last_scheduled_rahu_date"
     private const val LEAD_MINUTES = 15L
 
-    /**
-     * Computes milliseconds until 15 minutes before the next upcoming Rahu Kalam window
-     * for [city] (today if not yet passed, otherwise tomorrow).
-     */
     fun computeNextDelayMillis(
         city: City,
         now: ZonedDateTime = ZonedDateTime.now()
@@ -137,39 +140,60 @@ object RahuKalamReminderScheduler {
         val shouldReplace = forceReplace || lastCity != city.id || lastDate != todayStr
 
         val delayMillis = computeNextDelayMillis(city, now)
-        val request = OneTimeWorkRequestBuilder<RahuKalamReminderWorker>()
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .addTag(WORK_TAG)
-            .build()
-
-        val policy = if (shouldReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-
-        try {
-            WorkManager.getInstance(appContext).enqueueUniqueWork(
-                UNIQUE_WORK_NAME,
-                policy,
-                request
-            )
-            prefs.edit()
-                .putString(KEY_LAST_CITY_ID, city.id)
-                .putString(KEY_LAST_DATE, todayStr)
-                .apply()
-        } catch (e: IllegalStateException) {
-            Log.w(TAG, "WorkManager not initialized; skipping Rahu Kalam schedule", e)
+        val enqueued = ReminderScheduleCoordinator.syncExternal(
+            context = appContext,
+            uniqueWorkName = UNIQUE_WORK_NAME,
+            shouldReplace = shouldReplace
+        ) { generation ->
+            OneTimeWorkRequestBuilder<RahuKalamReminderWorker>()
+                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(ReminderScheduleCoordinator.KEY_SCHEDULE_GENERATION to generation))
+                .addTag(WORK_TAG)
+                .build()
         }
+        if (enqueued) {
+            prefs.edit {
+                putString(KEY_LAST_CITY_ID, city.id)
+                putString(KEY_LAST_DATE, todayStr)
+            }
+        }
+    }
+
+    internal fun enqueueNextOccurrence(
+        context: Context,
+        city: City,
+        inputData: Data,
+        now: ZonedDateTime = ZonedDateTime.now().plusMinutes(20)
+    ): Boolean {
+        val delayMillis = computeNextDelayMillis(city, now)
+        val enqueued = ReminderScheduleCoordinator.enqueueNextAfterCompletion(
+            context = context,
+            uniqueWorkName = UNIQUE_WORK_NAME,
+            inputData = inputData
+        ) { generation ->
+            OneTimeWorkRequestBuilder<RahuKalamReminderWorker>()
+                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(ReminderScheduleCoordinator.KEY_SCHEDULE_GENERATION to generation))
+                .addTag(WORK_TAG)
+                .build()
+        }
+        if (enqueued) {
+            context.applicationContext.getSharedPreferences(DailyMorningReminderScheduler.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit {
+                    putString(KEY_LAST_CITY_ID, city.id)
+                    putString(KEY_LAST_DATE, now.toLocalDate().toString())
+                }
+        }
+        return enqueued
     }
 
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         appContext.getSharedPreferences(DailyMorningReminderScheduler.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_LAST_CITY_ID)
-            .remove(KEY_LAST_DATE)
-            .apply()
-        try {
-            WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
-        } catch (e: IllegalStateException) {
-            Log.w(TAG, "WorkManager not initialized; skipping Rahu Kalam cancel", e)
-        }
+            .edit {
+                remove(KEY_LAST_CITY_ID)
+                remove(KEY_LAST_DATE)
+            }
+        ReminderScheduleCoordinator.cancelAndInvalidate(appContext, UNIQUE_WORK_NAME)
     }
 }

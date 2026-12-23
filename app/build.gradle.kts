@@ -45,18 +45,42 @@ android {
     applicationId = "com.spk.shubhodaya"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.0.0-rc1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    // Optional HTTPS backend Edge Function endpoints and public Supabase Auth config (all blank by default for offline builds).
+    // Public HTTPS Supabase backend configuration.
+    // Default endpoints derive cleanly from SUPABASE_URL when overrides are blank.
     // Private Gemini, Cricket, and YouTube API keys remain strictly on the backend and are NEVER shipped in release APKs.
-    buildConfigField("String", "SUPABASE_URL", quoteBuildConfig(envOrProperty("SUPABASE_URL")))
-    buildConfigField("String", "SUPABASE_ANON_KEY", quoteBuildConfig(envOrProperty("SUPABASE_ANON_KEY")))
-    buildConfigField("String", "LIVE_STATUS_URL", quoteBuildConfig(envOrProperty("LIVE_STATUS_URL")))
-    buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(envOrProperty("AI_PROXY_URL")))
-    buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(envOrProperty("CRICKET_PROXY_URL")))
+    val configuredSupabaseUrl = envOrProperty("SUPABASE_URL").trimEnd('/')
+    val configuredAnonKey = envOrProperty("SUPABASE_ANON_KEY")
+    val resolvedLiveStatusUrl = envOrProperty("LIVE_STATUS_URL")
+      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/live-status" else "" }
+    val resolvedAiProxyUrl = envOrProperty("AI_PROXY_URL")
+      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/ai-proxy" else "" }
+    val resolvedCricketProxyUrl = envOrProperty("CRICKET_PROXY_URL")
+      .ifEmpty { if (configuredSupabaseUrl.isNotEmpty()) "$configuredSupabaseUrl/functions/v1/cricket-proxy" else "" }
+    val requireConnectedBackend = envOrProperty("REQUIRE_CONNECTED_BACKEND").equals("true", ignoreCase = true)
+    if (requireConnectedBackend) {
+      check(configuredSupabaseUrl.startsWith("https://")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS SUPABASE_URL."
+      }
+      check(configuredAnonKey.isNotEmpty() && !configuredAnonKey.startsWith("MY_")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_ANON_KEY (public publishable/anon key)."
+      }
+      check(resolvedLiveStatusUrl.startsWith("https://")) {
+        "REQUIRE_CONNECTED_BACKEND=true requires an HTTPS LIVE_STATUS_URL."
+      }
+    }
+
+    buildConfigField("String", "SUPABASE_URL", quoteBuildConfig(configuredSupabaseUrl))
+    buildConfigField("String", "SUPABASE_ANON_KEY", quoteBuildConfig(configuredAnonKey))
+    buildConfigField("String", "LIVE_STATUS_URL", quoteBuildConfig(resolvedLiveStatusUrl))
+    buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(resolvedAiProxyUrl))
+    buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(resolvedCricketProxyUrl))
+    buildConfigField("String", "PRIVACY_POLICY_URL", quoteBuildConfig(envOrProperty("PRIVACY_POLICY_URL")))
+    buildConfigField("String", "SUPPORT_EMAIL", quoteBuildConfig(envOrProperty("SUPPORT_EMAIL")))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -153,7 +177,9 @@ secrets {
       "ADMOB_APP_ID",
       "ADMOB_BANNER_UNIT_ID",
       "ADMOB_INTERSTITIAL_UNIT_ID",
-      "ADMOB_NATIVE_UNIT_ID"
+      "ADMOB_NATIVE_UNIT_ID",
+      "PRIVACY_POLICY_URL",
+      "SUPPORT_EMAIL"
     )
   )
 }
@@ -212,6 +238,7 @@ dependencies {
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)

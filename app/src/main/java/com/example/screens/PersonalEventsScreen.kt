@@ -173,8 +173,10 @@ fun PersonalEventRowCard(
                         } else {
                             if (isTelugu) "${event.advanceOffsetDays} రోజుల ముందు" else "${event.advanceOffsetDays} day(s) before"
                         }
+                        val remTimeSuffix = event.reminderTime?.let { " @ $it" } ?: " (08:00 default)"
+                        val eventTimeSuffix = event.eventTime?.let { if (isTelugu) " • కార్యక్రమం: $it" else " • Event: $it" }.orEmpty()
                         Text(
-                            text = remText + (event.eventTime?.let { " • $it" } ?: ""),
+                            text = (if (event.reminderEnabled) remText + remTimeSuffix else remText) + eventTimeSuffix,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -306,13 +308,15 @@ fun PersonalEventEditorDialog(
     var linkedProfileId by remember(existing) { mutableStateOf(existing?.linkedProfileId) }
     var eventDate by remember(existing, initialDate) { mutableStateOf(existing?.eventDate ?: initialDate) }
     var eventTime by remember(existing) { mutableStateOf(existing?.eventTime.orEmpty()) }
+    var reminderTime by remember(existing) { mutableStateOf(existing?.reminderTime.orEmpty()) }
     var recurrence by remember(existing) { mutableStateOf(existing?.recurrenceType ?: RecurrenceType.ONE_TIME) }
     var reminderEnabled by remember(existing) { mutableStateOf(existing?.reminderEnabled ?: true) }
     var advanceOffsetDays by remember(existing) { mutableIntStateOf(existing?.advanceOffsetDays ?: 0) }
     var notes by remember(existing) { mutableStateOf(existing?.notes.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val timeError = eventTime.isNotBlank() && !Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(eventTime.trim())
+    val timeError = eventTime.isNotBlank() && !PersonalEvent.REMINDER_TIME_REGEX.matches(eventTime.trim())
+    val reminderTimeError = reminderTime.isNotBlank() && !PersonalEvent.REMINDER_TIME_REGEX.matches(reminderTime.trim())
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -404,10 +408,17 @@ fun PersonalEventEditorDialog(
                 OutlinedTextField(
                     value = eventTime,
                     onValueChange = { eventTime = it },
-                    label = { Text(if (isTelugu) "సమయం (ఐచ్ఛికం, ఉదా. 08:30)" else "Time (optional, HH:mm)") },
+                    label = {
+                        Text(
+                            if (isTelugu) "కార్యక్రమ సమయం (ఐచ్ఛికం, HH:mm)"
+                            else "Event time (optional display, HH:mm)"
+                        )
+                    },
                     isError = timeError,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("event_time_input")
                 )
 
                 Text(
@@ -515,6 +526,31 @@ fun PersonalEventEditorDialog(
                             )
                         }
                     }
+                    OutlinedTextField(
+                        value = reminderTime,
+                        onValueChange = {
+                            reminderTime = it
+                            errorText = null
+                        },
+                        label = {
+                            Text(
+                                if (isTelugu) "రిమైండర్ సమయం (ఐచ్ఛికం, HH:mm)"
+                                else "Reminder time (optional, HH:mm)"
+                            )
+                        },
+                        supportingText = {
+                            Text(
+                                if (isTelugu) "ఖాళీగా ఉంచితే గ్లోబల్ రిమైండర్ సమయం (డిఫాల్ట్ 08:00) ఉపయోగించబడుతుంది."
+                                else "Leave blank to use your global Reminder Center time (default 08:00).",
+                                fontSize = 10.5.sp
+                            )
+                        },
+                        isError = reminderTimeError,
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("event_reminder_time_input")
+                    )
                 }
 
                 OutlinedTextField(
@@ -560,7 +596,7 @@ fun PersonalEventEditorDialog(
                         errorText = if (isTelugu) "దయచేసి శీర్షిక నమోదు చేయండి." else "Please enter an event title."
                         return@Button
                     }
-                    if (timeError) {
+                    if (timeError || reminderTimeError) {
                         errorText = if (isTelugu) "సమయాన్ని HH:mm (ఉదా. 08:30) ఫార్మాట్‌లో ఇవ్వండి." else "Use HH:mm format (e.g., 08:30)."
                         return@Button
                     }
@@ -570,6 +606,7 @@ fun PersonalEventEditorDialog(
                         linkedProfileId = linkedProfileId,
                         eventDate = eventDate,
                         eventTime = eventTime.trim().ifBlank { null },
+                        reminderTime = reminderTime.trim().ifBlank { null },
                         recurrenceType = recurrence,
                         reminderEnabled = reminderEnabled,
                         advanceOffsetDays = advanceOffsetDays,

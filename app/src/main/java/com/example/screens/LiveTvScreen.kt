@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
@@ -76,15 +77,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.BuildConfig
 import com.example.components.LiveStatusPill
 import com.example.data.model.Channel
 import com.example.data.model.ChannelsData
 import com.example.data.model.Language
+import com.example.data.repository.LiveFailureReason
 import com.example.data.repository.LiveStatusRepository
 import com.example.i18n.Translations
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.RobotoFontFamily
+import com.example.ui.theme.ShubhodayaRadius
 import com.example.ui.theme.ShubhodayaSpacing
 import com.example.ui.theme.muhurthamColors
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
@@ -108,10 +110,17 @@ fun LiveTvScreen(
 ) {
     val allChannels = ChannelsData.allChannels
     val liveStatus by liveTvViewModel.state.collectAsStateWithLifecycle()
+    val restrictedIds by liveTvViewModel.restrictedChannelIds.collectAsStateWithLifecycle()
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
 
+    var playerState by remember(selectedChannel.id) { mutableStateOf(PlayerPlaybackState.SELECTED) }
+
     LaunchedEffect(selectedChannel.id) { liveTvViewModel.onChannelShown(selectedChannel) }
+
+    val selectedAvailability = remember(selectedChannel, liveStatus, restrictedIds) {
+        LiveTvViewModel.resolveAvailability(selectedChannel, liveStatus, restrictedIds)
+    }
 
     val displayedChannels = remember(selectedCategory, favoriteChannelIds, allChannels) {
         when (selectedCategory) {
@@ -205,10 +214,21 @@ fun LiveTvScreen(
             FullWidthLivePlayer(
                 language = language,
                 channel = selectedChannel,
+                availability = selectedAvailability,
                 liveStatus = liveStatus,
+                playbackState = playerState,
                 isFavorite = favoriteChannelIds.contains(selectedChannel.id),
                 onToggleFavorite = { onToggleFavorite(selectedChannel.id) },
-                onRetry = { liveTvViewModel.onChannelShown(selectedChannel, force = true) },
+                onPlaybackStateChanged = { next -> playerState = next },
+                onRestricted = {
+                    playerState = PlayerPlaybackState.RESTRICTED
+                    liveTvViewModel.markPlaybackRestricted(selectedChannel.id)
+                },
+                onRetry = {
+                    playerState = PlayerPlaybackState.SELECTED
+                    liveTvViewModel.clearPlaybackRestricted(selectedChannel.id)
+                    liveTvViewModel.onChannelShown(selectedChannel, force = true)
+                },
                 modifier = Modifier.padding(horizontal = ShubhodayaSpacing.screenHorizontal)
             )
         }
@@ -276,11 +296,13 @@ fun LiveTvScreen(
             }
         } else {
             items(displayedChannels, key = { it.id }) { ch ->
+                val isSelected = ch.id == selectedChannel.id
                 ChannelListRowCard(
                     channel = ch,
-                    availability = availabilityOf(ch, liveStatus),
+                    availability = LiveTvViewModel.resolveAvailability(ch, liveStatus, restrictedIds),
                     language = language,
-                    isSelected = ch.id == selectedChannel.id,
+                    isSelected = isSelected,
+                    playbackState = if (isSelected) playerState else PlayerPlaybackState.IDLE,
                     isFavorite = favoriteChannelIds.contains(ch.id),
                     onSelect = { onSelectChannel(ch) },
                     onToggleFavorite = { onToggleFavorite(ch.id) },
@@ -295,18 +317,35 @@ fun LiveTvScreen(
 private fun FullWidthLivePlayer(
     language: Language,
     channel: Channel,
+    availability: ChannelAvailability,
     liveStatus: LiveTvUiState,
+    playbackState: PlayerPlaybackState,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onPlaybackStateChanged: (PlayerPlaybackState) -> Unit,
+    onRestricted: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
     val success = liveStatus as? LiveTvUiState.Success
-    val liveNow = success?.statuses?.get(channel.youtubeChannelId)?.takeIf { it.isLive }
+    val errorState = liveStatus as? LiveTvUiState.Error
+    val liveNow = if (availability == ChannelAvailability.LIVE) {
+        success?.statuses?.get(channel.youtubeChannelId)?.takeIf { it.isLive }
+    } else {
+        null
+    }
     val videoId = liveNow?.videoId?.takeIf(LiveStatusRepository.VIDEO_ID::matches)
-    var playerError by remember(videoId) { mutableStateOf<String?>(null) }
+    var playerError by remember(videoId, availability) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(availability, videoId) {
+        if (availability != ChannelAvailability.LIVE || videoId == null) {
+            if (playbackState == PlayerPlaybackState.PLAYING || playbackState == PlayerPlaybackState.BUFFERING) {
+                onPlaybackStateChanged(PlayerPlaybackState.SELECTED)
+            }
+        }
+    }
 
     Card(
         modifier = modifier
@@ -331,48 +370,127 @@ private fun FullWidthLivePlayer(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    liveStatus is LiveTvUiState.Loading ||
-                        (videoId == null && success?.checking?.contains(channel.youtubeChannelId) == true) ->
-                        CircularProgressIndicator(color = muhurtham.goldAccent, modifier = Modifier.size(36.dp))
+                    availability == ChannelAvailability.CHECKING -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("live_checking_state")
+                        ) {
+                            CircularProgressIndicator(
+                                color = muhurtham.goldAccent,
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Text(
+                                text = Translations.tr("live_checking", language),
+                                color = Color(0xFFB2D1CC),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
 
-                    liveStatus is LiveTvUiState.Error -> PlayerMessage(
-                        language = language,
-                        title = Translations.tr("live_offline", language),
-                        description = Translations.tr("live_status_unavailable", language),
-                        watchUrl = YouTubeLinks.channel(channel),
-                        onRetry = onRetry,
-                        testTag = "live_offline_state"
-                    )
+                    availability == ChannelAvailability.PLAYBACK_RESTRICTED -> {
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("live_restricted", language),
+                            description = Translations.tr("live_restricted_desc", language),
+                            watchUrl = videoId?.let(YouTubeLinks::watch) ?: YouTubeLinks.channel(channel),
+                            onRetry = onRetry,
+                            testTag = "live_restricted_state"
+                        )
+                    }
 
-                    videoId != null && playerError == null -> key(videoId) {
+                    availability == ChannelAvailability.NOT_CONFIGURED -> {
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("live_not_configured", language),
+                            description = Translations.tr("live_not_configured_desc", language),
+                            watchUrl = YouTubeLinks.channel(channel),
+                            testTag = "live_not_configured_state"
+                        )
+                    }
+
+                    availability == ChannelAvailability.NETWORK_ERROR -> {
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("live_network_error", language),
+                            description = Translations.tr("live_network_error_desc", language),
+                            watchUrl = YouTubeLinks.channel(channel),
+                            onRetry = onRetry,
+                            testTag = "live_network_error_state"
+                        )
+                    }
+
+                    availability == ChannelAvailability.STATUS_UNAVAILABLE -> {
+                        val descKey = when (errorState?.reason) {
+                            LiveFailureReason.AUTH_EXPIRED -> "live_auth_expired_desc"
+                            LiveFailureReason.FORBIDDEN -> "live_forbidden_desc"
+                            LiveFailureReason.RATE_LIMITED -> "live_rate_limited_desc"
+                            else -> "live_status_unavailable"
+                        }
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("live_status_unavailable_title", language),
+                            description = Translations.tr(descKey, language),
+                            watchUrl = YouTubeLinks.channel(channel),
+                            onRetry = onRetry,
+                            testTag = "live_status_unavailable_state"
+                        )
+                    }
+
+                    availability == ChannelAvailability.LIVE && videoId != null && playerError == null -> key(videoId) {
                         YouTubeLivePlayer(
                             videoId = videoId,
-                            onPlayerError = { playerError = it },
+                            onStateChanged = { state ->
+                                when (state) {
+                                    PlayerConstants.PlayerState.PLAYING -> onPlaybackStateChanged(PlayerPlaybackState.PLAYING)
+                                    PlayerConstants.PlayerState.BUFFERING -> onPlaybackStateChanged(PlayerPlaybackState.BUFFERING)
+                                    PlayerConstants.PlayerState.ENDED -> onPlaybackStateChanged(PlayerPlaybackState.IDLE)
+                                    PlayerConstants.PlayerState.PAUSED,
+                                    PlayerConstants.PlayerState.VIDEO_CUED,
+                                    PlayerConstants.PlayerState.UNSTARTED,
+                                    PlayerConstants.PlayerState.UNKNOWN -> onPlaybackStateChanged(PlayerPlaybackState.SELECTED)
+                                }
+                            },
+                            onPlayerError = { errorName ->
+                                if (isEmbedRestrictionError(errorName)) {
+                                    playerError = errorName
+                                    onRestricted()
+                                } else {
+                                    playerError = errorName
+                                    onPlaybackStateChanged(PlayerPlaybackState.ERROR)
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
 
-                    videoId != null -> PlayerMessage(
-                        language = language,
-                        title = Translations.tr("live_player_error", language),
-                        description = null,
-                        watchUrl = YouTubeLinks.watch(videoId),
-                        testTag = "live_player_error_state"
-                    )
+                    availability == ChannelAvailability.LIVE && videoId != null -> {
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("live_player_error", language),
+                            description = null,
+                            watchUrl = YouTubeLinks.watch(videoId),
+                            onRetry = {
+                                playerError = null
+                                onRetry()
+                            },
+                            testTag = "live_player_error_state"
+                        )
+                    }
 
-                    else -> PlayerMessage(
-                        language = language,
-                        title = Translations.tr("not_live_now", language),
-                        description = Translations.tr(
-                            if (success?.liveCheckAvailable == false) "live_check_off_desc" else "not_live_now_desc",
-                            language
-                        ),
-                        watchUrl = YouTubeLinks.channel(channel),
-                        testTag = "live_not_live_state"
-                    )
+                    else -> {
+                        PlayerMessage(
+                            language = language,
+                            title = Translations.tr("not_live_now", language),
+                            description = Translations.tr("not_live_now_desc", language),
+                            watchUrl = YouTubeLinks.channel(channel),
+                            onRetry = onRetry,
+                            testTag = "live_not_live_state"
+                        )
+                    }
                 }
 
-                if (videoId != null) {
+                if (availability == ChannelAvailability.LIVE && videoId != null && playerError == null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -381,17 +499,6 @@ private fun FullWidthLivePlayer(
                         LiveStatusPill(isLive = true)
                     }
                 }
-            }
-
-            if (BuildConfig.DEBUG) {
-                Text(
-                    text = "channel=${channel.youtubeChannelId.ifBlank { "none" }} video=${videoId ?: "none"} error=${playerError ?: "none"}",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 3.dp)
-                        .testTag("live_player_debug")
-                )
             }
 
             // Channel Title & Favorite Bar
@@ -405,7 +512,7 @@ private fun FullWidthLivePlayer(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isTelugu) "${channel.nameTelugu} – ప్రత్యక్ష ప్రసారం" else "${channel.name} – Live Stream",
+                        text = if (isTelugu) channel.nameTelugu else channel.name,
                         color = Color.White,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -444,6 +551,7 @@ private fun ChannelListRowCard(
     availability: ChannelAvailability,
     language: Language,
     isSelected: Boolean,
+    playbackState: PlayerPlaybackState,
     isFavorite: Boolean,
     onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -520,12 +628,18 @@ private fun ChannelListRowCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (isSelected) {
+                        val badgeLabel = when (playbackState) {
+                            PlayerPlaybackState.PLAYING -> Translations.tr("live_playing", language)
+                            PlayerPlaybackState.BUFFERING -> Translations.tr("live_buffering", language)
+                            else -> Translations.tr("live_selected", language)
+                        }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("channel_selection_badge_${channel.id}")
                         ) {
                             Text(
-                                text = "PLAYING",
+                                text = badgeLabel,
                                 fontFamily = RobotoFontFamily,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -547,7 +661,7 @@ private fun ChannelListRowCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            AvailabilityTag(availability = availability, fallbackLive = channel.youtubeChannelId.isNotBlank())
+            AvailabilityTag(availability = availability, language = language)
 
             IconButton(
                 onClick = onToggleFavorite
@@ -563,24 +677,91 @@ private fun ChannelListRowCard(
     }
 }
 
-private const val OFFLINE_ALPHA = 0.65f
+private const val OFFLINE_ALPHA = 0.72f
 
-private enum class ChannelAvailability { LIVE, OFFLINE, UNKNOWN }
-
-private fun availabilityOf(channel: Channel, state: LiveTvUiState): ChannelAvailability {
-    val status = (state as? LiveTvUiState.Success)?.statuses?.get(channel.youtubeChannelId) ?: return ChannelAvailability.UNKNOWN
-    return if (status.isLive) ChannelAvailability.LIVE else ChannelAvailability.OFFLINE
+internal fun isEmbedRestrictionError(errorName: String): Boolean = when (errorName) {
+    "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+    "HTML_5_PLAYER",
+    "RENDERER_GONE",
+    "ERROR_101",
+    "ERROR_150",
+    "ERROR_152",
+    "ERROR_153" -> true
+    else -> false
 }
 
 @Composable
 private fun AvailabilityTag(
     availability: ChannelAvailability,
-    fallbackLive: Boolean
+    language: Language
 ) {
+    val muhurtham = MaterialTheme.muhurthamColors
     when (availability) {
         ChannelAvailability.LIVE -> LiveStatusPill(isLive = true)
-        ChannelAvailability.OFFLINE -> LiveStatusPill(isLive = false)
-        ChannelAvailability.UNKNOWN -> LiveStatusPill(isLive = fallbackLive)
+        ChannelAvailability.OFFLINE -> LiveStatusPill(
+            isLive = false,
+            labelOverride = if (language == Language.TELUGU) "ఆఫ్‌లైన్" else "OFFLINE"
+        )
+        ChannelAvailability.CHECKING -> StatusPillBadge(
+            label = if (language == Language.TELUGU) "తనిఖీ" else "CHECKING",
+            backgroundColor = muhurtham.goldAccent.copy(alpha = 0.85f),
+            testTag = "availability_checking"
+        )
+        ChannelAvailability.STATUS_UNAVAILABLE -> StatusPillBadge(
+            label = if (language == Language.TELUGU) "అందుబాటులో లేదు" else "UNAVAILABLE",
+            backgroundColor = Color(0xFF5C6B73),
+            testTag = "availability_unavailable"
+        )
+        ChannelAvailability.NOT_CONFIGURED -> StatusPillBadge(
+            label = if (language == Language.TELUGU) "సెట్ కాలేదు" else "NOT SET UP",
+            backgroundColor = Color(0xFF6B5B95),
+            testTag = "availability_not_configured"
+        )
+        ChannelAvailability.PLAYBACK_RESTRICTED -> StatusPillBadge(
+            label = if (language == Language.TELUGU) "పరిమితం" else "RESTRICTED",
+            backgroundColor = Color(0xFFB45309),
+            testTag = "availability_restricted"
+        )
+        ChannelAvailability.NETWORK_ERROR -> StatusPillBadge(
+            label = if (language == Language.TELUGU) "నెట్‌వర్క్" else "NO NET",
+            backgroundColor = Color(0xFF9F1239),
+            testTag = "availability_network_error"
+        )
+    }
+}
+
+@Composable
+private fun StatusPillBadge(
+    label: String,
+    backgroundColor: Color,
+    testTag: String
+) {
+    Surface(
+        modifier = Modifier.testTag(testTag),
+        shape = RoundedCornerShape(ShubhodayaRadius.pill),
+        color = backgroundColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.85f))
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                fontFamily = RobotoFontFamily,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -601,7 +782,7 @@ private fun openYouTube(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
-        Log.w(PLAYER_TAG, "No app could open $url", e)
+        Log.w(PLAYER_TAG, "No app could open YouTube link (${e.javaClass.simpleName})")
         Toast.makeText(context, url, Toast.LENGTH_LONG).show()
     }
 }
@@ -621,10 +802,12 @@ private class PlayerHolder {
 @Composable
 private fun YouTubeLivePlayer(
     videoId: String,
+    onStateChanged: (PlayerConstants.PlayerState) -> Unit,
     onPlayerError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val reportState by rememberUpdatedState(onStateChanged)
     val reportError by rememberUpdatedState(onPlayerError)
     val holder = remember { PlayerHolder() }
 
@@ -646,11 +829,16 @@ private fun YouTubeLivePlayer(
                     .build()
                 view.initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
+                        reportState(PlayerConstants.PlayerState.BUFFERING)
                         youTubePlayer.loadVideo(videoId, 0f)
                     }
 
+                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                        reportState(state)
+                    }
+
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        Log.w(PLAYER_TAG, "Player error for $videoId: $error")
+                        Log.w(PLAYER_TAG, "Player error for video stream: $error")
                         reportError(error.name)
                     }
                 }, options)

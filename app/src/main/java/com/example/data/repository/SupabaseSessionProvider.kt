@@ -53,7 +53,13 @@ class SupabaseSessionProvider(
     @Volatile
     private var cachedExpiresAtMs: Long = 0L
 
-    suspend fun getAuthHeaders(): ProxyAuthHeaders? = withContext(Dispatchers.IO) {
+    fun isConfigured(): Boolean {
+        val baseUrl = resolveHttpsBaseUrl(supabaseUrlProvider()) ?: return false
+        val anonKey = anonKeyProvider().trim()
+        return baseUrl.isHttps && anonKey.isNotEmpty() && !anonKey.startsWith("MY_")
+    }
+
+    suspend fun getAuthHeaders(forceRefresh: Boolean = false): ProxyAuthHeaders? = withContext(Dispatchers.IO) {
         val baseUrl = resolveHttpsBaseUrl(supabaseUrlProvider()) ?: return@withContext null
         val anonKey = anonKeyProvider().trim().takeIf {
             it.isNotEmpty() && !it.startsWith("MY_")
@@ -62,9 +68,14 @@ class SupabaseSessionProvider(
         mutex.withLock {
             loadFromStorageIfNeeded()
 
-            val currentToken = cachedAccessToken
-            if (!currentToken.isNullOrBlank() && nowMs() + EXPIRY_LEEWAY_MS < cachedExpiresAtMs) {
-                return@withLock ProxyAuthHeaders(bearerJwt = currentToken, anonKey = anonKey)
+            if (!forceRefresh) {
+                val currentToken = cachedAccessToken
+                if (!currentToken.isNullOrBlank() && nowMs() + EXPIRY_LEEWAY_MS < cachedExpiresAtMs) {
+                    return@withLock ProxyAuthHeaders(bearerJwt = currentToken, anonKey = anonKey)
+                }
+            } else {
+                cachedAccessToken = null
+                cachedExpiresAtMs = 0L
             }
 
             val refresh = cachedRefreshToken
@@ -209,8 +220,11 @@ class SupabaseSessionProvider(
             )
         }
 
-        suspend fun defaultAuthHeaders(): ProxyAuthHeaders? =
-            (sharedInstance ?: SupabaseSessionProvider()).getAuthHeaders()
+        fun isDefaultConfigured(): Boolean =
+            (sharedInstance ?: SupabaseSessionProvider()).isConfigured()
+
+        suspend fun defaultAuthHeaders(forceRefresh: Boolean = false): ProxyAuthHeaders? =
+            (sharedInstance ?: SupabaseSessionProvider()).getAuthHeaders(forceRefresh)
 
         internal fun resetForTest() {
             sharedInstance = null

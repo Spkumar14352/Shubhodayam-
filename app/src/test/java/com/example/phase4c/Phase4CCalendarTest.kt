@@ -61,10 +61,14 @@ class Phase4CCalendarTest {
 
             val durgashtami = items.filter { it.baseId == "durgashtami" }
             val mahanavami = items.filter { it.baseId == "mahanavami" }
+            val dasara = items.filter { it.baseId == "dasara" }
             assertEquals("Expected 1 Durgashtami in $year", 1, durgashtami.size)
             assertEquals("Expected 1 Mahanavami in $year", 1, mahanavami.size)
-            assertEquals(navStart.plusDays(7), durgashtami.first().date)
-            assertEquals(navStart.plusDays(8), mahanavami.first().date)
+            assertEquals("Expected 1 Vijaya Dasami in $year", 1, dasara.size)
+            assertTrue("Durgashtami must occur after Navaratri start in $year", !durgashtami.first().date.isBefore(navStart.plusDays(6)))
+            assertTrue("Mahanavami must occur on or after Durgashtami in $year", !mahanavami.first().date.isBefore(durgashtami.first().date))
+            assertTrue("Vijaya Dasami must occur on or after Mahanavami in $year", !dasara.first().date.isBefore(mahanavami.first().date))
+            assertTrue("Durgashtami must be within 9 days of Navaratri start in $year", !durgashtami.first().date.isAfter(navStart.plusDays(9)))
         }
     }
 

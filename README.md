@@ -37,6 +37,27 @@ node --test supabase/tests/backend_contracts.test.mjs
 
 All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
 
+## Phase 5A RC1 & Addendum Documentation (`1.0.0-rc1`, `versionCode = 2`)
+
+Latest verified Phase 5A Addendum baseline (Live TV fix + Temple Sunrise splash): **44 suites / 226 Android tests passed**, **7/7 backend contract tests passed**, **0 lint errors / 123 warnings / 1 hint**, **33,586,192 bytes (32.03 MiB) debug APK** (`ecc0ad2f4c40...`), **1 Activity (`MainActivity`, zero duplicate splash)**, **0 disallowed permissions**, **0 hardcoded secrets**, **8/8 native `.so` entries uncompressed**. Note: `SUPABASE_ANON_KEY` is not set in the container (connected QA builds require the real publishable key via `.env` or CI Secrets with `REQUIRE_CONNECTED_BACKEND=true`). Live Supabase deployment, signed release artifacts, physical device QA, hosted privacy/support URLs, and remote GitHub CI remain **Pending / Not Executed** (`NO-GO` for public production until completed).
+
+- `docs/phase5a/ADDENDUM_LIVE_TV_AND_SPLASH.md`
+- `docs/phase5a/RC1_IMPLEMENTATION_REPORT.md`
+- `docs/phase5a/RELEASE_DEFECT_REGISTER.md`
+- `docs/phase5a/FEATURE_FREEZE.md`
+- `docs/phase5a/RELEASE_CONFIGURATION.md`
+- `docs/phase5a/SIGNING_READINESS.md`
+- `docs/phase5a/ARTIFACT_MANIFEST.md`
+- `docs/phase5a/DEVICE_QA_MATRIX.md`
+- `docs/phase5a/BACKEND_VERIFICATION.md`
+- `docs/phase5a/GOOGLE_PLAY_COMPLIANCE.md`
+- `docs/phase5a/DATA_SAFETY_WORKSHEET.md`
+- `docs/phase5a/PRIVACY_POLICY_REVIEW.md`
+- `docs/phase5a/STORE_LISTING_EN.md`
+- `docs/phase5a/STORE_LISTING_TE.md`
+- `docs/phase5a/RELEASE_NOTES.md`
+- `docs/phase5a/RELEASE_GATE_REPORT.md`
+
 ## Phase 4E Documentation (Release Stabilization & QA)
 
 Latest verified Phase 4E baseline: **37 suites / 196 Android tests passed**, **6/6 backend contract tests passed**, **0 lint errors / 123 warnings / 1 hint**, **33.03 MiB debug APK** (`0fec0a909798...`), **0 banned permissions**, **0 secrets**. Live Supabase checks, physical device QA, and remote GitHub CI remain **Not Executed / Pending**.

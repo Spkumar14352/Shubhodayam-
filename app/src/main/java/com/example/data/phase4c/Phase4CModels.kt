@@ -78,7 +78,8 @@ data class PersonalEvent(
     val category: EventCategory = EventCategory.FAMILY_OCCASION,
     val linkedProfileId: String? = null,
     val eventDate: LocalDate,
-    val eventTime: String? = null, // Optional HH:mm
+    val eventTime: String? = null, // Optional HH:mm (display metadata for when the event happens)
+    val reminderTime: String? = null, // Optional HH:mm (overrides global daily reminder time when set)
     val recurrenceType: RecurrenceType = RecurrenceType.ONE_TIME,
     val reminderEnabled: Boolean = true,
     val advanceOffsetDays: Int = 0, // 0 = same day, 1 = day before, etc.
@@ -86,10 +87,24 @@ data class PersonalEvent(
     val enabled: Boolean = true,
     val createdAtMs: Long = System.currentTimeMillis()
 ) {
-    fun isValid(): Boolean = id.isNotBlank() && title.trim().isNotEmpty() && advanceOffsetDays in 0..30
+    fun isValid(): Boolean {
+        val validReminderTime = reminderTime.isNullOrBlank() || REMINDER_TIME_REGEX.matches(reminderTime.trim())
+        return id.isNotBlank() && title.trim().isNotEmpty() && advanceOffsetDays in 0..30 && validReminderTime
+    }
+
+    /** Resolves the HH:mm slot used to schedule this event's reminder notification. */
+    fun effectiveReminderTime(globalReminderTime: String): String =
+        reminderTime?.trim()?.takeIf { REMINDER_TIME_REGEX.matches(it) }
+            ?: globalReminderTime.trim().takeIf { REMINDER_TIME_REGEX.matches(it) }
+            ?: DEFAULT_REMINDER_TIME
 
     /** Stable deterministic notification ID derived from event UUID hash. */
     fun stableNotificationId(baseId: Int = 1100): Int = baseId + (id.hashCode() and 0x7FFFFFFF) % 50000
+
+    companion object {
+        const val DEFAULT_REMINDER_TIME = "08:00"
+        val REMINDER_TIME_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+    }
 }
 
 /**

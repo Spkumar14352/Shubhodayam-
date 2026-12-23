@@ -2,9 +2,11 @@ package com.example
 
 import com.example.data.model.Channel
 import com.example.data.model.ChannelsData
+import com.example.data.repository.LiveFailureReason
 import com.example.data.repository.LiveSource
 import com.example.data.repository.LiveStatus
 import com.example.data.repository.LiveStatusSource
+import com.example.screens.ChannelAvailability
 import com.example.screens.LiveTvUiState
 import com.example.screens.LiveTvViewModel
 import kotlinx.coroutines.Dispatchers
@@ -59,38 +61,43 @@ class LiveTvViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun noKeyShowsChannelsWithoutCallingAnything() {
+    fun noKeyReportsNotConfiguredWithoutCallingAnything() {
         val source = FakeSource(LiveSource.NONE)
         val vm = LiveTvViewModel(source)
         vm.onChannelShown(bhakthi)
 
-        val state = vm.state.value as LiveTvUiState.Success
-        assertFalse(state.liveCheckAvailable)
+        val state = vm.state.value as LiveTvUiState.Error
+        assertEquals(LiveFailureReason.NOT_CONFIGURED, state.reason)
+        assertEquals(ChannelAvailability.NOT_CONFIGURED, vm.resolveAvailability(bhakthi))
         assertTrue(source.allCalls.isEmpty() && source.channelCalls.isEmpty())
     }
 
     @Test
-    fun serverSuccessMarksUnmentionedChannelsOffline() {
+    fun serverSuccessDoesNotSynthesizeOfflineForOmittedChannels() {
+        val other = Channel("x", "Other", "", "Devotional", "UCS2Y83GD-fc7qqgNW5uj41g")
         val vm = LiveTvViewModel(FakeSource(LiveSource.SERVER, all = mapOf(live.channelId to live)))
         vm.onChannelShown(bhakthi)
 
         val state = vm.state.value as LiveTvUiState.Success
         assertTrue(state.statuses.getValue(bhakthi.youtubeChannelId).isLive)
-        assertFalse(state.statuses.getValue("UCS2Y83GD-fc7qqgNW5uj41g").isLive)
+        assertFalse(state.statuses.containsKey(other.youtubeChannelId))
+        assertEquals(ChannelAvailability.LIVE, vm.resolveAvailability(bhakthi))
+        assertEquals(ChannelAvailability.STATUS_UNAVAILABLE, vm.resolveAvailability(other))
     }
 
     @Test
     fun serverFailureIsAnErrorState() {
         val vm = LiveTvViewModel(FakeSource(LiveSource.SERVER, all = null))
         vm.onChannelShown(bhakthi)
-        assertEquals(LiveTvUiState.Error, vm.state.value)
+        assertTrue(vm.state.value is LiveTvUiState.Error)
+        assertEquals(ChannelAvailability.STATUS_UNAVAILABLE, vm.resolveAvailability(bhakthi))
     }
 
     @Test
     fun exceptionsBecomeAnErrorStateInsteadOfACrash() {
         val vm = LiveTvViewModel(FakeSource(LiveSource.YOUTUBE_API, throwError = true))
         vm.onChannelShown(bhakthi)
-        assertEquals(LiveTvUiState.Error, vm.state.value)
+        assertTrue(vm.state.value is LiveTvUiState.Error)
     }
 
     @Test
@@ -116,7 +123,7 @@ class LiveTvViewModelTest {
         vm.onChannelShown(noId)
 
         assertTrue(source.channelCalls.isEmpty())
-        assertTrue(vm.state.value is LiveTvUiState.Success)
+        assertEquals(ChannelAvailability.NOT_CONFIGURED, vm.resolveAvailability(noId))
     }
 
     @Test
@@ -127,7 +134,7 @@ class LiveTvViewModelTest {
 
         vm.onChannelShown(bhakthi)
         vm.onChannelShown(other)
-        assertEquals(LiveTvUiState.Error, vm.state.value)
+        assertTrue(vm.state.value is LiveTvUiState.Error)
 
         vm.onChannelShown(bhakthi)
         assertTrue((vm.state.value as LiveTvUiState.Success).statuses.getValue(bhakthi.youtubeChannelId).isLive)

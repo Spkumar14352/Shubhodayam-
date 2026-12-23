@@ -134,7 +134,7 @@ object FestivalCompanionCatalog {
             ),
             linkedPoojaId = "pooja_durga",
             linkedDevotionalIds = listOf("sloka_durga_sarvamangala", "sloka_saraswati_namastubhyam"),
-            sourceReference = "data/festivalRules.ts (navaratri: Ashwayuja Shukla Pratipada + offsets durgashtami/+7, mahanavami/+8)"
+            sourceReference = "data/festivalRules.ts (navaratri: Ashwayuja Shukla 1; durgashtami: Shukla 8 aparahna; mahanavami: Shukla 9 aparahna)"
         ),
         FestivalCompanionMeta(
             baseId = "dasara", titleTe = "విజయదశమి (దసరా)", titleEn = "Vijayadashami", isRuleBacked = true,
