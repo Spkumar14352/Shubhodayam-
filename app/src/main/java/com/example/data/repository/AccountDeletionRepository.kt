@@ -23,7 +23,9 @@ sealed interface AccountDeletionResult {
     data class PartialFailure(
         val authAccountDeleted: Boolean,
         val dataDeleted: Boolean,
-        val message: String
+        val message: String,
+        val stage: String? = null,
+        val retryable: Boolean = true
     ) : AccountDeletionResult
 
     data class Error(
@@ -32,6 +34,7 @@ sealed interface AccountDeletionResult {
     ) : AccountDeletionResult {
         enum class Reason {
             NOT_CONFIGURED,
+            FUNCTION_NOT_DEPLOYED,
             NETWORK_ERROR,
             UNAUTHORIZED,
             FORBIDDEN,
@@ -45,6 +48,9 @@ sealed interface AccountDeletionResult {
  * Handles authenticated cloud account & personal-data deletion and optional local-only wipe.
  * Never accepts or sends a client-supplied user ID — the backend derives identity solely
  * from the verified session JWT.
+ *
+ * Local session tokens are cleared ONLY after confirmed completion (`Success`) so that any
+ * partial failure, network error, or undeployed endpoint preserves account ownership for retry.
  */
 class AccountDeletionRepository(
     deleteUrlProvider: () -> String = {
@@ -74,8 +80,10 @@ class AccountDeletionRepository(
                 BackendConfigValidator.PATH_DELETE_ACCOUNT
             )
             if (endpoint == null) {
-                // Offline-only build or unconfigured endpoint: safely wipe local tokens only.
-                clearLocalSession()
+                // Only clear local remnants if there is no active cloud session that would need retry.
+                if (!hasStoredSessionProvider()) {
+                    clearLocalSession()
+                }
                 return@withContext AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.NOT_CONFIGURED)
             }
 
@@ -125,12 +133,13 @@ class AccountDeletionRepository(
 
             client.newCall(req).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrNull()
                 when (response.code) {
                     200, 204 -> {
-                        val json = runCatching { JSONObject(raw) }.getOrNull()
                         val dataDeleted = json?.optBoolean("dataDeleted", true) ?: true
                         val authDeleted = json?.optBoolean("authAccountDeleted", true) ?: true
                         val retention = json?.optString("retentionNote")?.takeIf { it.isNotBlank() }
+                        val stage = json?.optString("stage")?.takeIf { it.isNotBlank() }
                         if (dataDeleted && authDeleted) {
                             AccountDeletionResult.Success(
                                 authAccountDeleted = true,
@@ -141,21 +150,56 @@ class AccountDeletionRepository(
                             AccountDeletionResult.PartialFailure(
                                 authAccountDeleted = authDeleted,
                                 dataDeleted = dataDeleted,
-                                message = "Deletion partially completed. Please retry to finish."
+                                message = if (!dataDeleted && !authDeleted) {
+                                    "Server data cleanup could not finish. Your account is still active — please retry."
+                                } else {
+                                    "Deletion partially completed. Please retry to finish."
+                                },
+                                stage = stage,
+                                retryable = json?.optBoolean("retryable", true) ?: true
                             )
                         }
                     }
                     207 -> {
-                        val json = runCatching { JSONObject(raw) }.getOrNull()
+                        val dataDeleted = json?.optBoolean("dataDeleted", false) ?: false
+                        val authDeleted = json?.optBoolean("authAccountDeleted", false) ?: false
+                        val stage = json?.optString("stage")?.takeIf { it.isNotBlank() }
+                        val retryable = json?.optBoolean("retryable", true) ?: true
                         AccountDeletionResult.PartialFailure(
-                            authAccountDeleted = json?.optBoolean("authAccountDeleted", false) ?: false,
-                            dataDeleted = json?.optBoolean("dataDeleted", false) ?: false,
-                            message = "Deletion partially completed. Please retry to finish."
+                            authAccountDeleted = authDeleted,
+                            dataDeleted = dataDeleted,
+                            message = if (dataDeleted && !authDeleted) {
+                                "Server data was removed, but account removal could not finish. Please retry."
+                            } else {
+                                "Deletion partially completed. Your account is still active — please retry."
+                            },
+                            stage = stage,
+                            retryable = retryable
                         )
                     }
                     401 -> AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.UNAUTHORIZED, 401)
                     403 -> AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.FORBIDDEN, 403)
+                    404 -> AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.FUNCTION_NOT_DEPLOYED, 404)
                     429 -> AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.RATE_LIMITED, 429)
+                    503, 502, 500 -> {
+                        val isPartial = json?.optBoolean("partialFailure", false) == true
+                        if (isPartial) {
+                            val dataDeleted = json.optBoolean("dataDeleted", false)
+                            val authDeleted = json.optBoolean("authAccountDeleted", false)
+                            val stage = json.optString("stage").takeIf { it.isNotBlank() }
+                            val retryable = json.optBoolean("retryable", true)
+                            AccountDeletionResult.PartialFailure(
+                                authAccountDeleted = authDeleted,
+                                dataDeleted = dataDeleted,
+                                message = "Server data cleanup could not finish. Your account is still active — please retry.",
+                                stage = stage,
+                                retryable = retryable
+                            )
+                        } else {
+                            runCatching { Log.w(TAG, "Account deletion returned HTTP ${response.code}") }
+                            AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.SERVER_ERROR, response.code)
+                        }
+                    }
                     else -> {
                         runCatching { Log.w(TAG, "Account deletion returned HTTP ${response.code}") }
                         AccountDeletionResult.Error(AccountDeletionResult.Error.Reason.SERVER_ERROR, response.code)

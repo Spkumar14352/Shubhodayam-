@@ -2,45 +2,22 @@
 
 **Supabase Project:** `Shubhodayam` (`vdumcpaxmdgjzmfxeplu`, Mumbai region)  
 **Project URL:** `https://vdumcpaxmdgjzmfxeplu.supabase.co`  
-**New Project / DB Reset:** **None** (existing project reused exclusively).  
-**Live Deployment Status:** **PENDING OWNER DEPLOYMENT** (`supabase` CLI and `SUPABASE_*` credentials are not available in this build container).
+**Deployment Access:** **UNAVAILABLE IN CONTAINER** (`supabase` CLI missing; zero `SUPABASE_*` / `DENO_*` / `GITHUB_*` deployment env vars).  
+**Current Live `delete-account` Status:** Reported `NOT_FOUND — Requested function was not found` until owner deploys from CLI/Dashboard.
 
 ---
 
-## Edge Functions Inventory
+## Required Deployment Bundle (Existing Project Only — No DB Reset)
 
-| Function | Endpoint | Phase 5A.1 Change |
-|---|---|---|
-| `ai-proxy` | `/functions/v1/ai-proxy` | Unchanged on server; Android client hardened with strict host/path validation and redirect-disabled HTTP client |
-| `cricket-proxy` | `/functions/v1/cricket-proxy` | Unchanged on server; Android client hardened with strict host/path validation and redirect-disabled HTTP client |
-| `live-status` | `/functions/v1/live-status` | Phase 5A Addendum server-side updates remain pending live deploy alongside `delete-account` |
-| `delete-account` | `/functions/v1/delete-account` | **NEW** — authenticated self-service account & user-data deletion (`POST`/`DELETE`) |
+| File | Purpose |
+|---|---|
+| `supabase/config.toml` | Gateway JWT verification (`verify_jwt = true`) for `live-status`, `ai-proxy`, `cricket-proxy`, and **`delete-account`** |
+| `supabase/migrations/20261223000000_phase5a1_account_deletion.sql` | Additive, idempotent migration creating anonymized `public.account_deletion_audit` (RLS enabled, `service_role` only) and `public.delete_user_account_data(uuid)` (`SECURITY DEFINER`, `service_role` only) |
+| `supabase/functions/_shared/security.ts` | Shared JWT verification (`db.auth.getUser(jwt)`), optional App Check verification, rate limiting, and safe JSON response helpers |
+| `supabase/functions/delete-account/index.ts` | **UPDATED** — strict cleanup-before-Auth gate (`503` on data cleanup failure, `207` on Auth deletion failure), UUID validation, missing-RPC-only fallback, `confirm === true`, cross-user `403`, rate limit `delete_account` |
+| `supabase/functions/live-status/index.ts` | Updated YouTube live-status checker with `recheckKnownLiveVideos`, `RECENT_UPLOADS = 25`, `unavailable` preservation, and `X-Fetched-At` |
 
----
-
-## New Edge Function: `supabase/functions/delete-account/index.ts`
-
-- Accepts `POST` and `DELETE` only.
-- Authenticates caller via existing `authenticateRequest(...)` and derives `userId` strictly from the verified JWT.
-- Rejects any request payload attempting to specify a different user ID with HTTP `403`.
-- Requires explicit `{ "confirm": true }` confirmation payload.
-- Enforces server-side rate limiting under the `delete_account` scope.
-- Invokes `public.delete_user_account_data(p_user_id)` RPC using `service_role` on the server (with backward-compatible scoped fallback if the RPC is not yet present).
-- Deletes the Supabase Auth user via `ctx.db.auth.admin.deleteUser(ctx.userId)`, treating `404` / not-found as idempotent success.
-- Returns `200` on full completion or `207` on partial failure, including a plain-language `retentionNote` explaining anonymized audit retention.
-- Never exposes `service_role`, database credentials, or third-party provider API keys to the Android client.
-
----
-
-## Secrets Handling
-
-- All provider keys (`GEMINI_API_KEY`, Cricket, YouTube) and `SUPABASE_SERVICE_ROLE_KEY` remain exclusively in Supabase Edge Function secrets.
-- Android builds accept only `sb_publishable_*` or legacy `anon` JWT public keys and reject secret/service keys at both Gradle build time and runtime.
-- No secrets were modified, logged, or committed in Phase 5A.1.
-
----
-
-## Required Deployment Commands (Owner Environment)
+### Owner Deployment Commands
 
 ```bash
 supabase link --project-ref vdumcpaxmdgjzmfxeplu
@@ -48,4 +25,10 @@ supabase db push
 supabase functions deploy live-status delete-account
 ```
 
-If deploying without CLI push, apply `supabase/migrations/20261223000000_phase5a1_account_deletion.sql` via the Supabase Dashboard SQL Editor for project `vdumcpaxmdgjzmfxeplu`.
+If applying SQL manually without `supabase db push`, run `supabase/migrations/20261223000000_phase5a1_account_deletion.sql` in the **Supabase Dashboard → SQL Editor** for project `vdumcpaxmdgjzmfxeplu`. Keep `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, Cricket, and YouTube secrets exclusively in Supabase Edge Function secrets.
+
+### Required Client Configuration
+
+- `DELETE_ACCOUNT_URL=https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account`
+- `REQUIRE_CONNECTED_BACKEND=true` (for connected QA / RC builds in CI)
+- `SUPABASE_ANON_KEY` must be the public `anon` JWT or `sb_publishable_*` key (never a `service_role` key).

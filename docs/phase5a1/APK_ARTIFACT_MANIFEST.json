@@ -1,5 +1,6 @@
 {
   "phase": "5A.1",
+  "revision": "greeting-card-sharing-fix-and-audit",
   "appName": "Shubhodayam",
   "appId": "com.spk.shubhodaya",
   "versionName": "1.0.0-rc1",
@@ -7,9 +8,9 @@
   "baseCommitSha": "2f93a273d3eb6b51a98cb94d8866faddd6dcfd80",
   "artifactPath": "app/build/outputs/apk/debug/app-debug.apk",
   "buildType": "debug",
-  "apkBytes": 33586192,
-  "apkMiB": 32.03,
-  "apkSha256": "ef34d48c2c85cfcd3b79458c354329daa14860b3033d1aa350d27279a160b926",
+  "apkBytes": 35045511,
+  "apkMiB": 33.42,
+  "apkSha256": "75b301b06a30e71023a511447ed4397e4535d165b5560680626a3496b70c615c",
   "minSdk": 24,
   "targetSdk": 36,
   "compileSdk": "36.1",
@@ -32,19 +33,19 @@
     "disallowedPermissionsCount": 0
   },
   "tests": {
-    "suites": 45,
-    "passed": 235,
+    "suites": 46,
+    "passed": 249,
     "failures": 0,
     "errors": 0,
     "skipped": 0
   },
   "backendContracts": {
-    "passed": 8,
+    "passed": 9,
     "failed": 0
   },
   "lint": {
     "errors": 0,
-    "warnings": 127,
+    "warnings": 128,
     "hints": 1
   },
   "supabaseProject": {
@@ -66,7 +67,7 @@
     "dataDeletion": "https://shubhodayam.prodxstore.com/data-deletion",
     "supportEmail": "prodxstoresupport@gmail.com"
   },
-  "connectedBackendStatus": "PENDING_LIVE_DEPLOY_AND_KEY_IN_CI",
+  "connectedBackendStatus": "PENDING_LIVE_DEPLOY_AND_PUBLIC_ANON_KEY",
   "liveHttpVerification": "NOT_EXECUTED",
   "physicalDeviceQa": "NOT_EXECUTED",
   "productionReleaseSigning": "BLOCKED_NO_UPLOAD_KEYSTORE",

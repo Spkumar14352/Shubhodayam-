@@ -12,3 +12,6 @@ verify_jwt = true
 
 [functions.cricket-proxy]
 verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

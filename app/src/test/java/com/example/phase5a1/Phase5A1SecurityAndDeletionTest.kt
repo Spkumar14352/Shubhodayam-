@@ -278,6 +278,81 @@ class Phase5A1SecurityAndDeletionTest {
     }
 
     @Test
+    fun accountDeletionPreservesSessionOn503DataCleanup207AuthFailure404AndActiveUnconfigured() = runBlocking {
+        // 503 data_cleanup failure must NOT wipe session and must expose retryable PartialFailure.
+        val cleared503 = AtomicBoolean(false)
+        val repo503 = AccountDeletionRepository(
+            deleteUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account" },
+            client = mockClient {
+                jsonResp(
+                    it,
+                    503,
+                    """{"ok":false,"dataDeleted":false,"authAccountDeleted":false,"partialFailure":true,"retryable":true,"stage":"data_cleanup"}"""
+                )
+            },
+            authHeadersProvider = { ProxyAuthHeaders("jwt", "sb_publishable_testkey_0123456789abcdef") },
+            hasStoredSessionProvider = { true },
+            clearLocalSession = { cleared503.set(true) }
+        )
+        val res503 = repo503.deleteAccountAndServerData(true) as AccountDeletionResult.PartialFailure
+        assertFalse(res503.dataDeleted)
+        assertFalse(res503.authAccountDeleted)
+        assertTrue(res503.retryable)
+        assertEquals("data_cleanup", res503.stage)
+        assertFalse("Must preserve session on 503 data_cleanup failure", cleared503.get())
+
+        // 207 auth_deletion failure must NOT wipe session so user can retry deletion.
+        val cleared207 = AtomicBoolean(false)
+        val repo207 = AccountDeletionRepository(
+            deleteUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account" },
+            client = mockClient {
+                jsonResp(
+                    it,
+                    207,
+                    """{"ok":false,"dataDeleted":true,"authAccountDeleted":false,"partialFailure":true,"retryable":true,"stage":"auth_deletion"}"""
+                )
+            },
+            authHeadersProvider = { ProxyAuthHeaders("jwt", "sb_publishable_testkey_0123456789abcdef") },
+            hasStoredSessionProvider = { true },
+            clearLocalSession = { cleared207.set(true) }
+        )
+        val res207 = repo207.deleteAccountAndServerData(true) as AccountDeletionResult.PartialFailure
+        assertTrue(res207.dataDeleted)
+        assertFalse(res207.authAccountDeleted)
+        assertEquals("auth_deletion", res207.stage)
+        assertFalse("Must preserve session on 207 auth_deletion failure", cleared207.get())
+
+        // 404 NOT_FOUND (undeployed delete-account Edge Function) must map to FUNCTION_NOT_DEPLOYED and keep session.
+        val cleared404 = AtomicBoolean(false)
+        val repo404 = AccountDeletionRepository(
+            deleteUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account" },
+            client = mockClient {
+                jsonResp(it, 404, """{"code":"NOT_FOUND","message":"Requested function was not found"}""")
+            },
+            authHeadersProvider = { ProxyAuthHeaders("jwt", "sb_publishable_testkey_0123456789abcdef") },
+            hasStoredSessionProvider = { true },
+            clearLocalSession = { cleared404.set(true) }
+        )
+        val res404 = repo404.deleteAccountAndServerData(true) as AccountDeletionResult.Error
+        assertEquals(AccountDeletionResult.Error.Reason.FUNCTION_NOT_DEPLOYED, res404.reason)
+        assertEquals(404, res404.httpCode)
+        assertFalse("Must preserve session on 404 NOT_FOUND", cleared404.get())
+
+        // Unconfigured endpoint with an active cloud session must NOT wipe tokens.
+        val clearedActiveUncfg = AtomicBoolean(false)
+        val repoActiveUncfg = AccountDeletionRepository(
+            deleteUrlProvider = { "" },
+            client = mockClient { jsonResp(it, 200, "{}") },
+            authHeadersProvider = { null },
+            hasStoredSessionProvider = { true },
+            clearLocalSession = { clearedActiveUncfg.set(true) }
+        )
+        val resUncfg = repoActiveUncfg.deleteAccountAndServerData(true) as AccountDeletionResult.Error
+        assertEquals(AccountDeletionResult.Error.Reason.NOT_CONFIGURED, resUncfg.reason)
+        assertFalse("Must preserve active session tokens when endpoint is unconfigured", clearedActiveUncfg.get())
+    }
+
+    @Test
     fun mainActivityDoesNotPromptNotificationPermissionDuringOnCreate() {
         val candidates = listOf(
             File("src/main/java/com/example/MainActivity.kt"),
@@ -291,6 +366,10 @@ class Phase5A1SecurityAndDeletionTest {
         assertFalse(
             "onCreate must not request POST_NOTIFICATIONS before splash completes",
             beforeSetContent.contains("requestNotificationPermissionIfNeeded()")
+        )
+        assertFalse(
+            "onCreate must not initialize AdMob/UMP consent before splash completes",
+            beforeSetContent.contains("AdsManager.initializeAndRequestConsent")
         )
     }
 }

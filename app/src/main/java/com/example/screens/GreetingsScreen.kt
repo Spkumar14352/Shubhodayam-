@@ -1,8 +1,7 @@
 package com.example.screens
 
-import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -46,10 +45,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.example.data.model.GreetingCategory
 import com.example.data.model.GreetingTemplate
 import com.example.data.model.GreetingTemplatesData
@@ -73,6 +73,10 @@ import com.example.data.model.SavedGreeting
 import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.TempleTealDark
 import com.example.ui.theme.muhurthamColors
+import com.example.utils.GreetingCardGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -118,6 +122,7 @@ fun GreetingsScreen(
     BackHandler { onBack() }
     val context = LocalContext.current
     val muhurtham = MaterialTheme.muhurthamColors
+    val coroutineScope = rememberCoroutineScope()
     val isTelugu = language == Language.TELUGU
 
     Column(
@@ -378,25 +383,26 @@ fun GreetingsScreen(
                             creation = creation,
                             isTelugu = isTelugu,
                             onShare = {
-                                val file = File(creation.filePath)
-                                if (file.exists()) {
-                                    val uri: Uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        file
-                                    )
-                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "image/png"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Make your own greetings free: https://play.google.com/store/apps/details?id=com.aistudio.shubhodaya.daily"
+                                coroutineScope.launch {
+                                    try {
+                                        val file = File(creation.filePath)
+                                        val validatedFile = withContext(Dispatchers.IO) {
+                                            GreetingCardGenerator.resolveShareableFile(context, file)
+                                        }
+                                        GreetingCardGenerator.shareGreetingFile(
+                                            context = context,
+                                            file = validatedFile,
+                                            isTelugu = isTelugu
                                         )
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    } catch (e: Exception) {
+                                        Log.e("MyCreationsShare", "Failed to share saved greeting (${e.javaClass.simpleName})")
+                                        onShowMessage(
+                                            GreetingCardGenerator.formatShareError(
+                                                error = e,
+                                                isTelugu = isTelugu
+                                            )
+                                        )
                                     }
-                                    context.startActivity(Intent.createChooser(sendIntent, "Share Greeting"))
-                                } else {
-                                    onShowMessage("ఫైల్ కనుగొనబడలేదు")
                                 }
                             },
                             onDelete = { onDeleteCreation(creation.id) }
@@ -525,9 +531,21 @@ private fun SavedCreationCard(
     onDelete: () -> Unit
 ) {
     val muhurtham = MaterialTheme.muhurthamColors
-    val file = File(creation.filePath)
-    val bitmap = remember(creation.filePath) {
-        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+    var bitmap by remember(creation.filePath) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(creation.filePath) {
+        bitmap = withContext(Dispatchers.IO) {
+            try {
+                val file = File(creation.filePath)
+                if (file.exists() && file.length() > 0L) {
+                    BitmapFactory.decodeFile(file.absolutePath)
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                Log.w("MyCreationsCard", "Failed to load saved greeting thumbnail (${e.javaClass.simpleName})")
+                null
+            }
+        }
     }
     val dateFormatted = remember(creation.timestamp) {
         SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(creation.timestamp))
@@ -547,14 +565,21 @@ private fun SavedCreationCard(
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
-                if (bitmap != null) {
+                val loadedBitmap = bitmap
+                if (loadedBitmap != null) {
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = loadedBitmap.asImageBitmap(),
                         contentDescription = creation.templateTitle,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Text(text = "Image file missing", fontSize = 11.sp, color = Color.Gray)
+                    Text(
+                        text = if (isTelugu) "ఫైల్ అందుబాటులో లేదు" else "Image file missing",
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(8.dp)
+                    )
                 }
             }
 

@@ -1,6 +1,8 @@
 package com.example.utils
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,12 +11,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.example.data.invitation.Invitation
 import com.example.data.invitation.InvitationTemplate
 import com.example.data.model.AppConfig
 import java.io.File
+import java.io.IOException
 
 /** Renders invitation pages to files and shares them. */
 object InvitationExport {
@@ -41,8 +45,16 @@ object InvitationExport {
         return invitation.pages.mapIndexed { index, page ->
             val bitmap = InvitationRenderer.render(page, invitation, template, width, height, watermark = !unlocked, photo = photo)
             val file = File(outputDir(context), "shubhalekha_${invitation.id.take(8)}_${index + 1}.png")
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val compressed = file.outputStream().use { out ->
+                val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.flush()
+                ok
+            }
             bitmap.recycle()
+            if (!compressed || !file.exists() || file.length() <= 0L) {
+                file.delete()
+                throw IOException("Failed to export Shubhalekha page image")
+            }
             file
         }
     }
@@ -73,23 +85,48 @@ object InvitationExport {
     }
 
     fun share(context: Context, files: List<File>, mimeType: String) {
-        val uris = ArrayList<Uri>(files.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
+        val validFiles = files.filter { it.exists() && it.length() > 0L }
+        if (validFiles.isEmpty()) {
+            Log.e("InvitationExport", "No valid invitation files available to share")
+            Toast.makeText(context, "Invitation file is unavailable to share", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uris = ArrayList<Uri>(validFiles.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
+        val clip = ClipData.newRawUri("Shubhalekha", uris.first()).apply {
+            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+        }
         fun intent() = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         }.setType(mimeType)
             .putExtra(Intent.EXTRA_TEXT, SHARE_TEXT)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .apply {
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
 
         try {
             context.startActivity(intent().setPackage("com.whatsapp"))
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             try {
-                context.startActivity(Intent.createChooser(intent(), "Share Shubhalekha"))
-            } catch (e: ActivityNotFoundException) {
+                val chooser = Intent.createChooser(intent(), "Share Shubhalekha").apply {
+                    clipData = clip
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (context !is Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+                context.startActivity(chooser)
+            } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, "No app available to share", Toast.LENGTH_SHORT).show()
             }
+        } catch (e: Exception) {
+            Log.e("InvitationExport", "Failed to share invitation (${e.javaClass.simpleName})")
+            Toast.makeText(context, "Failed to share invitation", Toast.LENGTH_SHORT).show()
         }
     }
 

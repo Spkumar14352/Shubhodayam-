@@ -2,31 +2,20 @@
 
 **Version:** `1.0.0-rc1` (`versionCode = 2`, `com.spk.shubhodaya`)  
 **Base Commit:** `2f93a273d3eb6b51a98cb94d8866faddd6dcfd80`  
-**Production Release Decision:** **NO-GO for Public Production Rollout**  
-**Code & Connected QA Readiness:** **READY for GitHub Sync, Live Supabase Deploy & Connected QA Testing**
+**Decision:** **NO-GO for Public Production Rollout** (Code Fixes Complete; Pending Live Backend Deploy, Public Anon Key, Signing, Device QA & GitHub CI)
 
 ---
 
-## Gate Summary
+## Separate Verification Results
 
-| Gate | Criterion | Result | Evidence / Notes |
-|---|---|---|---|
-| **G1. Backend Config & Key Hardening** | Exact approved Supabase origin/path, redirect-disabled clients, reject secret keys | **PASS** | `BackendConfigValidator`, `app/build.gradle.kts`, `Phase5A1SecurityAndDeletionTest` |
-| **G2. Account & Data Deletion (Code)** | Self-only JWT deletion Edge Function, anonymized audit migration, in-app dialog + local wipe | **PASS** | `delete-account/index.ts`, migration SQL, `AccountDeletionRepository`, `PrivacyAndDataDialogs` |
-| **G3. Official Privacy & Support Integration** | Hosted URLs (`shubhodayam.prodxstore.com`) & `prodxstoresupport@gmail.com` wired in app & CI | **PASS** | `More > Settings > Privacy & Data`, About dialog, `.github/workflows/android.yml` |
-| **G4. Automated Android Tests** | Full unit & Robolectric suite green | **PASS** | **45 suites / 235 tests passed** (`0 failures`, `0 errors`, `0 skipped`) |
-| **G5. Backend Contract Tests** | Edge Function & SQL migration contracts green | **PASS** | **8 / 8 passed** (`supabase/tests/backend_contracts.test.mjs`) |
-| **G6. Static Lint & Debug APK** | 0 lint errors, uncompressed `.so`, least-privilege manifest | **PASS** | **0 errors / 127 warnings / 1 hint**; `33,586,192 bytes` (`SHA-256: ef34d48c...`); `8` uncompressed `.so` |
-| **G7. GitHub Sync & Remote CI** | Push Phase 5A.1 to `Spkumar14352/Shubhodayam-` & pass Actions | **PENDING** | Use GitHub panel button to push; confirm CI `shubhodaya-connected-qa-apk` |
-| **G8. Live Supabase Deploy & Smoke Tests** | Apply migration, deploy `live-status` & `delete-account`, run live HTTP tests | **PENDING** | `BLK-002` — no CLI/credentials in container |
-| **G9. Physical Device QA** | Execute `DEVICE_QA_CHECKLIST.md` on real hardware | **NOT EXECUTED** | `BLK-003` — no device/emulator/ADB in container |
-| **G10. Signing & Play Console** | Upload keystore, signed AAB/`lintRelease`, `data-deletion` page check, Data Safety, AdMob prod IDs, closed test | **BLOCKED / PENDING** | `BLK-001`, `BLK-004` |
-
----
+1. **Account Deletion Security:** **CODE & CONTRACT PASS** — strict cleanup-before-Auth gate (`503` on data failure, `207` on Auth failure, `404` `FUNCTION_NOT_DEPLOYED`), `verify_jwt = true` in `supabase/config.toml`, UUID check, cross-user `403`, `confirm === true`, rate limit, and Android session preservation verified by tests.
+2. **Supabase Deployment Readiness:** **READY FOR OWNER DEPLOY (NOT YET DEPLOYED)** — `supabase` CLI is unavailable in container; exact bundle documented in `BACKEND_CHANGE_SUMMARY.md` (`20261223000000_phase5a1_account_deletion.sql`, `config.toml`, `_shared/security.ts`, `delete-account/index.ts`, `live-status/index.ts`).
+3. **Premium Splash Screen Visibility:** **CODE & LIFECYCLE PASS; DEVICE SCREENSHOTS PENDING** — `themes.xml` `#062F30` `windowBackground`, frame-1 visible Compose overlay, `setOnExitAnimationListener`, `1250ms` presentation + `1850ms` safety timeout, Home/AdMob/notification deferral, safe-area insets, and warm/config/deep-link/reduced-motion bypass verified.
+4. **Android Build, Unit Tests & Lint:** **PASS** — `:app:assembleDebug` (`35,040,135 bytes` / `33.42 MiB`, `SHA-256: be15c92aefd9c50b8fc350d6dcd0dec41c76aeda81390c1c9584e812268a565b`, `8` uncompressed `.so`), `:app:testDebugUnitTest` (**45 suites / 238 tests passed**), `:app:lintDebug` (**0 errors / 128 warnings / 1 hint**).
+5. **Backend Contract Tests:** **PASS** — `node --test supabase/tests/backend_contracts.test.mjs` (**9 / 9 passed**).
 
 ## Explicit Confirmations
-- Existing Supabase project `vdumcpaxmdgjzmfxeplu` was reused exclusively (no new project, no DB reset).
-- Signing configs (`signingConfigs` / `signingConfig`) were preserved untouched.
-- No live deployments, HTTP test outputs, secrets, or device QA passes were fabricated.
-- Phase 5B has **NOT** been started.
+- Existing Supabase project `vdumcpaxmdgjzmfxeplu` reused exclusively; zero DB resets; zero real user data deleted.
+- Zero live deployments, device screenshots, or HTTP smoke tests fabricated.
+- Phase 5A.2 and Phase 5B have **NOT** been started.
 - Google Play publishing was **NOT** executed.

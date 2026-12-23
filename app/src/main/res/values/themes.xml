@@ -4,6 +4,7 @@
     <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar" />
 
     <style name="Theme.Shubhodaya.Splash" parent="Theme.SplashScreen">
+        <item name="android:windowBackground">@color/splash_teal_deep</item>
         <item name="windowSplashScreenBackground">@color/splash_teal_deep</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/splash_teal_deep</item>

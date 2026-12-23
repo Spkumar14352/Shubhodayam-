@@ -8,7 +8,7 @@ data class DailyQuote(
 )
 
 object AppConfig {
-    const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.aistudio.shubhodaya"
+    const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.spk.shubhodaya"
 }
 
 object DailyQuotesData {

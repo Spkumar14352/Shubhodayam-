@@ -8,10 +8,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +25,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.components.BottomNavBar
 import com.example.components.CityPickerDialog
 import com.example.components.StartupCoordinator
+import com.example.components.TempleSunriseColors
 import com.example.components.TempleSunriseSplashOverlay
 import com.example.components.TopHeaderBar
 import com.example.data.model.MoreDestination
@@ -54,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private val splashTimeoutHandler = Handler(Looper.getMainLooper())
     private var showBrandSplashOverlay by mutableStateOf(false)
     private var isLocalStartupReady = false
+    private var isSplashFrameDrawn = false
+    private var hasInitializedAds = false
 
     override fun onStart() {
         super.onStart()
@@ -84,6 +90,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         // Warm/deep-link return must never replay the cold-launch overlay.
         showBrandSplashOverlay = false
+        isSplashFrameDrawn = true
+        splashTimeoutHandler.removeCallbacksAndMessages(null)
         startupCoordinator.markOverlayCompleted()
         handleNotificationIntent(intent)
     }
@@ -115,29 +123,47 @@ class MainActivity : ComponentActivity() {
             reducedMotion = reducedMotion
         )
         showBrandSplashOverlay = initialLaunchState.showBrandOverlay
+        isSplashFrameDrawn = !initialLaunchState.showBrandOverlay
 
+        // Hold the system splash only until local state is ready AND Compose draws frame 1
+        // of the opaque Temple Sunrise overlay (bounded by DEFAULT_MAX_SYSTEM_HOLD_MS).
         splashScreen.setKeepOnScreenCondition {
-            !isLocalStartupReady && startupCoordinator.state.isSystemSplashHeld
+            (!isLocalStartupReady || !isSplashFrameDrawn) && startupCoordinator.state.isSystemSplashHeld
+        }
+        // Remove the system splash immediately so the user sees one seamless Temple Sunrise screen.
+        splashScreen.setOnExitAnimationListener { splashViewProvider ->
+            splashViewProvider.remove()
         }
         splashTimeoutHandler.postDelayed({
             isLocalStartupReady = true
+            isSplashFrameDrawn = true
             startupCoordinator.checkTimeout(StartupCoordinator.DEFAULT_MAX_SYSTEM_HOLD_MS)
         }, StartupCoordinator.DEFAULT_MAX_SYSTEM_HOLD_MS)
+        if (showBrandSplashOverlay) {
+            splashTimeoutHandler.postDelayed({
+                if (showBrandSplashOverlay) {
+                    showBrandSplashOverlay = false
+                    startupCoordinator.checkTimeout(StartupCoordinator.OVERLAY_SAFETY_TIMEOUT_MS)
+                }
+            }, StartupCoordinator.OVERLAY_SAFETY_TIMEOUT_MS)
+        }
 
         // Initialize non-blocking local services; never wait on Supabase, feeds, or AdMob.
         com.example.data.repository.SupabaseSessionProvider.init(applicationContext)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         handleNotificationIntent(intent)
 
         // Preferences & initial Panchangam are hydrated synchronously in MainViewModel.init.
-        val prefsLoaded = viewModel.uiState.value.userPreferences
         isLocalStartupReady = true
-        startupCoordinator.markLocalReady()
+        if (!showBrandSplashOverlay) {
+            startupCoordinator.markLocalReady()
+        }
 
-        // Notification permission is requested contextually when enabling reminders
-        // or completing onboarding — never inside onCreate where it could obscure the splash screen.
-        com.example.ads.AdsManager.initializeAndRequestConsent(this)
-
+        // Notification permission and AdMob/UMP consent are both deferred until after the
+        // splash finishes so neither dialog can ever appear over or delay the launch screen.
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -148,6 +174,34 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            LaunchedEffect(showBrandSplashOverlay, isDarkTheme) {
+                val useDarkBars = showBrandSplashOverlay || isDarkTheme
+                if (useDarkBars) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        ),
+                        navigationBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    )
+                }
+            }
+
+            LaunchedEffect(showBrandSplashOverlay) {
+                if (!showBrandSplashOverlay && !hasInitializedAds) {
+                    hasInitializedAds = true
+                    com.example.ads.AdsManager.initializeAndRequestConsent(this@MainActivity)
+                }
             }
 
             uiState.snackbarMessage?.let { msg ->
@@ -162,9 +216,15 @@ class MainActivity : ComponentActivity() {
 
             ShubhodayaTheme(darkTheme = isDarkTheme) {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (showBrandSplashOverlay) Modifier.background(TempleSunriseColors.DeepTeal)
+                            else Modifier
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
+                    if (!showBrandSplashOverlay) {
                     Box(modifier = Modifier.widthIn(max = 600.dp)) {
                         if (!uiState.userPreferences.hasCompletedOnboarding) {
                             OnboardingScreen(
@@ -582,12 +642,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    }
 
                     TempleSunriseSplashOverlay(
                         visible = showBrandSplashOverlay,
                         language = uiState.userPreferences.language,
+                        onFirstFrameDrawn = {
+                            isSplashFrameDrawn = true
+                            startupCoordinator.markLocalReady()
+                        },
                         onDismiss = {
                             showBrandSplashOverlay = false
+                            isSplashFrameDrawn = true
+                            splashTimeoutHandler.removeCallbacksAndMessages(null)
                             startupCoordinator.markOverlayCompleted()
                         }
                     )

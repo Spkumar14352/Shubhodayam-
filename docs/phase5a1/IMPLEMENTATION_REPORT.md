@@ -1,6 +1,6 @@
-# Shubhodayam — Phase 5A.1 Implementation Report
+# Shubhodayam — Phase 5A.1 Implementation Report (Backend Blocker + Splash Visibility Fix)
 
-**Phase:** 5A.1 — Connected QA, Backend Security & Production Readiness  
+**Phase:** 5A.1 — Connected QA, Backend Security, Atomic Account Deletion & Temple Sunrise Splash Fix  
 **Application ID:** `com.spk.shubhodaya`  
 **Version:** `1.0.0-rc1` (`versionCode = 2`)  
 **Accepted Base Commit:** `2f93a273d3eb6b51a98cb94d8866faddd6dcfd80`  
@@ -10,56 +10,60 @@
 
 ---
 
-## Executive Summary
+## Summary of Fixes Completed in This Revision
 
-Phase 5A.1 hardens backend endpoint/key validation, adds a complete end-to-end **Account & Data Deletion** backend flow and in-app UI, integrates the already-hosted official legal/support URLs into Settings & About, defers the OS notification permission prompt away from launch/splash, updates CI to emit secret-free build metadata and distinct connected QA artifacts, and expands automated unit and backend contract test coverage.
+### 1. Account Deletion Security Correction (`supabase/functions/delete-account/index.ts`, `supabase/config.toml`, Android Client)
+- **Strict Cleanup-Before-Auth Gate:** `delete-account` now **never** calls `ctx.db.auth.admin.deleteUser(ctx.userId)` unless required server-side data cleanup succeeds (`dataDeleted === true`).
+- **Retryable Failure Contracts:**
+  - If `delete_user_account_data` RPC returns a non-missing error, or fallback cleanup fails (when RPC is not yet installed, guarded by `isMissingRpcError`), the function aborts immediately with HTTP **`503`** (`dataDeleted: false`, `authAccountDeleted: false`, `partialFailure: true`, `retryable: true`, `stage: "data_cleanup"`, `Retry-After: 30`), keeping the user's Auth account active for safe retry.
+  - If `auth.admin.deleteUser(ctx.userId)` fails after confirmed data cleanup, the function returns HTTP **`207`** (`dataDeleted: true`, `authAccountDeleted: false`, `partialFailure: true`, `retryable: true`, `stage: "auth_deletion"`).
+  - HTTP `404` / not-found from `deleteUser` remains idempotent success (`200`).
+- **Strict Identity & Config Hardening:** Validates `ctx.userId` against `UUID_REGEX`, enforces `confirm === true`, rejects cross-user targets (`403`), rate-limits under `delete_account`, and explicitly enables gateway JWT verification in `supabase/config.toml` (`[functions.delete-account] verify_jwt = true`).
+- **Android Client Handling (`AccountDeletionRepository.kt` & `PrivacyAndDataDialogs.kt`):**
+  - Added `Error.Reason.FUNCTION_NOT_DEPLOYED` (HTTP `404`, matching current `NOT_FOUND` response when undeployed).
+  - Parses `stage` and `retryable` from `207` and `503` responses as `PartialFailure`.
+  - Clears local session tokens **only** after confirmed `Success`; preserves active session tokens on `503`, `207`, `404`, `429`, `403`, `401`, network errors, and active-session `NOT_CONFIGURED`.
+  - Replaced deprecated `Icons.Default.HelpOutline` with `Icons.AutoMirrored.Filled.HelpOutline`.
 
-All existing Phase 1–5A features, Temple Sunrise splash screen, Live TV fixes, bilingual Telugu/English translations, signing configurations (`signingConfigs` and `signingConfig` assignments in `app/build.gradle.kts`), and local user data storage remain preserved. Phase 5B has **not** been started and Google Play publishing was **not** executed.
+### 2. Premium Temple Sunrise Splash Screen Visibility Fix (`themes.xml`, `TempleSunriseSplash.kt`, `MainActivity.kt`)
+- **Fixed Premature System Splash Exit & White Flash:** Added `android:windowBackground="@color/splash_teal_deep"` to `Theme.Shubhodaya.Splash` (API 24–30), held the AndroidX system splash until Compose renders frame 1 (`onFirstFrameDrawn`, bounded by `1000ms`), and installed `setOnExitAnimationListener { it.remove() }` for a seamless single-splash handoff.
+- **Prevented Premature Home & Ad/Consent Interference:**
+  - Gated `HomeScreen` / `OnboardingScreen` composition behind `!showBrandSplashOverlay` so Home never appears underneath or steals startup frame budget.
+  - Deferred `AdsManager.initializeAndRequestConsent(this)` until **after** `showBrandSplashOverlay` completes.
+  - Kept `requestNotificationPermissionIfNeeded()` out of `onCreate()`.
+- **Frame-1 Visibility & Safe Insets:** Starts logo/title visibly on frame 1 (`logoAlpha` `0.55f → 1f`, `textAlpha` `0.60f → 1f`), runs a `1250ms` branded presentation (inside `1.0–1.5s` target) with a `1850ms` bounded safety timeout, matches dark teal system bars during splash via `LaunchedEffect`, and wraps layout with `WindowInsets.safeDrawing`.
+- **Skipped Appropriately:** Warm resumes, config changes, notification deep links, and reduced motion bypass overlay animation cleanly.
+
+### 3. Configuration Note (AI Studio Secrets Panel)
+- Build-time `app/build.gradle.kts` strictly rejects any secret/`service_role` JWT in `SUPABASE_ANON_KEY` on connected and release/bundle builds. The AI Studio Secrets panel currently holds a `service_role` JWT for `SUPABASE_ANON_KEY` (not stored in the repo), which must be replaced by the owner with the public `anon` or `sb_publishable_*` key from Supabase Project Settings → API.
+
+### 4. P0 Greeting Card Image Sharing Fix & App-Wide Sharing Audit (`FIX-SHARE-001`)
+- **Root Cause Confirmed:** `GreetingCardGenerator.saveBitmapToCache` wrote cards to `context.cacheDir/greetings/`, whereas `app/src/main/res/xml/file_paths.xml` only exposed `cacheDir/images/`. `FileProvider.getUriForFile(...)` threw `IllegalArgumentException`, showing `"షేర్ చేయడం విఫలమైంది"`.
+- **FileProvider & Storage Hardening (`file_paths.xml`, `GreetingCardGenerator.kt`):**
+  - Preserved `<cache-path name="shared_images" path="images/" />`.
+  - Added narrowly scoped `<cache-path name="shared_greetings" path="greetings/" />` and `<files-path name="saved_greetings" path="greetings/" />` (zero root/full-dir exposure, zero broad storage permissions).
+  - Permanent `My Creations` now save to app-private `context.filesDir/greetings/`; legacy missing/expired cache files fail gracefully with bilingual Telugu/English messages.
+  - Added PNG `compress(...)` verification, file existence and non-zero size checks, canonical path containment checks, `contentResolver.openInputStream` URI readability verification, `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION` on both `ACTION_SEND` and `ACTION_CHOOSER`, non-Activity `FLAG_ACTIVITY_NEW_TASK`, orphaned MediaStore cleanup on gallery failure, and sanitized logging.
+- **UI Thread & Duplicate Export Fix (`GreetingEditorScreen.kt`, `GreetingsScreen.kt`):**
+  - Eliminated duplicate bitmap/file export on **Share** — saves once to `filesDir/greetings/` via `saveBitmapToSavedCreations` and shares via `shareGreetingFile`.
+  - Moved photo decoding (with downsampling), card preview rendering (`Dispatchers.Default`), gallery/file saves (`Dispatchers.IO`), and thumbnail decoding (`Dispatchers.IO`) off the main thread.
+  - Wrapped `My Creations` sharing in `try/catch` using `GreetingCardGenerator.shareGreetingFile(...)`.
+- **Package ID Correction:** Replaced obsolete `com.aistudio.shubhodaya` (`DailyQuote.kt`) and `com.aistudio.shubhodaya.daily` (`GreetingsScreen.kt`) Play Store URLs with `com.spk.shubhodaya`. Zero `com.aistudio` references remain in `app/src/main/`.
+- **App-Wide Sharing Audit (12 Areas):**
+  - Hardened with `ClipData` URI grants, non-Activity flags, file validation, compression/MediaStore cleanup, and/or off-main-thread export: Greeting Cards, Christmas Cards, Festival Cards, Birthday & Anniversary Cards, Shubhalekha Invitations (`InvitationExport.kt`), Panchangam Cards (`PanchangSharePreviewBottomSheet.kt`, `PanchangShareCardGenerator.kt`), and Calendar `.ics` export (`CalendarExport.kt`).
+  - Baby Names Cards, Numerology Cards, and Info Cards inherit corrected `AppConfig.PLAY_STORE_URL` (`com.spk.shubhodaya`).
+  - Preserved existing `text/plain` sharing flows: Horoscope (`MoreSubScreens.kt`), Temple Information (`TempleIntentsHelper.kt`), Pilgrimage/Festivals/Poojas/Devotional/Radio/Tools/News (`MainActivity.kt`).
+- **Regression Tests:** Added `GreetingSharingRegressionTest.kt` (11 Robolectric tests covering `file_paths.xml`, manifest authority & permissions, `FileProvider` resolution across all 3 directories, rejection of unauthorized/missing/zero-byte files, `ClipData`/flags/Play URL, Christmas card rendering with photo in Telugu & English, bilingual errors, and source-level guards).
 
 ---
 
-## Completed Scope
+## Automated Verification Results
 
-### P0 — Backend Configuration & Key Validation Hardening
-- **`app/src/main/java/com/example/data/repository/BackendConfigValidator.kt` (new):**
-  - Enforces exact approved HTTPS origin `vdumcpaxmdgjzmfxeplu.supabase.co` on port `443`, rejecting HTTP, non-443 ports, credentials, queries, fragments, wrong hosts, and unexpected paths.
-  - Validates exact Edge Function paths: `PATH_AI_PROXY`, `PATH_CRICKET_PROXY`, `PATH_LIVE_STATUS`, `PATH_DELETE_ACCOUNT`.
-  - Adds `classifyClientKey()` / `validatePublicAnonKey()` accepting only `sb_publishable_*` keys or legacy `anon` JWTs while explicitly rejecting `sb_secret_*`, `service_role`/`admin` JWTs, `AIzaSy*`, `sk-*`, `ghp_*`, `AKIA*`, placeholders, and UUID-style values.
-  - Adds `validateHttpsExternalUrl()`, `validateSupportEmail()`, and `createNoRedirectClient()` (`followRedirects(false)`, `followSslRedirects(false)`).
-- **`app/build.gradle.kts`:**
-  - Upgraded BuildConfig URL/key checks to use `java.net.URI` validation, `isRejectedSecretKey()`, `isValidPublicSupabaseKey()`, `cleanConfigValue()`, `uuidPlaceholderPattern`, and `resolveApprovedFunctionUrl()`.
-  - Added `DELETE_ACCOUNT_URL`, `PRIVACY_POLICY_URL`, `TERMS_URL`, `SUPPORT_URL`, `DATA_DELETION_URL`, `SUPPORT_EMAIL`, and `CONNECTED_BACKEND_REQUIRED`.
-  - Added new configuration keys and `REQUIRE_CONNECTED_BACKEND` to `secrets.ignoreList`.
-  - Preserved `signingConfigs` and `signingConfig` assignments untouched.
-- **Repository & Service Clients Updated:**
-  - `SupabaseSessionProvider.kt`: uses `BackendConfigValidator`, redirect-disabled HTTP client, `hasStoredSession()`, `revokeAndClearSession()`, `defaultRevokeAndClearSession()`, and `defaultClearSession()`.
-  - `LiveStatusRepository.kt`, `CricketRepository.kt`, `AiPanditService.kt`, `GreetingAiService.kt`, `InvitationAiService.kt`, `BabyNamesAiService.kt`, `AiReportService.kt`: all validate approved origin/path and use `BackendConfigValidator.createNoRedirectClient(...)`.
-
-### P0 — Account & Data Deletion (Backend + Android UI)
-- **`supabase/migrations/20261223000000_phase5a1_account_deletion.sql` (new):** idempotent backward-compatible migration adding anonymized `public.account_deletion_audit` (RLS enabled, `service_role` only, zero PII/user_id/IP) and `public.delete_user_account_data(p_user_id uuid)` (`SECURITY DEFINER`, executable by `service_role` only).
-- **`supabase/functions/delete-account/index.ts` (new):** authenticates caller JWT, derives `userId` strictly from the verified token, rejects cross-user target IDs (`403`), requires `confirm === true`, rate-limits under `delete_account` scope, deletes app data via RPC (with scoped fallback), deletes the auth user (`404`/not-found treated as idempotent success), and returns `200`/`207` with `retentionNote`.
-- **`app/src/main/java/com/example/data/repository/AccountDeletionRepository.kt` (new):** sends only `{"confirm":true}`, retries once on `401`, maps `207` to `PartialFailure`, maps `IOException` to `NETWORK_ERROR`, handles offline/unconfigured states safely, and exposes `clearAllLocalData(context)`.
-
-### P1 — Official Legal/Support Links, Launch Permission UX & CI
-- **`app/src/main/java/com/example/screens/PrivacyAndDataDialogs.kt` (new) & `MoreSubScreens.kt`:**
-  - Added `OfficialLegalLinks`, `PrivacyAndDataCard` (`More > Settings > Privacy & Data`), and `DeleteAccountAndDataDialog` (bilingual notice, required confirmation checkbox, optional local-data wipe checkbox, standalone **Clear Local Data Only** action, loading/error/partial-failure/retry states).
-  - Wired **Open Online** in Privacy Policy dialog and Support/Email links in About dialog.
-- **`app/src/main/java/com/example/MainActivity.kt`:**
-  - Removed automatic `requestNotificationPermissionIfNeeded()` from `onCreate()` so OS permission dialogs never obscure the Temple Sunrise splash screen. Contextual permission prompts remain on reminder toggles and onboarding completion.
-- **`.github/workflows/android.yml` & `.env.example`:**
-  - Added `DELETE_ACCOUNT_URL`, `PRIVACY_POLICY_URL`, `TERMS_URL`, `SUPPORT_URL`, `DATA_DELETION_URL`, and `SUPPORT_EMAIL` propagation.
-  - Emits secret-free `build-manifest.json` and uploads connected QA APKs under `shubhodaya-connected-qa-apk`.
-
----
-
-## Automated Verification Summary
-
-| Check | Result | Notes |
+| Check | Result | Details |
 |---|---|---|
-| Backend Contract Tests (`node --test supabase/tests/backend_contracts.test.mjs`) | **8 / 8 PASS** | Includes `delete-account` & migration contracts |
-| Android Unit & Robolectric Tests (`:app:testDebugUnitTest`) | **45 suites / 235 tests PASS** | `0 failures`, `0 errors`, `0 skipped` |
-| Android Lint (`:app:lintDebug`) | **0 errors** | `127 warnings`, `1 hint` |
-| Debug APK Build (`:app:assembleDebug`) | **BUILD SUCCESSFUL** | `33,586,192 bytes` (`32.03 MiB`), `SHA-256: ef34d48c...` |
-| Native `.so` & Manifest Inspection | **PASS** | `8` uncompressed `.so` entries, `1` Activity (`.MainActivity`), `0` disallowed permissions |
-| Live Supabase Deployment & Smoke Tests | **PENDING** | No `supabase` CLI or live credentials in container |
-| Physical Device QA | **NOT EXECUTED** | No device/emulator/ADB available in container |
+| Backend Contract Tests (`node --test supabase/tests/backend_contracts.test.mjs`) | **9 / 9 PASS** | Includes atomic ordering & behavioral simulation |
+| Android Unit & Robolectric Tests (`:app:testDebugUnitTest`) | **46 suites / 249 tests PASS** | `0 failures`, `0 errors`, `0 skipped` (includes 11 new sharing tests) |
+| Android Lint (`:app:lintDebug`) | **0 errors** | `128 warnings`, `1 hint` |
+| Debug APK (`:app:assembleDebug`) | **BUILD SUCCESSFUL** | `35,045,511 bytes` (`33.42 MiB`), `SHA-256: 75b301b06a30e71023a511447ed4397e4535d165b5560680626a3496b70c615c`, `8` uncompressed `.so` |
+| Live Supabase Deployment (`delete-account`, `live-status`, migration) | **PENDING** | `supabase` CLI not installed & no deploy env vars in container |
+| Physical Device QA (Splash, WhatsApp/Telegram/Gmail Sharesheet, Save to Gallery) | **NOT EXECUTED** | No device/emulator/ADB available in container |

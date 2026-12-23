@@ -20,11 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AlertDialog
@@ -176,7 +176,7 @@ fun PrivacyAndDataCard(
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LegalActionRow(
-                icon = Icons.Default.HelpOutline,
+                icon = Icons.AutoMirrored.Filled.HelpOutline,
                 title = if (isTelugu) "సహాయం & మద్దతు (Support)" else "Support & Help",
                 subtitle = "shubhodayam.prodxstore.com/support",
                 testTag = "legal_support_row",
@@ -435,16 +435,27 @@ fun DeleteAccountAndDataDialog(
                             }
                             is AccountDeletionResult.PartialFailure -> {
                                 isErrorStatus = true
-                                statusMessage = result.message
+                                statusMessage = if (isTelugu) {
+                                    when {
+                                        !result.dataDeleted && !result.authAccountDeleted ->
+                                            "సర్వర్ డేటా తొలగింపు పూర్తి కాలేదు. మీ ఖాతా సురక్షితంగా ఉంది — దయచేసి మళ్లీ ప్రయత్నించండి."
+                                        result.dataDeleted && !result.authAccountDeleted ->
+                                            "సర్వర్ డేటా తొలగించబడింది, కానీ ఖాతా తొలగింపు పూర్తి కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                        else -> "ఖాతా తొలగింపు పాక్షికంగా పూర్తయింది. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                    }
+                                } else {
+                                    result.message
+                                }
                             }
                             is AccountDeletionResult.Error -> {
                                 isErrorStatus = true
                                 statusMessage = when (result.reason) {
-                                    AccountDeletionResult.Error.Reason.NOT_CONFIGURED -> {
-                                        if (alsoClearLocal) AccountDeletionRepository.clearAllLocalData(context)
-                                        if (isTelugu) "క్లౌడ్ కనెక్షన్ అందుబాటులో లేదు; స్థానిక సెషన్ తొలగించబడింది."
-                                        else "Cloud backend not configured in this build; local session tokens were cleared."
-                                    }
+                                    AccountDeletionResult.Error.Reason.NOT_CONFIGURED ->
+                                        if (isTelugu) "క్లౌడ్ కనెక్షన్ అందుబాటులో లేదు. మీ ఖాతా సెషన్ మార్చబడలేదు."
+                                        else "Cloud backend is not configured in this build. Use Clear Local Data Only or visit shubhodayam.prodxstore.com/data-deletion."
+                                    AccountDeletionResult.Error.Reason.FUNCTION_NOT_DEPLOYED ->
+                                        if (isTelugu) "ఖాతా తొలగింపు సేవ ఇంకా అందుబాటులోకి రాలేదు. మీ ఖాతా అలాగే ఉంది; shubhodayam.prodxstore.com/data-deletion ను సందర్శించండి."
+                                        else "Account deletion service is not yet available on the server. Your account remains active; please retry later or visit shubhodayam.prodxstore.com/data-deletion."
                                     AccountDeletionResult.Error.Reason.NETWORK_ERROR ->
                                         if (isTelugu) "నెట్‌వర్క్ లోపం. ఇంటర్నెట్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
                                         else "Network error. Check your connection and retry deletion."
@@ -457,7 +468,7 @@ fun DeleteAccountAndDataDialog(
                                     AccountDeletionResult.Error.Reason.FORBIDDEN,
                                     AccountDeletionResult.Error.Reason.SERVER_ERROR ->
                                         if (isTelugu) "ఖాతా తొలగింపు విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."
-                                        else "Deletion failed. Please retry or visit shubhodayam.prodxstore.com/data-deletion."
+                                        else "Deletion failed. Your account remains active — please retry or visit shubhodayam.prodxstore.com/data-deletion."
                                 }
                             }
                         }

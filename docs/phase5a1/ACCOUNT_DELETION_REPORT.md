@@ -1,36 +1,26 @@
 # Shubhodayam — Phase 5A.1 Account Deletion Report
 
 **Endpoint:** `https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account`  
+**Live Deployment Status:** **NOT YET DEPLOYED** (currently returns `NOT_FOUND` until owner deploys `20261223000000_phase5a1_account_deletion.sql` + `delete-account`).  
 **In-App Entry Point:** `More > Settings > Privacy & Data > Delete Account & Data`  
 **Web Information URL:** `https://shubhodayam.prodxstore.com/data-deletion`
 
 ---
 
-## Architecture & User Flow
+## Corrected Atomic Deletion Sequence
 
-1. **Discovery & Clarity (`PrivacyAndDataDialogs.kt`):**
-   - Users open `More > Settings > Privacy & Data`, which displays links to Privacy Policy, Terms of Use, Support & Help, Email Support (`prodxstoresupport@gmail.com`), Data Deletion Info, and the destructive **Delete Account & Data** action.
-   - `DeleteAccountAndDataDialog` explains in Telugu and English what is deleted, requires an explicit confirmation checkbox before enabling submission, and includes an optional checkbox to also clear on-device local data.
-   - Users without a cloud account (or who want to keep their account) have a separate **Clear Local Data Only** button that calls `AccountDeletionRepository.clearAllLocalData(context)`.
-2. **Client Request (`AccountDeletionRepository.kt`):**
-   - Sends only `{ "confirm": true }` over HTTPS to the strictly validated `DELETE_ACCOUNT_URL` with redirect disabled.
-   - Uses the caller's Supabase JWT session via `SupabaseSessionProvider`, retrying once on HTTP `401` after refreshing the session.
-   - Maps HTTP `207` to `PartialFailure`, `IOException` to `NETWORK_ERROR`, and handles unconfigured/offline states safely without crashing or faking success.
-   - On confirmed success, revokes and clears the stored session (`revokeAndClearSession()`) and clears local data if requested.
-3. **Server Deletion (`supabase/functions/delete-account/index.ts`):**
-   - Derives `userId` strictly from the verified JWT (never trusting client-supplied IDs; rejects mismatched target IDs with `403`).
-   - Requires `confirm === true` and applies `delete_account` rate limiting.
-   - Calls `public.delete_user_account_data(p_user_id)` RPC (`service_role` only, with backward-compatible scoped fallback).
-   - Deletes the Auth user via `ctx.db.auth.admin.deleteUser(ctx.userId)`, treating `404` / not-found as idempotent success.
-   - Writes an anonymized audit entry to `public.account_deletion_audit` (zero PII) and returns `200` (complete) or `207` (partial) with a clear `retentionNote`.
+1. **Identity & Confirmation:** Derives `userId` strictly from verified Supabase Auth session JWT (gateway `verify_jwt = true` in `supabase/config.toml` + `authenticateRequest(req)`), validates canonical UUID format, blocks cross-user targets (`403`), requires `confirm === true` (`400`), and rate-limits under `delete_account` (`429`).
+2. **Server-Side Data Cleanup First:** Invokes `public.delete_user_account_data(p_user_id)` RPC (`service_role` only, atomic PL/pgSQL transaction cleaning `ai_content_reports`, `api_rate_limits`, and `api_daily_quotas`, plus anonymized audit row). Falls back to scoped table deletes **only** when the RPC itself is not yet installed (`42883` / `PGRST202`).
+3. **Hard Security Gate:** If data cleanup fails (`dataDeleted === false`), returns HTTP **`503`** (`retryable: true`, `stage: "data_cleanup"`, `authAccountDeleted: false`) and **never calls `auth.admin.deleteUser()`**. Account ownership and session JWT remain intact for safe retry.
+4. **Auth Account Deletion:** Only after confirmed `dataDeleted === true`, calls `ctx.db.auth.admin.deleteUser(ctx.userId)`. Treats `404` / not-found as idempotent success (`200`). If `deleteUser` fails, returns HTTP **`207`** (`dataDeleted: true`, `authAccountDeleted: false`, `retryable: true`, `stage: "auth_deletion"`).
+5. **Android Client Session Preservation:** `AccountDeletionRepository` revokes and clears local session tokens **only** on confirmed `Success` (`200`/`204` with both flags true). On `503`, `207`, `404` (`FUNCTION_NOT_DEPLOYED`), `429`, `403`, `401`, network errors, or active-session `NOT_CONFIGURED`, tokens are preserved and clear bilingual retry messages are shown.
 
 ---
 
-## Verification Status
+## Verification Matrix
 
-| Test Area | Result |
+| Test | Status |
 |---|---|
-| Android repository & payload validation (`Phase5A1SecurityAndDeletionTest`) | **PASS** |
-| Edge Function & SQL migration contract checks (`backend_contracts.test.mjs`) | **PASS (8/8 suite)** |
-| End-to-end live deletion on disposable test account (`vdumcpaxmdgjzmfxeplu`) | **PENDING** (awaiting deployment) |
-| Web `data-deletion` page verification (mirrors in-app flow & email option) | **PENDING OWNER UPDATE** |
+| Backend contracts & behavioral ordering simulation (`backend_contracts.test.mjs`) | **9 / 9 PASS** |
+| Android regression tests (`503`, `207`, `404`, active `NOT_CONFIGURED`, `401` retry, confirm gate) | **PASS** (`Phase5A1SecurityAndDeletionTest`) |
+| Live deployment & disposable account HTTP test on `vdumcpaxmdgjzmfxeplu` | **PENDING** (awaiting owner deploy) |

@@ -5,6 +5,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -90,7 +91,9 @@ import com.example.services.GreetingAiService
 import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.muhurthamColors
 import com.example.utils.GreetingCardGenerator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GreetingEditorScreen(
@@ -132,29 +135,48 @@ fun GreetingEditorScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val source = ImageDecoder.createSource(context.contentResolver, uri)
-                    ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                        decoder.isMutableRequired = true
+            coroutineScope.launch {
+                try {
+                    val bitmap = withContext(Dispatchers.IO) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val source = ImageDecoder.createSource(context.contentResolver, uri)
+                            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                                decoder.isMutableRequired = true
+                                val maxDim = maxOf(info.size.width, info.size.height)
+                                if (maxDim > 1600) {
+                                    val sample = (maxDim / 1600).coerceAtLeast(1)
+                                    decoder.setTargetSampleSize(sample)
+                                }
+                            }
+                        } else {
+                            @Suppress("DEPRECATION")
+                            MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                        }
                     }
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                    photoBitmap = bitmap
+                    photoZoom = 1.0f
+                    photoPanX = 0f
+                    photoPanY = 0f
+                } catch (e: Exception) {
+                    Log.e("GreetingEditor", "Failed to decode selected photo (${e.javaClass.simpleName})")
+                    onShowMessage(
+                        if (currentLang == Language.TELUGU) {
+                            "ఫోటో లోడ్ చేయడం విఫలమైంది / Failed to load photo"
+                        } else {
+                            "Failed to load selected photo"
+                        }
+                    )
                 }
-                photoBitmap = bitmap
-                photoZoom = 1.0f
-                photoPanX = 0f
-                photoPanY = 0f
-            } catch (e: Exception) {
-                onShowMessage("ఫోటో లోడ్ చేయడం విఫలమైంది")
             }
         }
     }
 
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    fun updatePreview() {
+    LaunchedEffect(
+        template, messageText, senderName, selectedTextColor,
+        fontSizeMultiplier, currentLang, photoBitmap, photoZoom, photoPanX, photoPanY
+    ) {
         val params = GreetingCardGenerator.GreetingCardParams(
             template = template,
             messageText = messageText,
@@ -168,14 +190,13 @@ fun GreetingEditorScreen(
             photoPanY = photoPanY,
             isPremium = false
         )
-        previewBitmap = GreetingCardGenerator.createCardBitmap(params)
-    }
-
-    LaunchedEffect(
-        template, messageText, senderName, selectedTextColor,
-        fontSizeMultiplier, currentLang, photoBitmap, photoZoom, photoPanX, photoPanY
-    ) {
-        updatePreview()
+        try {
+            previewBitmap = withContext(Dispatchers.Default) {
+                GreetingCardGenerator.createCardBitmap(params)
+            }
+        } catch (e: Exception) {
+            Log.e("GreetingEditor", "Failed to render greeting preview (${e.javaClass.simpleName})")
+        }
     }
 
     val availableColors = listOf(
@@ -262,29 +283,50 @@ fun GreetingEditorScreen(
                                 coroutineScope.launch {
                                     try {
                                         val bmp = previewBitmap ?: return@launch
-                                        GreetingCardGenerator.saveToGallery(
-                                            context = context,
-                                            bitmap = bmp,
-                                            title = template.titleEn
-                                        )
-                                        val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
+                                        val (galleryUri, savedFile) = withContext(Dispatchers.IO) {
+                                            val uri = GreetingCardGenerator.saveToGallery(
+                                                context = context,
+                                                bitmap = bmp,
+                                                title = template.titleEn
+                                            )
+                                            val file = GreetingCardGenerator.saveBitmapToSavedCreations(context, bmp)
+                                            uri to file
+                                        }
+                                        val now = System.currentTimeMillis()
                                         val saved = SavedGreeting(
-                                            id = System.currentTimeMillis().toString(),
-                                            filePath = cachedFile.absolutePath,
+                                            id = now.toString(),
+                                            filePath = savedFile.absolutePath,
                                             templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
                                             userName = senderName,
-                                            timestamp = System.currentTimeMillis()
+                                            timestamp = now
                                         )
                                         onSaveCreation(saved)
+                                        if (galleryUri != null) {
+                                            onShowMessage(
+                                                if (currentLang == Language.TELUGU) {
+                                                    "కార్డు గ్యాలరీలో సేవ్ చేయబడింది!"
+                                                } else {
+                                                    "Greeting saved to Photos Gallery!"
+                                                }
+                                            )
+                                        } else {
+                                            onShowMessage(
+                                                if (currentLang == Language.TELUGU) {
+                                                    "కార్డు యాప్‌లో సేవ్ చేయబడింది, గ్యాలరీ సేవ్ విఫలమైంది / Saved in app; gallery save failed"
+                                                } else {
+                                                    "Saved in My Creations; could not save to Gallery"
+                                                }
+                                            )
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.e("GreetingEditor", "Failed to save greeting card (${e.javaClass.simpleName})")
                                         onShowMessage(
                                             if (currentLang == Language.TELUGU) {
-                                                "కార్డు గ్యాలరీలో సేవ్ చేయబడింది!"
+                                                "సేవ్ చేయడం విఫలమైంది / Failed to save greeting card"
                                             } else {
-                                                "Greeting saved to Photos Gallery!"
+                                                "Failed to save greeting card"
                                             }
                                         )
-                                    } catch (e: Exception) {
-                                        onShowMessage("సేవ్ చేయడం విఫలమైంది")
                                     } finally {
                                         isSavingOrSharing = false
                                     }
@@ -320,18 +362,32 @@ fun GreetingEditorScreen(
                                 coroutineScope.launch {
                                     try {
                                         val bmp = previewBitmap ?: return@launch
-                                        val cachedFile = GreetingCardGenerator.saveBitmapToCache(context, bmp)
+                                        val isTelugu = currentLang == Language.TELUGU
+                                        val savedFile = withContext(Dispatchers.IO) {
+                                            GreetingCardGenerator.saveBitmapToSavedCreations(context, bmp)
+                                        }
+                                        val now = System.currentTimeMillis()
                                         val saved = SavedGreeting(
-                                            id = System.currentTimeMillis().toString(),
-                                            filePath = cachedFile.absolutePath,
-                                            templateTitle = if (currentLang == Language.TELUGU) template.titleTe else template.titleEn,
+                                            id = now.toString(),
+                                            filePath = savedFile.absolutePath,
+                                            templateTitle = if (isTelugu) template.titleTe else template.titleEn,
                                             userName = senderName,
-                                            timestamp = System.currentTimeMillis()
+                                            timestamp = now
                                         )
                                         onSaveCreation(saved)
-                                        GreetingCardGenerator.shareGreetingCard(context, bmp)
+                                        GreetingCardGenerator.shareGreetingFile(
+                                            context = context,
+                                            file = savedFile,
+                                            isTelugu = isTelugu
+                                        )
                                     } catch (e: Exception) {
-                                        onShowMessage("షేర్ చేయడం విఫలమైంది")
+                                        Log.e("GreetingEditor", "Failed to share greeting card (${e.javaClass.simpleName})")
+                                        onShowMessage(
+                                            GreetingCardGenerator.formatShareError(
+                                                error = e,
+                                                isTelugu = currentLang == Language.TELUGU
+                                            )
+                                        )
                                     } finally {
                                         isSavingOrSharing = false
                                     }

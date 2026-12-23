@@ -643,8 +643,14 @@ object PanchangShareCardGenerator {
             cacheDir.mkdirs()
         }
         val file = File(cacheDir, "shubhodaya_panchang_${System.currentTimeMillis()}.png")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        val compressed = FileOutputStream(file).use { out ->
+            val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.flush()
+            ok
+        }
+        if (!compressed || !file.exists() || file.length() <= 0L) {
+            file.delete()
+            throw java.io.IOException("Failed to write Panchang share image")
         }
         return file
     }
@@ -665,13 +671,26 @@ object PanchangShareCardGenerator {
 
                 val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 if (uri != null) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    val saved = try {
+                        val ok = context.contentResolver.openOutputStream(uri)?.use { out ->
+                            val compressed = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            out.flush()
+                            compressed
+                        } ?: false
+                        if (!ok) {
+                            context.contentResolver.delete(uri, null, null)
+                            false
+                        } else {
+                            values.clear()
+                            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                            context.contentResolver.update(uri, values, null, null)
+                            true
+                        }
+                    } catch (e: Exception) {
+                        context.contentResolver.delete(uri, null, null)
+                        throw e
                     }
-                    values.clear()
-                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
-                    context.contentResolver.update(uri, values, null, null)
-                    true
+                    saved
                 } else {
                     false
                 }
@@ -682,13 +701,20 @@ object PanchangShareCardGenerator {
                     shubhodayaDir.mkdirs()
                 }
                 val file = File(shubhodayaDir, filename)
-                FileOutputStream(file).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                val ok = FileOutputStream(file).use { out ->
+                    val compressed = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    out.flush()
+                    compressed
                 }
-                true
+                if (!ok || !file.exists() || file.length() <= 0L) {
+                    file.delete()
+                    false
+                } else {
+                    true
+                }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e("PanchangShare", "Failed to save Panchang card to gallery (${e.javaClass.simpleName})")
             false
         }
     }

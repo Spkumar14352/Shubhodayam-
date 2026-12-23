@@ -6,35 +6,25 @@
 
 ---
 
-## Executed Automated Tests (Verified in Build Container)
+## Executed Automated Verification
 
-| Suite / Command | Result | Details |
+| Check | Result | Details |
 |---|---|---|
-| `./gradlew :app:testDebugUnitTest --no-daemon` | **PASS** | **45 suites / 235 tests**, `0 failures`, `0 errors`, `0 skipped` |
-| `node --test supabase/tests/backend_contracts.test.mjs` | **PASS** | **8 / 8 passed**, `0 failed` (includes `delete-account` & migration contracts) |
-| `./gradlew :app:lintDebug --no-daemon` | **PASS** | **0 errors**, `127 warnings`, `1 hint` |
-| `./gradlew :app:assembleDebug --no-daemon` | **PASS** | `33,586,192 bytes` (`32.03 MiB`), `SHA-256: ef34d48c2c85cfcd3b79458c354329daa14860b3033d1aa350d27279a160b926` |
-| APK Native Library & Manifest Check | **PASS** | `8` uncompressed `.so` files, `1` Activity (`.MainActivity`), `0` disallowed permissions |
+| Android Debug APK Build (`:app:assembleDebug`) | **BUILD SUCCESSFUL** | `35,040,135 bytes` (`33.42 MiB`), `SHA-256: be15c92aefd9c50b8fc350d6dcd0dec41c76aeda81390c1c9584e812268a565b` |
+| Android Unit & Robolectric Tests (`:app:testDebugUnitTest`) | **45 suites / 238 tests PASS** | `0 failures`, `0 errors`, `0 skipped` |
+| Android Lint (`:app:lintDebug`) | **0 errors** | `128 warnings`, `1 hint` |
+| Backend Contract & Behavioral Tests (`node --test supabase/tests/backend_contracts.test.mjs`) | **9 / 9 PASS** | `0 failures`, includes atomic deletion ordering simulation |
+| Native `.so` Packaging | **PASS** | `8` `.so` entries, `0` compressed |
 
-### Regression Suites Updated/Added in Phase 5A.1
-- **Added:** `app/src/test/java/com/example/phase5a1/Phase5A1SecurityAndDeletionTest.kt`
-- **Updated:** `Phase3_1ReleaseCandidateTest.kt`, `Phase3SecurityAndRegressionTest.kt`, `RepositoryHardeningTest.kt`, `LiveStatusTest.kt` (now assert approved origin `https://vdumcpaxmdgjzmfxeplu.supabase.co` and valid synthetic `sb_publishable_*` key format).
-- **Extended:** `supabase/tests/backend_contracts.test.mjs` (validates `delete-account` JWT derivation, `confirm: true`, `403` cross-user rejection, `207` partial failure, anonymized audit table, and RPC privilege revocation).
-
-### Known Non-Fatal Warning
-- `PrivacyAndDataDialogs.kt:179`: `Icons.Filled.HelpOutline` deprecation warning (non-fatal; candidate for `Icons.AutoMirrored.Filled.HelpOutline` in a future cleanup).
+### New/Updated Tests in This Revision
+- `supabase/tests/backend_contracts.test.mjs`: added `if (!dataDeleted)` gate ordering check, `supabase/config.toml` `verify_jwt = true` assertion for `delete-account`, and behavioral simulation verifying `auth.admin.deleteUser` is never called on cleanup failure.
+- `app/src/test/java/com/example/phase5a1/Phase5A1SecurityAndDeletionTest.kt`: added `503 data_cleanup`, `207 auth_deletion`, `404 FUNCTION_NOT_DEPLOYED`, active-session `NOT_CONFIGURED`, and deferred `AdsManager` initialization assertions.
+- `app/src/test/java/com/example/phase5a/Phase5ASplashAddendumTest.kt`: added overlay timing bounds (`1000–1500ms`), `OVERLAY_SAFETY_TIMEOUT_MS`, `themes.xml` `android:windowBackground`, required brand strings, `WindowInsets.safeDrawing`, `setOnExitAnimationListener`, and Home gating assertions.
 
 ---
 
-## Live Connected HTTP Tests (PENDING — Not Executed)
+## Pending / Not Executed Checks
 
-Because `supabase` CLI and live `SUPABASE_*` secrets are not present in this container, none of the following live network calls were fabricated or executed:
-
-| Live Check | Target | Status |
-|---|---|---|
-| Live `ai-proxy` chat & content report | `POST /functions/v1/ai-proxy` | **PENDING** |
-| Live `cricket-proxy` match fetch | `GET /functions/v1/cricket-proxy` | **PENDING** |
-| Live `live-status` YouTube channel status | `POST /functions/v1/live-status` | **PENDING** |
-| Live `delete-account` disposable account test | `POST /functions/v1/delete-account` | **PENDING** |
-| Cross-user `403` & rate-limit `429` live probe | Deployed Edge Functions | **PENDING** |
-| Connected QA CI build with GitHub Secrets | `.github/workflows/android.yml` (`shubhodaya-connected-qa-apk`) | **PENDING** |
+- Live Supabase deployment (`supabase db push` / `supabase functions deploy live-status delete-account`) and live HTTP smoke tests — **PENDING**.
+- AI Studio `compile_applet` connected build — **BLOCKED** until `SUPABASE_ANON_KEY` in the AI Studio Secrets panel is replaced with the public `anon` / `sb_publishable_*` key (currently holds a `service_role` JWT, which is intentionally rejected).
+- Physical device / emulator QA screenshots & screen recordings (fresh install, cold/warm/offline launch, dark/light modes, API 24–36, reduced motion, notification permission timing) — **NOT EXECUTED / PENDING**.

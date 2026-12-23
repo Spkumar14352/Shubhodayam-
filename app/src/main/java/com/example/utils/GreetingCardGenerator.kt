@@ -1,5 +1,8 @@
 package com.example.utils
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -18,6 +21,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.example.data.model.AppConfig
 import com.example.data.model.GreetingPattern
@@ -25,6 +29,7 @@ import com.example.data.model.GreetingTemplate
 import com.example.data.model.Language
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -602,16 +607,151 @@ object GreetingCardGenerator {
         return lines
     }
 
-    fun saveBitmapToCache(context: Context, bitmap: Bitmap): File {
-        val dir = File(context.cacheDir, "greetings").apply { mkdirs() }
-        val file = File(dir, "greeting_${System.currentTimeMillis()}.png")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+    private const val TAG = "GreetingCardShare"
+    private const val GREETINGS_SUBDIR = "greetings"
+    private const val IMAGES_SUBDIR = "images"
+
+    fun shareText(isTelugu: Boolean = false): String = if (isTelugu) {
+        "మీరు కూడా ఉచితంగా శుభాకాంక్ష కార్డులు రూపొందించండి: ${AppConfig.PLAY_STORE_URL}"
+    } else {
+        "Make your own greetings free: ${AppConfig.PLAY_STORE_URL}"
+    }
+
+    fun getFileProviderAuthority(context: Context): String = "${context.packageName}.fileprovider"
+
+    fun getCacheGreetingsDir(context: Context): File =
+        File(context.cacheDir, GREETINGS_SUBDIR).apply { mkdirs() }
+
+    fun getSavedGreetingsDir(context: Context): File =
+        File(context.filesDir, GREETINGS_SUBDIR).apply { mkdirs() }
+
+    private fun writeValidatedPng(directory: File, prefix: String, bitmap: Bitmap): File {
+        if (bitmap.isRecycled) {
+            throw IllegalStateException("Cannot export a recycled greeting card bitmap")
         }
-        return file
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IOException("Could not create greeting output directory")
+        }
+        val file = File(directory, "${prefix}_${System.currentTimeMillis()}_${System.nanoTime() and 0xFFFF}.png")
+        try {
+            val compressed = FileOutputStream(file).use { out ->
+                val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.flush()
+                ok
+            }
+            if (!compressed) {
+                throw IOException("PNG compression returned false")
+            }
+            if (!file.exists() || file.length() <= 0L) {
+                throw IOException("Generated greeting card file is missing or empty")
+            }
+            return file
+        } catch (e: Exception) {
+            if (file.exists()) {
+                file.delete()
+            }
+            Log.e(TAG, "Failed to write greeting PNG (${e.javaClass.simpleName})")
+            throw e
+        }
+    }
+
+    fun saveBitmapToCache(context: Context, bitmap: Bitmap): File =
+        writeValidatedPng(getCacheGreetingsDir(context), "greeting", bitmap)
+
+    /**
+     * Stores permanent "My Creations" cards in an app-private files subdirectory
+     * so OS cache eviction does not delete saved greeting cards.
+     */
+    fun saveBitmapToSavedCreations(context: Context, bitmap: Bitmap): File =
+        writeValidatedPng(getSavedGreetingsDir(context), "greeting_saved", bitmap)
+
+    /**
+     * Verifies that a file exists, is non-empty, and resides strictly within one
+     * of the narrowly scoped FileProvider directories.
+     */
+    fun resolveShareableFile(context: Context, file: File): File {
+        if (!file.exists() || !file.isFile) {
+            throw IOException("Greeting card file does not exist")
+        }
+        if (file.length() <= 0L) {
+            throw IOException("Greeting card file is empty")
+        }
+        val canonicalFile = file.canonicalFile
+        val allowedRoots = listOf(
+            File(context.cacheDir, GREETINGS_SUBDIR),
+            File(context.cacheDir, IMAGES_SUBDIR),
+            File(context.filesDir, GREETINGS_SUBDIR)
+        ).map { it.canonicalPath + File.separator }
+        val isAllowed = allowedRoots.any { root -> canonicalFile.path.startsWith(root) }
+        if (!isAllowed) {
+            throw SecurityException("Greeting card file is outside approved FileProvider paths")
+        }
+        return canonicalFile
+    }
+
+    /**
+     * Verifies that the generated content:// URI is readable via ContentResolver.
+     */
+    fun verifyUriReadable(context: Context, uri: Uri): Boolean {
+        if (uri.scheme != "content") return false
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buffer = ByteArray(16)
+                stream.read(buffer) > 0
+            } ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "Content URI readability check failed (${e.javaClass.simpleName})")
+            false
+        }
+    }
+
+    fun buildShareIntent(
+        context: Context,
+        file: File,
+        shareMessage: String = shareText(isTelugu = false),
+        specificPackage: String? = null
+    ): Pair<Intent, Uri> {
+        val safeFile = resolveShareableFile(context, file)
+        val authority = getFileProviderAuthority(context)
+        val uri: Uri = FileProvider.getUriForFile(context, authority, safeFile)
+        if (uri.scheme != "content") {
+            throw SecurityException("Expected content:// URI from FileProvider")
+        }
+        if (!verifyUriReadable(context, uri)) {
+            throw IOException("Shared greeting card URI is not readable")
+        }
+
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, shareMessage)
+            clipData = ClipData.newRawUri("Greeting Card", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (!specificPackage.isNullOrBlank()) {
+                setPackage(specificPackage)
+            }
+        }
+        return sendIntent to uri
+    }
+
+    fun buildShareChooserIntent(
+        context: Context,
+        sendIntent: Intent,
+        uri: Uri,
+        chooserTitle: String = "Share Greeting Card"
+    ): Intent = Intent.createChooser(sendIntent, chooserTitle).apply {
+        clipData = ClipData.newRawUri("Greeting Card", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     fun saveToGallery(context: Context, bitmap: Bitmap, title: String): Uri? {
+        if (bitmap.isRecycled) {
+            Log.w(TAG, "saveToGallery called with recycled bitmap")
+            return null
+        }
         val filename = "Shubhodaya_Greeting_${System.currentTimeMillis()}.png"
         val contentValues = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, filename)
@@ -624,47 +764,106 @@ object GreetingCardGenerator {
 
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+            ?: run {
+                Log.e(TAG, "MediaStore insert returned null for greeting card")
+                return null
+            }
 
-        if (uri != null) {
-            resolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        return try {
+            val stream = resolver.openOutputStream(uri)
+                ?: throw IOException("MediaStore output stream was null")
+            val compressed = stream.use { out ->
+                val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.flush()
+                ok
+            }
+            if (!compressed) {
+                throw IOException("Gallery PNG compression returned false")
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                contentValues.clear()
-                contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
-                resolver.update(uri, contentValues, null, null)
+                val publishValues = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                resolver.update(uri, publishValues, null, null)
+            }
+            uri
+        } catch (e: Exception) {
+            try {
+                resolver.delete(uri, null, null)
+            } catch (_: Exception) {
+                // Best-effort cleanup of incomplete MediaStore entry.
+            }
+            Log.e(TAG, "Failed to save greeting card to gallery (${e.javaClass.simpleName})")
+            null
+        }
+    }
+
+    /**
+     * Shares an already-saved greeting card file without re-rendering or duplicating files.
+     */
+    fun shareGreetingFile(
+        context: Context,
+        file: File,
+        isTelugu: Boolean = false,
+        specificPackage: String? = null,
+        chooserTitle: String = if (isTelugu) "శుభాకాంక్ష కార్డు పంచుకోండి" else "Share Greeting Card"
+    ) {
+        val (sendIntent, uri) = buildShareIntent(
+            context = context,
+            file = file,
+            shareMessage = shareText(isTelugu = isTelugu),
+            specificPackage = specificPackage
+        )
+        try {
+            if (!specificPackage.isNullOrBlank()) {
+                val directIntent = Intent(sendIntent).apply {
+                    if (context !is Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+                context.startActivity(directIntent)
+            } else {
+                context.startActivity(buildShareChooserIntent(context, sendIntent, uri, chooserTitle))
+            }
+        } catch (e: ActivityNotFoundException) {
+            if (!specificPackage.isNullOrBlank()) {
+                Log.w(TAG, "Requested share target unavailable, falling back to chooser")
+                val fallbackIntent = Intent(sendIntent).apply { setPackage(null) }
+                context.startActivity(buildShareChooserIntent(context, fallbackIntent, uri, chooserTitle))
+            } else {
+                Log.e(TAG, "No activity available to share greeting card")
+                throw e
             }
         }
-        return uri
     }
 
     fun shareGreetingCard(
         context: Context,
         bitmap: Bitmap,
-        specificPackage: String? = null
+        specificPackage: String? = null,
+        isTelugu: Boolean = false
     ) {
         val file = saveBitmapToCache(context, bitmap)
-        val uri: Uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
+        shareGreetingFile(
+            context = context,
+            file = file,
+            isTelugu = isTelugu,
+            specificPackage = specificPackage
         )
+    }
 
-        val shareText = "Make your own greetings free: ${AppConfig.PLAY_STORE_URL}"
-
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, shareText)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (specificPackage != null) {
-                setPackage(specificPackage)
-            }
-        }
-
-        val chooser = Intent.createChooser(intent, "Share Greeting Card").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(chooser)
+    fun formatShareError(error: Throwable, isTelugu: Boolean): String = when (error) {
+        is ActivityNotFoundException ->
+            if (isTelugu) "షేర్ చేయడానికి సరిపోయే యాప్ కనుగొనబడలేదు / No app available to share"
+            else "No compatible app found to share"
+        is SecurityException ->
+            if (isTelugu) "ఫైల్ యాక్సెస్ భద్రతా లోపం / File access permission error"
+            else "Unable to grant secure file access for sharing"
+        is IOException ->
+            if (isTelugu) "కార్డ్ ఫైల్ చదవడం లేదా సేవ్ చేయడం విఫలమైంది / Card file unavailable"
+            else "Card image file is missing or unreadable"
+        else ->
+            if (isTelugu) "షేర్ చేయడం విఫలమైంది / Sharing failed"
+            else "Failed to share greeting card"
     }
 }

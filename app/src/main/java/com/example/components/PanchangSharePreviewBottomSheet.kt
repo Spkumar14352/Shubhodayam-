@@ -1,8 +1,11 @@
 package com.example.components
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -82,9 +85,11 @@ fun PanchangSharePreviewBottomSheet(
     onCardShared: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var generatedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isGenerating by remember { mutableStateOf(true) }
+    var isProcessingAction by remember { mutableStateOf(false) }
 
     LaunchedEffect(panchang, targetDate, language) {
         isGenerating = true
@@ -204,11 +209,25 @@ fun PanchangSharePreviewBottomSheet(
                 Button(
                     onClick = {
                         val bitmap = generatedBitmap ?: return@Button
-                        shareCardViaWhatsApp(context, bitmap)
-                        onCardShared()
-                        onDismiss()
+                        if (isProcessingAction) return@Button
+                        isProcessingAction = true
+                        coroutineScope.launch {
+                            try {
+                                val file = withContext(Dispatchers.IO) {
+                                    PanchangShareCardGenerator.saveBitmapToCache(context, bitmap)
+                                }
+                                sharePanchangFileViaWhatsApp(context, file, bitmap)
+                                onCardShared()
+                                onDismiss()
+                            } catch (e: Exception) {
+                                Log.e("PanchangShare", "Failed to export Panchang share card (${e.javaClass.simpleName})")
+                                Toast.makeText(context, "Failed to share image.", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isProcessingAction = false
+                            }
+                        }
                     },
-                    enabled = generatedBitmap != null,
+                    enabled = generatedBitmap != null && !isProcessingAction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -241,20 +260,30 @@ fun PanchangSharePreviewBottomSheet(
                 OutlinedButton(
                     onClick = {
                         val bitmap = generatedBitmap ?: return@OutlinedButton
-                        val saved = PanchangShareCardGenerator.saveBitmapToGallery(context, bitmap)
-                        if (saved) {
-                            Toast.makeText(
-                                context,
-                                Translations.tr("image_saved_toast", language),
-                                Toast.LENGTH_LONG
-                            ).show()
-                            onCardShared()
-                        } else {
-                            Toast.makeText(context, "Could not save image to gallery", Toast.LENGTH_SHORT).show()
+                        if (isProcessingAction) return@OutlinedButton
+                        isProcessingAction = true
+                        coroutineScope.launch {
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    PanchangShareCardGenerator.saveBitmapToGallery(context, bitmap)
+                                }
+                                if (saved) {
+                                    Toast.makeText(
+                                        context,
+                                        Translations.tr("image_saved_toast", language),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    onCardShared()
+                                } else {
+                                    Toast.makeText(context, "Could not save image to gallery", Toast.LENGTH_SHORT).show()
+                                }
+                                onDismiss()
+                            } finally {
+                                isProcessingAction = false
+                            }
                         }
-                        onDismiss()
                     },
-                    enabled = generatedBitmap != null,
+                    enabled = generatedBitmap != null && !isProcessingAction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -288,6 +317,68 @@ fun PanchangSharePreviewBottomSheet(
     }
 }
 
+fun sharePanchangFileViaWhatsApp(
+    context: Context,
+    file: java.io.File,
+    fallbackBitmap: Bitmap? = null,
+    shareText: String = "శుభోదయం! నేటి పంచాంగం • Today's Panchang – Shubhodaya app: ${AppConfig.PLAY_STORE_URL}",
+    chooserTitle: String = "Share Panchang Card"
+) {
+    try {
+        if (!file.exists() || file.length() <= 0L) {
+            throw IllegalStateException("Panchang card file is missing or empty")
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val clip = ClipData.newRawUri("Panchang Card", uri)
+
+        // Try direct WhatsApp first
+        val whatsappIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, shareText)
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            setPackage("com.whatsapp")
+        }
+
+        try {
+            context.startActivity(whatsappIntent)
+        } catch (_: Exception) {
+            // Fallback to standard share chooser
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, shareText)
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(chooser)
+        }
+    } catch (e: Exception) {
+        Log.e("PanchangShare", "Failed to share Panchang card (${e.javaClass.simpleName})")
+        if (fallbackBitmap != null) {
+            Toast.makeText(context, "Failed to share image. Saved to gallery instead.", Toast.LENGTH_SHORT).show()
+            PanchangShareCardGenerator.saveBitmapToGallery(context, fallbackBitmap)
+        } else {
+            Toast.makeText(context, "Failed to share image.", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
 fun shareCardViaWhatsApp(
     context: Context,
     bitmap: Bitmap,
@@ -296,38 +387,15 @@ fun shareCardViaWhatsApp(
 ) {
     try {
         val file = PanchangShareCardGenerator.saveBitmapToCache(context, bitmap)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
+        sharePanchangFileViaWhatsApp(
+            context = context,
+            file = file,
+            fallbackBitmap = bitmap,
+            shareText = shareText,
+            chooserTitle = chooserTitle
         )
-
-        // Try direct WhatsApp first
-        val whatsappIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, shareText)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setPackage("com.whatsapp")
-        }
-
-        try {
-            context.startActivity(whatsappIntent)
-        } catch (e: Exception) {
-            // Fallback to standard share chooser
-            val chooser = Intent.createChooser(
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, shareText)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                },
-                chooserTitle
-            )
-            context.startActivity(chooser)
-        }
     } catch (e: Exception) {
-        e.printStackTrace()
+        Log.e("PanchangShare", "Failed to create Panchang share image (${e.javaClass.simpleName})")
         Toast.makeText(context, "Failed to share image. Saved to gallery instead.", Toast.LENGTH_SHORT).show()
         PanchangShareCardGenerator.saveBitmapToGallery(context, bitmap)
     }

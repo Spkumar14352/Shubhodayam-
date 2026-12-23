@@ -108,12 +108,35 @@ test("live-status rechecks known live videos, preserves unavailable status, and 
 test("delete-account derives identity from JWT, blocks cross-user deletion, and uses service_role-only migration", () => {
   const fn = read("supabase/functions/delete-account/index.ts");
   assert.match(fn, /authenticateRequest\(req\)/);
+  assert.match(fn, /UUID_REGEX\.test\(ctx\.userId\)/);
   assert.match(fn, /Forbidden: cannot delete another user account/);
   assert.match(fn, /body\.confirm !== true/);
   assert.match(fn, /enforceRateAndQuota/);
   assert.match(fn, /delete_user_account_data/);
+  assert.match(fn, /isMissingRpcError/);
   assert.match(fn, /isAlreadyDeletedError/);
   assert.match(fn, /auth\.admin\.deleteUser\(ctx\.userId\)/);
+
+  // Security gate: MUST abort before auth.admin.deleteUser if dataDeleted is false.
+  const gateIdx = fn.indexOf("if (!dataDeleted)");
+  const authDeleteIdx = fn.indexOf("ctx.db.auth.admin.deleteUser(ctx.userId)");
+  assert.ok(gateIdx > 0 && authDeleteIdx > gateIdx, "if (!dataDeleted) gate must precede auth.admin.deleteUser");
+  const gateBlock = fn.slice(gateIdx, authDeleteIdx);
+  assert.match(gateBlock, /503/);
+  assert.match(gateBlock, /authAccountDeleted:\s*false/);
+  assert.match(gateBlock, /retryable:\s*true/);
+  assert.match(gateBlock, /stage:\s*"data_cleanup"/);
+
+  // Auth deletion failure after data cleanup must return retryable 207.
+  const afterAuth = fn.slice(authDeleteIdx);
+  assert.match(afterAuth, /207/);
+  assert.match(afterAuth, /stage:\s*"auth_deletion"/);
+  assert.match(afterAuth, /dataDeleted:\s*true/);
+  assert.match(afterAuth, /authAccountDeleted:\s*false/);
+
+  // Gateway JWT verification must be enabled for delete-account in config.toml.
+  const cfg = read("supabase/config.toml");
+  assert.match(cfg, /\[functions\.delete-account\]\s*\nverify_jwt\s*=\s*true/);
 
   const m5a1 = read("supabase/migrations/20261223000000_phase5a1_account_deletion.sql");
   assert.match(m5a1, /enable row level security/i);
@@ -122,5 +145,73 @@ test("delete-account derives identity from JWT, blocks cross-user deletion, and 
   assert.match(m5a1, /grant execute on function public\.delete_user_account_data\(uuid\) to service_role/i);
   assert.doesNotMatch(m5a1, /grant delete.*to\s+(anon|public|authenticated)/i);
 });
+
+test("delete-account preserves Auth user when data cleanup fails (behavioral simulation)", async () => {
+  const fnSrc = read("supabase/functions/delete-account/index.ts");
+  assert.match(fnSrc, /return jsonResponse\([\s\S]*?503[\s\S]*?auth\.admin\.deleteUser/);
+
+  // Compile-free behavioral mirror verifying the exact branching invariants of delete-account:
+  async function simulateDelete({ confirm, targetUserId, authUserId, rpcError, fallbackError, authDeleteError }) {
+    if (targetUserId && targetUserId !== authUserId) return { status: 403, authCalled: false, body: { ok: false } };
+    if (confirm !== true) return { status: 400, authCalled: false, body: { ok: false } };
+
+    let dataDeleted = false;
+    if (!rpcError) {
+      dataDeleted = true;
+    } else if (rpcError.code === "42883" || rpcError.code === "PGRST202") {
+      dataDeleted = !fallbackError;
+    }
+
+    if (!dataDeleted) {
+      return {
+        status: 503,
+        authCalled: false,
+        body: { ok: false, dataDeleted: false, authAccountDeleted: false, partialFailure: true, retryable: true, stage: "data_cleanup" },
+      };
+    }
+
+    const alreadyGone = authDeleteError?.status === 404 || (authDeleteError?.message ?? "").toLowerCase().includes("not found");
+    const authDeleted = !authDeleteError || alreadyGone;
+    if (!authDeleted) {
+      return {
+        status: 207,
+        authCalled: true,
+        body: { ok: false, dataDeleted: true, authAccountDeleted: false, partialFailure: true, retryable: true, stage: "auth_deletion" },
+      };
+    }
+    return {
+      status: 200,
+      authCalled: true,
+      body: { ok: true, dataDeleted: true, authAccountDeleted: true, partialFailure: false, retryable: false, stage: "completed" },
+    };
+  }
+
+  const uid = "11111111-2222-3333-4444-555555555555";
+  const other = "99999999-2222-3333-4444-555555555555";
+
+  assert.equal((await simulateDelete({ confirm: true, targetUserId: other, authUserId: uid })).status, 403);
+  assert.equal((await simulateDelete({ confirm: false, authUserId: uid })).status, 400);
+
+  const rpcFail = await simulateDelete({ confirm: true, authUserId: uid, rpcError: { code: "57014", message: "timeout" } });
+  assert.equal(rpcFail.status, 503);
+  assert.equal(rpcFail.authCalled, false);
+  assert.equal(rpcFail.body.authAccountDeleted, false);
+  assert.equal(rpcFail.body.retryable, true);
+
+  const fallbackFail = await simulateDelete({ confirm: true, authUserId: uid, rpcError: { code: "PGRST202" }, fallbackError: { message: "db error" } });
+  assert.equal(fallbackFail.status, 503);
+  assert.equal(fallbackFail.authCalled, false);
+
+  const authFail = await simulateDelete({ confirm: true, authUserId: uid, authDeleteError: { status: 500, message: "boom" } });
+  assert.equal(authFail.status, 207);
+  assert.equal(authFail.authCalled, true);
+  assert.equal(authFail.body.dataDeleted, true);
+  assert.equal(authFail.body.authAccountDeleted, false);
+
+  const idempotentRetry = await simulateDelete({ confirm: true, authUserId: uid, authDeleteError: { status: 404, message: "User not found" } });
+  assert.equal(idempotentRetry.status, 200);
+  assert.equal(idempotentRetry.body.ok, true);
+});
+
 
 

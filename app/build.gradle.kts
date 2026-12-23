@@ -12,7 +12,7 @@ plugins {
 }
 
 fun envOrProperty(name: String): String {
-  val fromEnv = System.getenv(name)?.trim().orEmpty()
+  val fromEnv = providers.environmentVariable(name).orNull?.trim().orEmpty()
   if (fromEnv.isNotEmpty()) return fromEnv
   val fromGradle = providers.gradleProperty(name).orNull?.trim().orEmpty()
   if (fromGradle.isNotEmpty()) return fromGradle
@@ -104,28 +104,31 @@ fun isValidApprovedFunctionUrl(url: String, expectedPath: String): Boolean {
     uri.rawFragment == null
 }
 
-fun isRejectedSecretKey(raw: String): Boolean {
-  val lower = cleanConfigValue(raw).lowercase()
-  if (
-    lower.startsWith("sb_secret_") ||
-    lower.startsWith("sk-") ||
-    lower.startsWith("sk_") ||
-    lower.startsWith("aizasy") ||
-    lower.startsWith("ghp_") ||
-    lower.startsWith("akia") ||
-    lower.contains("service_role") ||
-    lower.contains("private key")
-  ) return true
-  if (jwtShapePattern.matches(cleanConfigValue(raw))) {
-    val role = runCatching {
-      val payload = cleanConfigValue(raw).split('.')[1]
-      val json = String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
-      Regex("\"role\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.getOrNull(1)?.lowercase()
-    }.getOrNull()
-    if (role == "service_role" || role == "admin" || role == "supabase_admin") return true
+fun rejectedSecretKeyReason(raw: String): String? {
+  val cleaned = cleanConfigValue(raw)
+  val lower = cleaned.lowercase()
+  return when {
+    lower.startsWith("sb_secret_") -> "prefix sb_secret_"
+    lower.startsWith("sk-") -> "prefix sk-"
+    lower.startsWith("sk_") -> "prefix sk_"
+    lower.startsWith("aizasy") -> "prefix AIzaSy"
+    lower.startsWith("ghp_") -> "prefix ghp_"
+    lower.startsWith("akia") -> "prefix AKIA"
+    lower.contains("service_role") -> "contains service_role"
+    lower.contains("private key") -> "contains private key"
+    jwtShapePattern.matches(cleaned) -> {
+      val role = runCatching {
+        val payload = cleaned.split('.')[1]
+        val json = String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+        Regex("\"role\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.getOrNull(1)?.lowercase()
+      }.getOrNull()
+      if (role == "service_role" || role == "admin" || role == "supabase_admin") "JWT role=$role" else null
+    }
+    else -> null
   }
-  return false
 }
+
+fun isRejectedSecretKey(raw: String): Boolean = rejectedSecretKeyReason(raw) != null
 
 fun isValidPublicSupabaseKey(raw: String): Boolean {
   val cleaned = cleanConfigValue(raw)
@@ -184,8 +187,17 @@ android {
     val rawSupabaseUrl = cleanConfigValue(envOrProperty("SUPABASE_URL")).trimEnd('/')
     val approvedSupabaseOrigin = parseApprovedHttpsOrigin(rawSupabaseUrl).orEmpty()
     val rawAnonKey = cleanConfigValue(envOrProperty("SUPABASE_ANON_KEY"))
-    check(!isRejectedSecretKey(rawAnonKey)) {
-      "SUPABASE_ANON_KEY must NOT be a secret or service-role key."
+    val anonKeyRejectionReason = rejectedSecretKeyReason(rawAnonKey)
+    val requireConnectedBackend = cleanConfigValue(envOrProperty("REQUIRE_CONNECTED_BACKEND")).equals("true", ignoreCase = true)
+    val isReleaseOrBundleTask = gradle.startParameter.taskNames.any {
+      it.contains("release", ignoreCase = true) || it.contains("bundle", ignoreCase = true)
+    }
+    if (anonKeyRejectionReason != null) {
+      val msg =
+        "SUPABASE_ANON_KEY must NOT be a secret or service-role key ($anonKeyRejectionReason). " +
+        "Replace it in the AI Studio Secrets panel or CI Secrets with the public anon or sb_publishable_* key from Supabase Project Settings > API."
+      check(!requireConnectedBackend && !isReleaseOrBundleTask) { msg }
+      logger.error("SECURITY WARNING: $msg Stripping SUPABASE_ANON_KEY to empty string for this offline debug build.")
     }
 
     val resolvedLiveStatusUrl = resolveApprovedFunctionUrl(
@@ -200,7 +212,6 @@ android {
     val resolvedDeleteAccountUrl = resolveApprovedFunctionUrl(
       envOrProperty("DELETE_ACCOUNT_URL"), approvedSupabaseOrigin, "/functions/v1/delete-account"
     )
-    val requireConnectedBackend = cleanConfigValue(envOrProperty("REQUIRE_CONNECTED_BACKEND")).equals("true", ignoreCase = true)
     if (requireConnectedBackend) {
       check(approvedSupabaseOrigin.isNotEmpty()) {
         "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_URL to be https://$approvedSupabaseHost with no credentials, port, or path."
@@ -219,7 +230,7 @@ android {
       }
     }
 
-    val safeAnonKey = if (isValidPublicSupabaseKey(rawAnonKey)) rawAnonKey else ""
+    val safeAnonKey = if (anonKeyRejectionReason == null && isValidPublicSupabaseKey(rawAnonKey)) rawAnonKey else ""
     val safePrivacyUrl = resolveLegalHttpsUrl(envOrProperty("PRIVACY_POLICY_URL"), officialPrivacyPolicyUrl)
     val safeTermsUrl = resolveLegalHttpsUrl(envOrProperty("TERMS_URL"), officialTermsUrl)
     val safeSupportUrl = resolveLegalHttpsUrl(envOrProperty("SUPPORT_URL"), officialSupportUrl)
