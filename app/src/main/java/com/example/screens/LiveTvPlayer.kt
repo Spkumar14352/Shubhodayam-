@@ -390,6 +390,7 @@ internal fun FullWidthLivePlayer(
 /** Holds the view so onDispose can release it; deliberately not Compose state. */
 private class PlayerHolder {
     var view: YouTubePlayerView? = null
+    var released: Boolean = false
 }
 
 /**
@@ -448,6 +449,7 @@ private fun YouTubeLivePlayer(
 
                 view.initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
+                        if (holder.released) return
                         reportState(PlayerConstants.PlayerState.BUFFERING)
                         youTubePlayer.loadVideo(videoId, 0f)
                     }
@@ -469,10 +471,18 @@ private fun YouTubeLivePlayer(
 
     DisposableEffect(lifecycleOwner) {
         onDispose {
+            holder.released = true
             exitFs()
             holder.view?.let { view ->
                 lifecycleOwner.lifecycle.removeObserver(view)
-                view.release()
+                findWebView(view)?.let { webView ->
+                    runCatching {
+                        webView.stopLoading()
+                        webView.onPause()
+                        webView.loadUrl("about:blank")
+                    }
+                }
+                runCatching { view.release() }
             }
             holder.view = null
         }
