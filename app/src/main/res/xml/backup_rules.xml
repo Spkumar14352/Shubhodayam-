@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Strictly include only user preferences; volatile caches and scheduler files stay excluded. -->
+    <!-- Strictly include only non-sensitive user preferences.
+         Volatile caches, session tokens, family profiles, and encrypted birth profiles
+         (shubhodaya_birth_profiles_enc.xml) are strictly excluded from Auto Backup. -->
     <include domain="sharedpref" path="shubhodaya_user_prefs.xml" />
 </full-backup-content>

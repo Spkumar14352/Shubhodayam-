@@ -31,6 +31,7 @@ enum class MoreDestination {
     RADIO,
     CRICKET,
     HOROSCOPE,
+    BIRTH_PROFILES,
     AI_PANDIT,
     FESTIVALS,
     GREETINGS,

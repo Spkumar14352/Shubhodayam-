@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Strictly include only user preferences; volatile caches and scheduler files stay excluded. -->
+        <!-- Strictly include only non-sensitive user preferences.
+             Encrypted birth profiles (shubhodaya_birth_profiles_enc.xml), family profiles,
+             and session tokens are strictly excluded from cloud backup. -->
         <include domain="sharedpref" path="shubhodaya_user_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <!-- Strictly include only user preferences; volatile caches and scheduler files stay excluded. -->
+        <!-- Strictly include only non-sensitive user preferences.
+             Encrypted birth profiles (shubhodaya_birth_profiles_enc.xml), family profiles,
+             and session tokens are strictly excluded from device-to-device transfer. -->
         <include domain="sharedpref" path="shubhodaya_user_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

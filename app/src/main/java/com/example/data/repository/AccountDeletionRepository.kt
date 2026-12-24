@@ -230,6 +230,9 @@ class AccountDeletionRepository(
             val prefFiles = listOf(
                 "shubhodaya_user_prefs",
                 "shubhodaya_family_events",
+                "shubhodaya_family_profiles_prefs",
+                "shubhodaya_personal_events_prefs",
+                "shubhodaya_birth_profiles_enc",
                 "shubhodaya_devotional_prefs",
                 "shubhodaya_pooja_prefs",
                 "shubhodaya_temples_prefs",
@@ -238,9 +241,24 @@ class AccountDeletionRepository(
                 "shubhodaya_cricket_cache"
             )
             prefFiles.forEach { name ->
-                runCatching { appCtx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
+                runCatching { appCtx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit() }
+            }
+            // Remove the dedicated Android Keystore key used for birth profiles so wiped data is unrecoverable.
+            runCatching {
+                val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                if (ks.containsAlias(com.example.astrology.birthprofile.BirthProfilesRepository.KEYSTORE_ALIAS)) {
+                    ks.deleteEntry(com.example.astrology.birthprofile.BirthProfilesRepository.KEYSTORE_ALIAS)
+                }
             }
             SupabaseSessionProvider.defaultClearSession()
+            localDataClearedListeners.forEach { listener -> runCatching { listener() } }
+        }
+
+        private val localDataClearedListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+        fun registerOnLocalDataCleared(listener: () -> Unit): () -> Unit {
+            localDataClearedListeners.add(listener)
+            return { localDataClearedListeners.remove(listener) }
         }
     }
 }

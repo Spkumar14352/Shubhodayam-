@@ -86,6 +86,10 @@ val TempleTealDark = Color(0xFF0A3E3B)
 val TempleTealMint = Color(0xFF8CE6D5)
 val TempleGoldAccent = Color(0xFFD4881A)
 val TempleGoldRadiant = Color(0xFFF0B94D)
+val BrandDeepTeal = Color(0xFF062F30)
+val BrandSecondaryTeal = Color(0xFF144645)
+val BrandAntiqueGold = Color(0xFFD6A344)
+val BrandCream = Color(0xFFFFF8E9)
 
 // =========================================================================
 // 4. Backward-Compatibility Constants (for Share Cards & incremental phases)

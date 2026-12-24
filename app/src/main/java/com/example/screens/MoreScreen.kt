@@ -201,6 +201,14 @@ fun MoreScreen(
     onDeletePersonalEvent: (String) -> Unit = {},
     onTogglePersonalEventEnabled: (String) -> Unit = {},
     onClearAllLocalFamilyData: () -> Unit = {},
+    birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
+    onSelectActiveBirthProfile: (String) -> Unit = {},
+    onSaveBirthProfile: (com.example.astrology.birthprofile.BirthProfile) -> com.example.astrology.birthprofile.SaveBirthProfileResult = {
+        com.example.astrology.birthprofile.SaveBirthProfileResult.Failed(com.example.astrology.birthprofile.StorageError.ENCRYPTION_UNAVAILABLE)
+    },
+    onDeleteBirthProfile: (String) -> Unit = {},
+    onClearAllBirthProfiles: () -> Unit = {},
+    onDismissBirthProfileError: () -> Unit = {},
     onToggleFestivalSubscription: (String) -> Unit = {},
     onSetPersonalEventRemindersEnabled: (Boolean) -> Unit = {},
     onSetShowUpcomingEventOnWidget: (Boolean) -> Unit = {},
@@ -446,6 +454,18 @@ fun MoreScreen(
             selectedRasi = selectedRasi,
             onSelectRasi = onRasiChange,
             onBack = onBack
+        )
+        MoreDestination.BIRTH_PROFILES -> com.example.screens.birthprofiles.BirthProfilesScreen(
+            language = language,
+            state = birthProfilesState,
+            familyProfiles = familyAndEventsState.profiles,
+            onBack = onBack,
+            onSelectActive = onSelectActiveBirthProfile,
+            onSaveProfile = onSaveBirthProfile,
+            onDeleteProfile = onDeleteBirthProfile,
+            onClearAllProfiles = onClearAllBirthProfiles,
+            onDismissErrorBanner = onDismissBirthProfileError,
+            onShowMessage = onShowMessage
         )
         MoreDestination.AI_PANDIT -> AiPanditSubScreen(
             language = language,
@@ -721,6 +741,19 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFF6D3FB8),
                 iconTintDark = Color(0xFFC09CFF),
                 testTag = "more_grid_horoscope"
+            ),
+            MoreFeatureTile(
+                id = "birth_profiles",
+                destination = MoreDestination.BIRTH_PROFILES,
+                titleTe = "జన్మ వివరాలు",
+                titleEn = "Birth Profiles",
+                keywords = "birth details kundali janma vivaralu birthplace timezone family astrology",
+                icon = Icons.Default.AutoAwesome,
+                lightBg = Color(0xFFE7F3F2),
+                darkBg = Color(0xFF102A2A),
+                iconTintLight = Color(0xFF062F30),
+                iconTintDark = Color(0xFFD6A344),
+                testTag = "more_grid_birth_profiles"
             ),
             MoreFeatureTile(
                 id = "ai_pandit",

@@ -98,6 +98,7 @@ data class MainUiState(
     val selectedPoojaId: String? = null,
     val startPoojaInGuidedMode: Boolean = false,
     val familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
+    val birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
     val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
     val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
     val panchangInitialViewMode: Int = 0,
@@ -119,7 +120,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val devotionalRepository = com.example.data.repository.DevotionalPreferencesRepository(application)
     private val poojaRepository = com.example.data.repository.PoojaCompanionRepository(application)
     private val familyRepository = com.example.data.repository.FamilyAndEventsRepository(application)
+    private val birthProfilesRepository = com.example.astrology.birthprofile.BirthProfilesRepository.create(application)
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
+    private val unregisterLocalDataCleared: () -> Unit = com.example.data.repository.AccountDeletionRepository.registerOnLocalDataCleared {
+        birthProfilesRepository.clearAllProfiles()
+        familyRepository.clearAllLocalData()
+    }
     private val dashboardRepository = com.example.data.repository.HomeDashboardRepository(application)
     private val templeUserRepository = com.example.data.repository.TempleUserRepository(application)
     private val pilgrimagePlannerRepository = com.example.data.repository.PilgrimagePlannerRepository(application)
@@ -193,6 +199,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             familyRepository.state.collect { fState ->
                 _uiState.value = _uiState.value.copy(familyAndEventsState = fState)
+            }
+        }
+        viewModelScope.launch {
+            birthProfilesRepository.state.collect { bState ->
+                _uiState.value = _uiState.value.copy(birthProfilesState = bState)
             }
         }
         viewModelScope.launch {
@@ -543,11 +554,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFamilyProfile(profileId: String) {
         familyRepository.deleteProfile(profileId)
+        birthProfilesRepository.unlinkFamilyProfile(profileId)
     }
 
     fun selectActiveFamilyProfile(profileId: String) {
         familyRepository.selectActiveProfile(profileId)
     }
+
+    // --- Phase 5B.2-B Encrypted Local Birth Profiles ---
+    fun saveBirthProfile(profile: com.example.astrology.birthprofile.BirthProfile): com.example.astrology.birthprofile.SaveBirthProfileResult =
+        birthProfilesRepository.upsertProfile(profile)
+
+    fun deleteBirthProfile(profileId: String): Boolean =
+        birthProfilesRepository.deleteProfile(profileId)
+
+    fun selectActiveBirthProfile(profileId: String): Boolean =
+        birthProfilesRepository.selectActiveProfile(profileId)
+
+    fun clearAllBirthProfiles() {
+        birthProfilesRepository.clearAllProfiles()
+    }
+
+    fun clearBirthProfileErrorBanner() {
+        birthProfilesRepository.clearErrorBanner()
+    }
+
+    fun evaluateBirthProfileReadiness(
+        profile: com.example.astrology.birthprofile.BirthProfile
+    ): com.example.astrology.birthprofile.CalculationReadiness =
+        birthProfilesRepository.evaluateReadiness(profile)
 
     fun importFamilyFromNumerology(): Int =
         familyRepository.importFromNumerology(_uiState.value.userPreferences.numerologyProfiles)
@@ -1359,6 +1394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        unregisterLocalDataCleared()
         templeLocationJob?.cancel()
         radioPlayerManager.stop()
     }

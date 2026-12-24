@@ -345,8 +345,8 @@ fun DeleteAccountAndDataDialog(
                         onCheckedChange = { if (!isWorking) alsoClearLocal = it }
                     )
                     Text(
-                        text = if (isTelugu) "పరికరంలోని స్థానిక డేటా (కుటుంబం, ఆలయాలు, సెట్టింగ్‌లు) కూడా తొలగించండి"
-                        else "Also clear local device data (family, temples, saved preferences)",
+                        text = if (isTelugu) "పరికరంలోని స్థానిక డేటా (జన్మ వివరాలు, కుటుంబం, ఆలయాలు, సెట్టింగ్‌లు) కూడా తొలగించండి"
+                        else "Also clear local device data (birth profiles, family, temples, saved preferences)",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
