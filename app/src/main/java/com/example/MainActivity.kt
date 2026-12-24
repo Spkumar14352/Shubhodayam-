@@ -464,6 +464,15 @@ class MainActivity : ComponentActivity() {
                                             onStopRadio = { viewModel.stopRadio() },
                                             onClearRadioError = { viewModel.clearRadioError() },
                                             onSendPanditMessage = { viewModel.askAiPandit(it) },
+                                            onRetryPanditMessage = { viewModel.retryAiPanditMessage(it) },
+                                            onRegeneratePanditMessage = { viewModel.regenerateAiPanditMessage(it) },
+                                            onClearPanditConversation = { viewModel.clearAiPanditConversation() },
+                                            onCancelPanditRequest = { viewModel.cancelAiPanditRequest() },
+                                            panditContextLabel = com.example.services.PanchangPromptContext.from(
+                                                panchang = uiState.panchangData,
+                                                city = uiState.userPreferences.selectedCity,
+                                                language = uiState.userPreferences.language
+                                            ).displayLabel(uiState.userPreferences.language),
                                             savedGreetingName = uiState.userPreferences.lastGreetingName,
                                             savedCreations = uiState.userPreferences.savedCreations,
                                             onSaveGreetingName = { viewModel.saveGreetingName(it) },

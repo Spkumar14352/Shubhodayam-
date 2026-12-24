@@ -47,7 +47,16 @@ data class AiPanditMessage(
     val text: String,
     val timestamp: String = "ఇప్పుడే",
     val isOfflineFallback: Boolean = false,
-    val isWelcome: Boolean = false
+    val isWelcome: Boolean = false,
+    val sourceKind: com.example.services.PanditResponseSource = if (isOfflineFallback) {
+        com.example.services.PanditResponseSource.SERVICE_UNAVAILABLE
+    } else {
+        com.example.services.PanditResponseSource.AI
+    },
+    val replyToQuestion: String? = null,
+    val contextLabel: String? = null,
+    val modelUsed: String? = null,
+    val errorCode: String? = null
 )
 
 data class MainUiState(
@@ -117,6 +126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val cricketRepository = com.example.data.repository.CricketRepository(application)
     private val notificationScheduler = com.example.services.LocalNotificationScheduler(application)
     private val aiPanditService = com.example.services.AiPanditService()
+    private var panditRequestJob: kotlinx.coroutines.Job? = null
 
     private val initialPrefs = repository.userPreferences.value
     private val _uiState = MutableStateFlow(
@@ -364,20 +374,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun initializeAiPandit() {
-        val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI పండిట్‌ని. శుభ ముహూర్తాలు, పూజా విధానాలు, వ్రతాలు, తిథి నియమాలు లేదా మీ రాశిఫలాల గురించి ఏ సందేహం ఉన్నా నన్ను అడగవచ్చు. మీకు ఎలా సహాయపడగలను?"
-        val initialMessageEn = "Namaste! I am your Shubhodaya AI Pandit. Feel free to ask about auspicious Muhurthams, puja procedures, fasting rules, or astrological insights. How may I assist you today?"
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+        val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI వేద పండితుడిని. వేదాలు, భగవద్గీత, పండుగలు, పూజా విధానాలు, వ్రతాలు, శ్లోకాలు, దేవాలయ చరిత్ర, మరియు నేటి పంచాంగం గురించి తెలుగు, ఇంగ్లీష్ లేదా రోమన్ తెలుగులో అడగవచ్చు."
+        val initialMessageEn = "Namaste! I am your Shubhodayam AI Vedic Pandit. Ask me naturally in English, Telugu, or Roman Telugu about Vedas, Bhagavad Gita, festivals, pooja procedures, vrathams, slokas, temple history, or today's Panchangam."
 
         val isTelugu = _uiState.value.userPreferences.language == Language.TELUGU
         _uiState.value = _uiState.value.copy(
+            isPanditThinking = false,
             aiPanditMessages = listOf(
                 AiPanditMessage(
                     isUser = false,
                     text = if (isTelugu) initialMessageTe else initialMessageEn,
-                    timestamp = "06:00 AM",
-                    isWelcome = true
+                    timestamp = "",
+                    isWelcome = true,
+                    sourceKind = com.example.services.PanditResponseSource.AI
                 )
             )
         )
+    }
+
+    fun clearAiPanditConversation() {
+        initializeAiPandit()
+    }
+
+    fun cancelAiPanditRequest() {
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+        _uiState.update { it.copy(isPanditThinking = false) }
     }
 
     fun setLanguage(language: Language) {
@@ -923,38 +947,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun askAiPandit(question: String) {
-        if (question.isBlank()) return
+        val trimmed = question.trim()
+        if (trimmed.isEmpty() || _uiState.value.isPanditThinking) return
 
-        val userMsg = AiPanditMessage(isUser = true, text = question.trim())
-        val updatedList = _uiState.value.aiPanditMessages + userMsg
-        _uiState.value = _uiState.value.copy(
-            aiPanditMessages = updatedList,
-            isPanditThinking = true
+        val snapshot = _uiState.value
+        val language = snapshot.userPreferences.language
+        val priorHistory = buildPanditHistory(snapshot.aiPanditMessages)
+        val userMsg = AiPanditMessage(
+            isUser = true,
+            text = trimmed.take(com.example.services.AiPanditService.MAX_QUESTION_CHARS)
         )
+        _uiState.update {
+            it.copy(
+                aiPanditMessages = it.aiPanditMessages + userMsg,
+                isPanditThinking = true
+            )
+        }
+        launchPanditRequest(
+            question = userMsg.text,
+            history = priorHistory,
+            language = language,
+            replaceMessageId = null
+        )
+    }
 
-        viewModelScope.launch {
+    fun retryAiPanditMessage(messageId: String) {
+        val snapshot = _uiState.value
+        if (snapshot.isPanditThinking) return
+        val idx = snapshot.aiPanditMessages.indexOfFirst { it.id == messageId }
+        if (idx < 0) return
+        val target = snapshot.aiPanditMessages[idx]
+        val question = target.replyToQuestion?.takeIf { it.isNotBlank() } ?: return
+        // Exclude the target turn and its immediate user prompt from prior history so the prompt isn't duplicated.
+        val beforeMessages = snapshot.aiPanditMessages.take(idx).dropLastWhile { it.isUser && it.text == question }
+        val priorHistory = buildPanditHistory(beforeMessages)
+        _uiState.update { it.copy(isPanditThinking = true) }
+        launchPanditRequest(
+            question = question,
+            history = priorHistory,
+            language = snapshot.userPreferences.language,
+            replaceMessageId = messageId
+        )
+    }
+
+    fun regenerateAiPanditMessage(messageId: String) {
+        retryAiPanditMessage(messageId)
+    }
+
+    private fun buildPanditHistory(messages: List<AiPanditMessage>): List<com.example.services.PanditHistoryTurn> {
+        val turns = messages.mapNotNull { msg ->
+            when {
+                msg.isUser -> com.example.services.PanditHistoryTurn("user", msg.text)
+                !msg.isWelcome && msg.sourceKind == com.example.services.PanditResponseSource.AI ->
+                    com.example.services.PanditHistoryTurn("model", msg.text)
+                else -> null
+            }
+        }
+        return com.example.services.AiPanditService.sanitizeHistory(turns)
+    }
+
+    private fun launchPanditRequest(
+        question: String,
+        history: List<com.example.services.PanditHistoryTurn>,
+        language: Language,
+        replaceMessageId: String?
+    ) {
+        panditRequestJob?.cancel()
+        panditRequestJob = viewModelScope.launch {
             val snapshot = _uiState.value
-            val language = snapshot.userPreferences.language
-            val panchang = snapshot.panchangData
-            val summary = "City=${snapshot.userPreferences.selectedCity.nameEn}, Tithi=${panchang.tithiEn}, Nakshatra=${panchang.nakshatramEn}, Rahu=${panchang.rahuKalam}"
+            val panchangContext = com.example.services.PanchangPromptContext.from(
+                panchang = snapshot.panchangData,
+                city = snapshot.userPreferences.selectedCity,
+                language = language
+            )
+            val contextLabel = panchangContext.displayLabel(language)
             val result = try {
                 aiPanditService.ask(
                     question = question,
                     language = language,
                     userRasi = snapshot.userPreferences.selectedRasi,
-                    panchangSummary = summary
+                    panchangSummary = panchangContext.toCompactSummary(),
+                    history = history,
+                    panchangContext = panchangContext
                 )
-            } finally {
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 _uiState.update { it.copy(isPanditThinking = false) }
+                throw e
             }
+
+            val sourceKind = when (result) {
+                is com.example.services.AiPanditResult.Success -> com.example.services.PanditResponseSource.AI
+                is com.example.services.AiPanditResult.OfflineFallback -> result.sourceKind
+            }
+            val modelUsed = (result as? com.example.services.AiPanditResult.Success)?.modelUsed
+            val errorCode = (result as? com.example.services.AiPanditResult.OfflineFallback)?.errorCode
             val panditMsg = AiPanditMessage(
+                id = replaceMessageId ?: java.util.UUID.randomUUID().toString(),
                 isUser = false,
                 text = result.text,
-                isOfflineFallback = result is com.example.services.AiPanditResult.OfflineFallback
+                isOfflineFallback = result is com.example.services.AiPanditResult.OfflineFallback,
+                sourceKind = sourceKind,
+                replyToQuestion = question,
+                contextLabel = contextLabel,
+                modelUsed = modelUsed,
+                errorCode = errorCode
             )
-            _uiState.update {
-                it.copy(
-                    aiPanditMessages = it.aiPanditMessages + panditMsg,
+            _uiState.update { state ->
+                val updated = if (replaceMessageId != null) {
+                    state.aiPanditMessages.map { if (it.id == replaceMessageId) panditMsg else it }
+                } else {
+                    state.aiPanditMessages + panditMsg
+                }
+                state.copy(
+                    aiPanditMessages = updated,
                     isPanditThinking = false
                 )
             }

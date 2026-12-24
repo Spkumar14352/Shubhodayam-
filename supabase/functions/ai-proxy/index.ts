@@ -6,17 +6,34 @@ import {
   sanitizeText,
   sha256Hex,
 } from "../_shared/security.ts";
+import {
+  buildPanditContents,
+  buildPanditSystemInstruction,
+  callGeminiWithOptionalFallback,
+  clampMaxOutputTokens,
+  cleanText,
+  DEFAULT_GEMINI_API_VERSION,
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_PANDIT_MAX_TOKENS,
+  DEFAULT_UPSTREAM_TIMEOUT_MS,
+  formatPanchangContext,
+  MAX_QUESTION_CHARS,
+  resolveGeminiApiVersion,
+  resolveGeminiModel,
+  resolveOptionalFallbackModel,
+  sanitizeConversationHistory,
+} from "./pandit.ts";
 
-const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-const MAX_BODY_BYTES = 8192;
+const MAX_BODY_BYTES = 16_384; // Increased safely to accommodate bounded multi-turn history & structured Panchangam fields
 
 interface AiProxyRequest {
   task?: "pandit" | "baby_names" | "greeting" | "invitation" | "report";
   language?: "te" | "en";
   question?: string;
+  history?: Array<{ role?: string; text?: string }>;
   rasiName?: string;
   panchangSummary?: string;
+  panchangContext?: Record<string, unknown>;
   syllable?: string;
   gender?: string;
   category?: string;
@@ -50,16 +67,18 @@ const VALID_OCCASIONS = new Set([
   "Birthday",
 ]);
 
-interface BuiltPrompt {
-  prompt: string;
-  jsonMode: boolean;
-  maxTokens: number;
-  temperature: number;
+interface BuiltRequest {
+  requestBody: Record<string, unknown>;
   cacheTtlMs: number;
   cacheInput: string | null;
 }
 
-function buildValidatedPrompt(payload: AiProxyRequest): BuiltPrompt | null {
+function logSanitized(event: string, meta: Record<string, string | number | boolean | null>) {
+  // Never log API keys, prompts, user messages, or auth tokens.
+  console.warn(JSON.stringify({ event, ...meta }));
+}
+
+function buildValidatedRequest(payload: AiProxyRequest): BuiltRequest | null {
   if (!payload || typeof payload !== "object") return null;
   if (!payload.task || !VALID_TASKS.has(payload.task)) return null;
   if (!payload.language || !VALID_LANGUAGES.has(payload.language)) return null;
@@ -67,26 +86,31 @@ function buildValidatedPrompt(payload: AiProxyRequest): BuiltPrompt | null {
   const isTelugu = payload.language === "te";
   switch (payload.task) {
     case "pandit": {
-      const question = sanitizeText(payload.question, 400);
+      const question = cleanText(payload.question, MAX_QUESTION_CHARS);
       if (question.length < 2) return null;
       const rasi = sanitizeText(payload.rasiName, 60) || "Mesha";
-      const summary = sanitizeText(payload.panchangSummary, 240);
-      const targetLang = isTelugu ? "Telugu (natural Telugu script)" : "English";
-      const contextLine = summary ? `Today's Panchangam context: ${summary}\n` : "";
+      const history = sanitizeConversationHistory(payload.history);
+      const panchangBlock = formatPanchangContext(payload.panchangContext, payload.panchangSummary);
+      const systemText = buildPanditSystemInstruction(payload.language, rasi, panchangBlock);
+      const contents = buildPanditContents(history, question);
+      const maxTokens = clampMaxOutputTokens(
+        Deno.env.get("AI_PANDIT_MAX_OUTPUT_TOKENS"),
+        DEFAULT_PANDIT_MAX_TOKENS,
+      );
+
       return {
-        jsonMode: false,
-        maxTokens: 260,
-        temperature: 0.5,
-        cacheTtlMs: 0, // Personal Q&A is not cached across users
+        cacheTtlMs: 0, // Personal multi-turn Q&A is never cached or stored across users
         cacheInput: null,
-        prompt: [
-          "You are a respectful, knowledgeable Telugu Vedic & cultural scholar assisting users of Shubhodaya.",
-          `Answer in ${targetLang} in 2 to 4 concise sentences (under 110 words).`,
-          `User's selected Rasi: ${rasi}.`,
-          contextLine,
-          "Rules: Keep advice grounded in traditional Panchangam/festivals/slokas; do NOT provide medical, legal, or financial advice; do NOT make fearful claims or guaranteed supernatural promises; plain text only.",
-          `Question: ${question}`,
-        ].join("\n"),
+        requestBody: {
+          system_instruction: {
+            parts: [{ text: systemText }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.45,
+            maxOutputTokens: maxTokens,
+          },
+        },
       };
     }
 
@@ -98,16 +122,24 @@ function buildValidatedPrompt(payload: AiProxyRequest): BuiltPrompt | null {
       const meaningLang = isTelugu ? "Telugu" : "English";
       const normalizedKey = `baby_names:${payload.language}:${syllable.toLowerCase()}:${gender}`;
       return {
-        jsonMode: true,
-        maxTokens: 1200,
-        temperature: 0.6,
-        cacheTtlMs: 24 * 60 * 60 * 1000, // 24 hours
+        cacheTtlMs: 24 * 60 * 60 * 1000,
         cacheInput: normalizedKey,
-        prompt: [
-          `Suggest 20 Telugu or Sanskrit baby names for ${gender} whose first syllable sounds like "${syllable}".`,
-          "Only use real names with a widely accepted meaning. Do not invent names or meanings.",
-          `Return only a JSON array of 20 objects with keys: "name" (English letters), "telugu" (Telugu script), "meaning" (brief ${meaningLang}).`,
-        ].join("\n"),
+        requestBody: {
+          contents: [{
+            parts: [{
+              text: [
+                `Suggest 20 Telugu or Sanskrit baby names for ${gender} whose first syllable sounds like "${syllable}".`,
+                "Only use real names with a widely accepted meaning. Do not invent names or meanings.",
+                `Return only a JSON array of 20 objects with keys: "name" (English letters), "telugu" (Telugu script), "meaning" (brief ${meaningLang}).`,
+              ].join("\n"),
+            }],
+          }],
+          generationConfig: {
+            temperature: 0.6,
+            maxOutputTokens: 1200,
+            responseMimeType: "application/json",
+          },
+        },
       };
     }
 
@@ -118,17 +150,24 @@ function buildValidatedPrompt(payload: AiProxyRequest): BuiltPrompt | null {
       const targetLang = isTelugu ? "Telugu" : "English";
       const normalizedKey = `greeting:${payload.language}:${category.toLowerCase()}:${topic.toLowerCase()}`;
       return {
-        jsonMode: false,
-        maxTokens: 80,
-        temperature: 0.7,
-        cacheTtlMs: 12 * 60 * 60 * 1000, // 12 hours
+        cacheTtlMs: 12 * 60 * 60 * 1000,
         cacheInput: normalizedKey,
-        prompt: [
-          `Write a short, warm, polite greeting message in ${targetLang} for a greeting card.`,
-          `Category: ${category}`,
-          `Topic: ${topic}`,
-          "Rules: Under 25 words; warm and respectful; no quotes or markdown; output ONLY the greeting text.",
-        ].join("\n"),
+        requestBody: {
+          contents: [{
+            parts: [{
+              text: [
+                `Write a short, warm, polite greeting message in ${targetLang} for a greeting card.`,
+                `Category: ${category}`,
+                `Topic: ${topic}`,
+                "Rules: Under 25 words; warm and respectful; no quotes or markdown; output ONLY the greeting text.",
+              ].join("\n"),
+            }],
+          }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 80,
+          },
+        },
       };
     }
 
@@ -138,17 +177,24 @@ function buildValidatedPrompt(payload: AiProxyRequest): BuiltPrompt | null {
       if (!occasion || !VALID_OCCASIONS.has(occasion) || details.length < 4) return null;
       const targetLang = isTelugu ? "Telugu (in Telugu script)" : "English";
       return {
-        jsonMode: false,
-        maxTokens: 140,
-        temperature: 0.7,
         cacheTtlMs: 0, // Contains family names/venue details — never cached across users
         cacheInput: null,
-        prompt: [
-          `Write a traditional, warm and respectful invitation paragraph in ${targetLang} for this family function (${occasion}).`,
-          "Use at most 60 words. Use only the details below; do not invent names, dates, or places.",
-          "Output only the paragraph, with no title, quotes, or markdown.",
-          details,
-        ].join("\n"),
+        requestBody: {
+          contents: [{
+            parts: [{
+              text: [
+                `Write a traditional, warm and respectful invitation paragraph in ${targetLang} for this family function (${occasion}).`,
+                "Use at most 60 words. Use only the details below; do not invent names, dates, or places.",
+                "Output only the paragraph, with no title, quotes, or markdown.",
+                details,
+              ].join("\n"),
+            }],
+          }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 140,
+          },
+        },
       };
     }
   }
@@ -204,7 +250,15 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Invalid clientReportId format" }, 400);
     }
 
-    if (!feature || !VALID_TASKS.has(feature) || !reason || !VALID_REPORT_REASONS.has(reason) || !language || !VALID_LANGUAGES.has(language) || excerpt.length < 1) {
+    if (
+      !feature ||
+      !VALID_TASKS.has(feature) ||
+      !reason ||
+      !VALID_REPORT_REASONS.has(reason) ||
+      !language ||
+      !VALID_LANGUAGES.has(language) ||
+      excerpt.length < 1
+    ) {
       return jsonResponse({ error: "Invalid AI report payload" }, 400);
     }
 
@@ -219,7 +273,11 @@ Deno.serve(async (req) => {
       { checkRateLimits: true, checkGlobalUpstreamQuota: false },
     );
     if (!reportLimit.allowed) {
-      return jsonResponse({ error: "Too many reports submitted. Please try again later." }, 429, { "Retry-After": "60" });
+      return jsonResponse(
+        { error: "Too many reports submitted. Please try again later." },
+        429,
+        { "Retry-After": "60" },
+      );
     }
 
     const baseRow = {
@@ -266,14 +324,14 @@ Deno.serve(async (req) => {
     }
 
     if (insertResult.error) {
-      console.error("Could not persist AI content report", insertResult.error.message);
+      logSanitized("ai_report_insert_failed", { code: insertResult.error.code ?? "unknown" });
       return jsonResponse({ error: "Could not save report right now" }, 503);
     }
 
     return jsonResponse({ ok: true, reportId: insertResult.data?.id ?? null, deduplicated: false }, 201);
   }
 
-  const spec = buildValidatedPrompt(body);
+  const spec = buildValidatedRequest(body);
   if (!spec) {
     return jsonResponse({ error: "Invalid or incomplete AI request parameters" }, 400);
   }
@@ -322,70 +380,86 @@ Deno.serve(async (req) => {
 
   if (!upstreamQuotaCheck.allowed) {
     return jsonResponse(
-      { error: "Daily AI quota reached. Please try again later." },
+      { error: "Daily AI quota reached. Please try again later.", reason: "quota_exceeded" },
       429,
-      { "Retry-After": "3600" },
+      { "Retry-After": "3600", "X-Upstream-Error-Reason": "quota_exceeded" },
     );
   }
 
   const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
   if (!apiKey) {
-    return jsonResponse({ error: "AI service is not configured on backend" }, 503);
+    logSanitized("ai_proxy_missing_key", { task: body.task ?? "unknown" });
+    return jsonResponse(
+      { error: "AI service is not configured on backend", reason: "missing_api_key" },
+      503,
+      { "X-Upstream-Error-Reason": "missing_api_key" },
+    );
   }
 
-  const generationConfig: Record<string, unknown> = {
-    temperature: spec.temperature,
-    maxOutputTokens: spec.maxTokens,
-  };
-  if (spec.jsonMode) {
-    generationConfig.responseMimeType = "application/json";
-  }
+  const apiVersion = resolveGeminiApiVersion(Deno.env.get("GEMINI_API_VERSION") ?? DEFAULT_GEMINI_API_VERSION);
+  const primaryModel = resolveGeminiModel(Deno.env.get("GEMINI_MODEL"), DEFAULT_GEMINI_MODEL);
+  const fallbackModel = resolveOptionalFallbackModel(Deno.env.get("GEMINI_FALLBACK_MODEL"), primaryModel);
+  const timeoutMs = readPositiveIntEnv("GEMINI_TIMEOUT_MS", DEFAULT_UPSTREAM_TIMEOUT_MS);
 
-  try {
-    const upstream = await fetch(GEMINI_ENDPOINT, {
-      method: "POST",
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: spec.prompt }] }],
-        generationConfig,
-      }),
+  const result = await callGeminiWithOptionalFallback({
+    apiKey,
+    apiVersion,
+    primaryModel,
+    fallbackModel,
+    requestBody: spec.requestBody,
+    timeoutMs,
+  });
+
+  if (!result.ok) {
+    logSanitized("ai_proxy_upstream_failed", {
+      task: body.task ?? "unknown",
+      model: result.modelUsed,
+      httpStatus: result.httpStatus,
+      reason: result.errorReason ?? "unknown",
+      attemptedFallback: result.attemptedFallback,
     });
 
-    if (upstream.status === 429) {
-      await upstream.body?.cancel();
-      return jsonResponse({ error: "AI upstream quota temporarily exceeded" }, 429, { "Retry-After": "60" });
+    const reason = result.errorReason ?? "upstream_error";
+    if (result.httpStatus === 429) {
+      return jsonResponse(
+        { error: "AI upstream quota temporarily exceeded", reason },
+        429,
+        { "Retry-After": "60", "X-Upstream-Error-Reason": reason, "X-AI-Model": result.modelUsed },
+      );
     }
-    if (!upstream.ok) {
-      console.error(`Gemini upstream HTTP ${upstream.status}`);
-      await upstream.body?.cancel();
-      return jsonResponse({ error: "AI service temporarily unavailable" }, 502);
+    if (result.httpStatus === 404) {
+      return jsonResponse(
+        { error: "Configured AI model is unavailable", reason: "model_not_found" },
+        502,
+        { "X-Upstream-Error-Reason": "model_not_found", "X-AI-Model": result.modelUsed },
+      );
     }
-
-    const data = await upstream.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    if (!text) {
-      return jsonResponse({ error: "AI service returned an empty response" }, 502);
-    }
-
-    if (cacheKey && spec.cacheTtlMs > 0) {
-      const expiresAt = new Date(Date.now() + spec.cacheTtlMs).toISOString();
-      const { error: cacheErr } = await auth.ctx.db.from("ai_response_cache").upsert({
-        cache_key: cacheKey,
-        task: body.task!,
-        response_text: text,
-        created_at: new Date().toISOString(),
-        expires_at: expiresAt,
-      });
-      if (cacheErr) console.error("Could not persist AI cache", cacheErr.message);
-    }
-
-    return jsonResponse({ text }, 200, { "X-Cache": "MISS" });
-  } catch (err) {
-    console.error("AI proxy request failed", err instanceof Error ? err.message : err);
-    return jsonResponse({ error: "AI service temporarily unavailable" }, 502);
+    const status = result.httpStatus === 504 ? 504 : 502;
+    return jsonResponse(
+      { error: "AI service temporarily unavailable", reason },
+      status,
+      { "X-Upstream-Error-Reason": reason, "X-AI-Model": result.modelUsed },
+    );
   }
+
+  if (cacheKey && spec.cacheTtlMs > 0) {
+    const expiresAt = new Date(Date.now() + spec.cacheTtlMs).toISOString();
+    const { error: cacheErr } = await auth.ctx.db.from("ai_response_cache").upsert({
+      cache_key: cacheKey,
+      task: body.task!,
+      response_text: result.text,
+      created_at: new Date().toISOString(),
+      expires_at: expiresAt,
+    });
+    if (cacheErr) logSanitized("ai_cache_upsert_failed", { code: cacheErr.code ?? "unknown" });
+  }
+
+  return jsonResponse(
+    { text: result.text, model: result.modelUsed, finishReason: result.finishReason },
+    200,
+    {
+      "X-Cache": "MISS",
+      "X-AI-Model": result.modelUsed,
+    },
+  );
 });

@@ -125,8 +125,12 @@ jobs:
       - name: Run Android Lint (Debug)
         run: ./gradlew :app:lintDebug --stacktrace --no-daemon
 
-      - name: Run Backend Contract Tests
-        run: node --test supabase/tests/backend_contracts.test.mjs
+      - name: Run Backend Contract & Discovery Tests
+        run: |
+          set -euo pipefail
+          node --test supabase/tests/backend_contracts.test.mjs
+          node --test supabase/tests/live_status_discovery.test.mjs
+          node --test supabase/tests/ai_proxy_pandit.test.mjs
 
       - name: Inspect Runtime Dependency Graph Summary
         run: ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon > app/build/reports/debug-dependencies.txt

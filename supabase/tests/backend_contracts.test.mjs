@@ -49,6 +49,17 @@ test("ai-proxy enforces rate limit before cache and supports idempotent report s
   assert.match(src, /deduplicated:\s*true/);
   assert.match(src, /42703/);
   assert.match(src, /PGRST204/);
+  assert.match(src, /system_instruction/);
+  assert.match(src, /cacheTtlMs:\s*0/);
+  assert.match(src, /X-Upstream-Error-Reason/);
+  assert.match(src, /X-AI-Model/);
+
+  const panditSrc = read("supabase/functions/ai-proxy/pandit.ts");
+  assert.match(panditSrc, /ALLOWED_HISTORY_ROLES\s*=\s*new Set\(\["user",\s*"model"\]\)/);
+  assert.match(panditSrc, /GEMINI_API_VERSION|DEFAULT_GEMINI_API_VERSION/);
+  assert.match(panditSrc, /DEFAULT_GEMINI_MODEL/);
+  assert.match(panditSrc, /thought\s*!==\s*true/);
+  assert.doesNotMatch(panditSrc, /AIza[0-9A-Za-z_-]{35}/);
 });
 
 test("live-status CHANNEL_IDS match Channel.kt configured YouTube IDs", () => {
