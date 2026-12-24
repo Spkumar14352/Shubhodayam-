@@ -104,9 +104,9 @@ fun HomeTempleDiscoveryCard(
                     val originLabel = effectiveOrigin.displayLabel(language)
                     Text(
                         text = if (isTelugu) {
-                            "$originLabel సమీప ఆలయాలు • ${templeUserState.favoriteIds.size} ఇష్టమైనవి • ${templeUserState.visitedDatesByTempleId.size} దర్శించినవి"
+                            "$originLabel సమీప ఆలయాలు (సరళ రేఖ) • ${templeUserState.favoriteIds.size} ఇష్టమైనవి • ${templeUserState.visitedDatesByTempleId.size} దర్శించినవి"
                         } else {
-                            "Near $originLabel • ${templeUserState.favoriteIds.size} saved • ${templeUserState.visitedDatesByTempleId.size} visited"
+                            "Near $originLabel (straight-line) • ${templeUserState.favoriteIds.size} saved • ${templeUserState.visitedDatesByTempleId.size} visited"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -141,8 +141,9 @@ fun HomeTempleDiscoveryCard(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val dStr = GeoDistanceEngine.formatDistance(item.distanceKm, language)
                     Text(
-                        text = GeoDistanceEngine.formatDistance(item.distanceKm, language),
+                        text = if (isTelugu) "$dStr • సరళ రేఖ" else "$dStr • straight-line",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold

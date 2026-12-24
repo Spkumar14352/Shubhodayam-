@@ -815,7 +815,13 @@ fun TempleDirectoryScreen(
                                     ) {
                                         Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(13.dp))
                                         Spacer(modifier = Modifier.width(3.dp))
-                                        Text("$dStr ($dirStr)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = if (isTelugu) "$dStr ($dirStr) • సరళ రేఖ" else "$dStr ($dirStr) • straight-line",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                                 if (isVisited) {

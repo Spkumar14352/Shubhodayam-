@@ -412,7 +412,11 @@ fun PilgrimagePlannerScreen(
                                         )
                                         val legLabel = GeoDistanceEngine.formatDistance(legKm, language)
                                         Text(
-                                            text = "${temple.district(language)} • +$legLabel",
+                                            text = if (isTelugu) {
+                                                "${temple.district(language)} • +$legLabel (సరళ రేఖ)"
+                                            } else {
+                                                "${temple.district(language)} • +$legLabel straight-line"
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -602,8 +606,13 @@ fun PilgrimagePlannerScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.temple.name(language), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val stopDist = GeoDistanceEngine.formatDistance(item.distanceKm, language)
                                 Text(
-                                    text = "${item.temple.locationLine(language)} • ${GeoDistanceEngine.formatDistance(item.distanceKm, language)}",
+                                    text = if (isTelugu) {
+                                        "${item.temple.locationLine(language)} • $stopDist (సరళ రేఖ)"
+                                    } else {
+                                        "${item.temple.locationLine(language)} • $stopDist straight-line"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

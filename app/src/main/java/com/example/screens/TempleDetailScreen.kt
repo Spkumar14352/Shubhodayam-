@@ -648,8 +648,9 @@ fun TempleDetailScreen(
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
+                                    val nearbyDist = GeoDistanceEngine.formatDistance(item.distanceKm, language)
                                     Text(
-                                        text = GeoDistanceEngine.formatDistance(item.distanceKm, language),
+                                        text = if (isTelugu) "$nearbyDist • సరళ రేఖ" else "$nearbyDist • straight-line",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Medium
