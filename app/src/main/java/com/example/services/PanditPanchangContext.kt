@@ -195,9 +195,13 @@ data class PanchangPromptContext(
             )
         }
 
+        private val UNAVAILABLE_MARKERS = setOf("—", "-", "n/a", "unavailable", "అందుబాటులో లేదు")
+
         private fun JSONObject.putNonBlank(key: String, value: String) {
             val cleaned = value.trim()
-            if (cleaned.isNotEmpty()) put(key, cleaned)
+            if (cleaned.isNotEmpty() && cleaned.lowercase() !in UNAVAILABLE_MARKERS) {
+                put(key, cleaned)
+            }
         }
     }
 }

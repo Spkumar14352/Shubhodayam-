@@ -1,19 +1,18 @@
 package com.example.data
 
+import com.example.astrology.engine.AstronomyEngineProvider
+import com.example.astrology.engine.HistoricalTimeZoneConverter
+import com.example.astrology.vedic.LahiriAyanamsaCalculator
+import com.example.astrology.vedic.TraditionalPanchangamRules
+import com.example.astrology.vedic.VedicAngleMath
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.acos
-import kotlin.math.asin
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.sin
-import kotlin.math.tan
 
 data class CelestialPositions(
     val tropicalSun: Double,
@@ -26,8 +25,8 @@ data class CelestialPositions(
 data class SunMoonTimes(
     val sunrise: LocalTime,
     val sunset: LocalTime,
-    val moonrise: LocalTime,
-    val moonset: LocalTime,
+    val moonrise: LocalTime?,
+    val moonset: LocalTime?,
     val sunriseStr: String,
     val sunsetStr: String,
     val moonriseStr: String,
@@ -75,106 +74,58 @@ data class RealPanchangCalculation(
     val gulikaKalam: MuhurthamPeriod,
     val abhijitMuhurtham: MuhurthamPeriod,
     val isInsideRahuKalam: Boolean,
-    val samvatsaramTe: String = "శ్రీ క్రోధి నామ సంవత్సరం",
-    val samvatsaramEn: String = "Sri Krodhi Nama Samvatsaram",
-    val ayanamTe: String = "దక్షిణాయనం",
-    val ayanamEn: String = "Dakshinayanam",
-    val rutuvuTe: String = "శరద్ ఋతువు",
-    val rutuvuEn: String = "Sharad Ruthuvu",
-    val maasamTe: String = "కార్తీక మాసం",
-    val maasamEn: String = "Karthika Maasam"
+    val samvatsaramTe: String = "",
+    val samvatsaramEn: String = "",
+    val ayanamTe: String = "",
+    val ayanamEn: String = "",
+    val rutuvuTe: String = "",
+    val rutuvuEn: String = "",
+    val maasamTe: String = "",
+    val maasamEn: String = "",
+    val durmuhurtham: MuhurthamPeriod = MuhurthamPeriod(
+        nameTe = "దుర్ముహూర్తం",
+        nameEn = "Durmuhurtham",
+        startTime = LocalTime.MIDNIGHT,
+        endTime = LocalTime.MIDNIGHT,
+        displayStr = TraditionalPanchangamRules.MISSING_TIME_SYMBOL
+    ),
+    val amritKalamTe: String = TraditionalPanchangamRules.UNAVAILABLE_TE,
+    val amritKalamEn: String = TraditionalPanchangamRules.UNAVAILABLE_EN,
+    val isAmritKalamAvailable: Boolean = false,
 )
 
 object AstronomyEngine {
-    val KOLKATA_ZONE = ZoneId.of("Asia/Kolkata")
+    val KOLKATA_ZONE: ZoneId = HistoricalTimeZoneConverter.ASIA_KOLKATA
 
-    private fun degToRad(deg: Double): Double = deg * PI / 180.0
-    private fun radToDeg(rad: Double): Double = rad * 180.0 / PI
-
-    private fun normalizeDegrees(deg: Double): Double {
-        val rem = deg % 360.0
-        return if (rem < 0) rem + 360.0 else rem
-    }
+    private fun normalizeDegrees(deg: Double): Double = VedicAngleMath.normalizeDegrees(deg)
 
     /**
-     * Compute Julian Day from UTC LocalDateTime
+     * Compute Julian Day (UT) from UTC LocalDateTime.
      */
-    fun toJulianDay(utcDateTime: LocalDateTime): Double {
-        var year = utcDateTime.year
-        var month = utcDateTime.monthValue
-        val day = utcDateTime.dayOfMonth
-        val hour = utcDateTime.hour + utcDateTime.minute / 60.0 + utcDateTime.second / 3600.0
-
-        if (month <= 2) {
-            year -= 1
-            month += 12
-        }
-
-        val a = floor(year / 100.0)
-        val b = 2 - a + floor(a / 4.0)
-
-        return floor(365.25 * (year + 4716)) +
-                floor(30.6001 * (month + 1)) +
-                day + hour / 24.0 + b - 1524.5
-    }
+    fun toJulianDay(utcDateTime: LocalDateTime): Double =
+        AstronomyEngineProvider.toJulianDayUt(utcDateTime.toInstant(ZoneOffset.UTC))
 
     /**
-     * Get Sun & Moon ecliptic longitudes (Tropical and Lahiri Sidereal)
+     * Get apparent geocentric Sun & Moon ecliptic longitudes (Tropical & Lahiri Sidereal)
+     * using `io.github.cosinekitty:astronomy:2.1.19` and validated IANA [zoneId] conversion.
      */
-    fun getCelestialPositions(kolkataDateTime: LocalDateTime): CelestialPositions {
-        // Convert Asia/Kolkata (+5:30) to UTC
-        val utcDateTime = kolkataDateTime.minusHours(5).minusMinutes(30)
-        val jd = toJulianDay(utcDateTime)
-        val t = (jd - 2451545.0) / 36525.0
-
-        // Sun's Tropical Longitude (Meeus Chapter 25)
-        val l0 = normalizeDegrees(280.46646 + 36000.76983 * t + 0.0003032 * t * t)
-        val mSun = normalizeDegrees(357.52911 + 35999.05029 * t - 0.0001537 * t * t)
-        val mSunRad = degToRad(mSun)
-        val c = (1.914602 - 0.004817 * t - 0.000014 * t * t) * sin(mSunRad) +
-                (0.019993 - 0.000101 * t) * sin(2 * mSunRad) +
-                0.000289 * sin(3 * mSunRad)
-        val trueSunLong = normalizeDegrees(l0 + c)
-
-        // Moon's Tropical Longitude (Meeus Chapter 47)
-        val lPrime = normalizeDegrees(218.3164477 + 481267.88123421 * t - 0.0015786 * t * t)
-        val d = normalizeDegrees(297.8501921 + 445267.1114034 * t - 0.0018819 * t * t)
-        val mMoon = normalizeDegrees(134.9633964 + 477198.8675055 * t + 0.0087414 * t * t)
-        val f = normalizeDegrees(93.2720950 + 483202.0175233 * t - 0.0036539 * t * t)
-
-        val dRad = degToRad(d)
-        val mSunR = degToRad(mSun)
-        val mMoonR = degToRad(mMoon)
-        val fRad = degToRad(f)
-
-        val moonPerturbation = 6.288774 * sin(mMoonR) +
-                1.274027 * sin(2 * dRad - mMoonR) +
-                0.658314 * sin(2 * dRad) +
-                0.213618 * sin(2 * mMoonR) -
-                0.185116 * sin(mSunR) -
-                0.114332 * sin(2 * fRad) +
-                0.058793 * sin(2 * dRad - 2 * mMoonR) +
-                0.057066 * sin(2 * dRad - mSunR - mMoonR) +
-                0.053322 * sin(2 * dRad + mMoonR) +
-                0.046193 * sin(2 * dRad - mSunR) -
-                0.034728 * sin(dRad) -
-                0.030383 * sin(mSunR + mMoonR)
-
-        val trueMoonLong = normalizeDegrees(lPrime + moonPerturbation)
-
-        // Lahiri Ayanamsa: 23.853 + (year - 2000) * 0.013969 degrees
-        val decimalYear = kolkataDateTime.year + (kolkataDateTime.dayOfYear / 365.25)
-        val ayanamsa = 23.853 + (decimalYear - 2000.0) * 0.013969
-
-        val siderealSun = normalizeDegrees(trueSunLong - ayanamsa)
-        val siderealMoon = normalizeDegrees(trueMoonLong - ayanamsa)
+    fun getCelestialPositions(
+        localDateTime: LocalDateTime,
+        zoneId: ZoneId = KOLKATA_ZONE,
+    ): CelestialPositions {
+        val utcInstant = HistoricalTimeZoneConverter.requireInstant(localDateTime, zoneId)
+        val (trueSunLong, trueMoonLong, jdTt) =
+            AstronomyEngineProvider.computeSunMoonTropical(utcInstant)
+        val ayanamsa = LahiriAyanamsaCalculator.calculateDegrees(jdTt)
+        val siderealSun = LahiriAyanamsaCalculator.tropicalToSidereal(trueSunLong, ayanamsa)
+        val siderealMoon = LahiriAyanamsaCalculator.tropicalToSidereal(trueMoonLong, ayanamsa)
 
         return CelestialPositions(
             tropicalSun = trueSunLong,
             tropicalMoon = trueMoonLong,
             siderealSun = siderealSun,
             siderealMoon = siderealMoon,
-            ayanamsa = ayanamsa
+            ayanamsa = ayanamsa,
         )
     }
 
@@ -200,55 +151,35 @@ object AstronomyEngine {
     }
 
     /**
-     * Compute Sunrise, Sunset, Moonrise, Moonset for user's lat/long on date (Asia/Kolkata)
+     * Compute real astronomical Sunrise, Sunset, Moonrise, and Moonset for user's lat/long
+     * on [date] in [zoneId] using `io.github.cosinekitty:astronomy:2.1.19`.
+     * When no moonrise or moonset occurs on that calendar day, returns `null` / `"—"`.
      */
-    fun computeSunMoonTimes(date: LocalDate, lat: Double, lon: Double): SunMoonTimes {
-        val dayOfYear = date.dayOfYear
-        val b = 2.0 * PI * (dayOfYear - 81) / 365.0
-        val eqTimeMinutes = 9.87 * sin(2 * b) - 7.53 * cos(b) - 1.5 * sin(b)
-        val solarDeclination = 23.45 * sin(b)
-
-        val latRad = degToRad(lat)
-        val decRad = degToRad(solarDeclination)
-        val zenith = degToRad(90.8333) // atmospheric refraction standard
-
-        val cosHourAngle = (cos(zenith) - sin(latRad) * sin(decRad)) / (cos(latRad) * cos(decRad))
-        val clampedCos = cosHourAngle.coerceIn(-1.0, 1.0)
-        val hourAngleDeg = radToDeg(acos(clampedCos))
-
-        val timeOffsetMinutes = (lon - 82.5) * 4.0 // Standard Indian Meridian is 82.5° E
-        val solarNoonMinutes = 12 * 60 - timeOffsetMinutes - eqTimeMinutes
-
-        val sunriseMinutes = (solarNoonMinutes - hourAngleDeg * 4.0).toInt()
-        val sunsetMinutes = (solarNoonMinutes + hourAngleDeg * 4.0).toInt()
-
-        val riseH = (sunriseMinutes / 60).coerceIn(0, 23)
-        val riseM = (sunriseMinutes % 60).coerceIn(0, 59)
-        val setH = (sunsetMinutes / 60).coerceIn(0, 23)
-        val setM = (sunsetMinutes % 60).coerceIn(0, 59)
-
-        val sunrise = LocalTime.of(riseH, riseM)
-        val sunset = LocalTime.of(setH, setM)
-
-        // Moon times approximation
-        val moonLagMinutes = ((date.dayOfMonth * 48) % (24 * 60))
-        val moonriseMinutes = (sunriseMinutes + moonLagMinutes) % (24 * 60)
-        val moonsetMinutes = (sunsetMinutes + moonLagMinutes) % (24 * 60)
-
-        val mRise = LocalTime.of((moonriseMinutes / 60) % 24, moonriseMinutes % 60)
-        val mSet = LocalTime.of((moonsetMinutes / 60) % 24, moonsetMinutes % 60)
-
+    fun computeSunMoonTimes(
+        date: LocalDate,
+        lat: Double,
+        lon: Double,
+        zoneId: ZoneId = KOLKATA_ZONE,
+    ): SunMoonTimes {
+        val rs = AstronomyEngineProvider.computeRiseSet(date, lat, lon, zoneId)
         val formatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault())
+
+        val sunrise = rs.sunriseUtc?.atZone(zoneId)?.toLocalTime() ?: LocalTime.of(6, 0)
+        val sunset = rs.sunsetUtc?.atZone(zoneId)?.toLocalTime() ?: LocalTime.of(18, 0)
+        val moonrise = rs.moonriseUtc?.atZone(zoneId)?.toLocalTime()
+        val moonset = rs.moonsetUtc?.atZone(zoneId)?.toLocalTime()
 
         return SunMoonTimes(
             sunrise = sunrise,
             sunset = sunset,
-            moonrise = mRise,
-            moonset = mSet,
-            sunriseStr = sunrise.format(formatter),
-            sunsetStr = sunset.format(formatter),
-            moonriseStr = mRise.format(formatter),
-            moonsetStr = mSet.format(formatter)
+            moonrise = moonrise,
+            moonset = moonset,
+            sunriseStr = rs.sunriseUtc?.atZone(zoneId)?.toLocalTime()?.format(formatter)
+                ?: TraditionalPanchangamRules.MISSING_TIME_SYMBOL,
+            sunsetStr = rs.sunsetUtc?.atZone(zoneId)?.toLocalTime()?.format(formatter)
+                ?: TraditionalPanchangamRules.MISSING_TIME_SYMBOL,
+            moonriseStr = moonrise?.format(formatter) ?: TraditionalPanchangamRules.MISSING_TIME_SYMBOL,
+            moonsetStr = moonset?.format(formatter) ?: TraditionalPanchangamRules.MISSING_TIME_SYMBOL,
         )
     }
 
@@ -259,61 +190,80 @@ object AstronomyEngine {
     fun findTithiEndTime(
         date: LocalDate,
         initialTithi: Int,
-        startTime: LocalDateTime
+        startTime: LocalDateTime,
+        zoneId: ZoneId = KOLKATA_ZONE,
     ): Pair<LocalDateTime, String> {
-        var cursor = startTime
-        val maxCursor = startTime.plusHours(36) // limit search window to 36 hours
+        val startInstant = HistoricalTimeZoneConverter.requireInstant(startTime, zoneId)
+        val maxInstant = startInstant.plusSeconds(36L * 3600L)
+        var cursor = startInstant
 
-        // Step 10 minutes forward
-        while (cursor.isBefore(maxCursor)) {
-            val nextCursor = cursor.plusMinutes(10)
-            val pos = getCelestialPositions(nextCursor)
-            val tNum = getTithiNumber(pos.siderealMoon, pos.siderealSun)
+        while (cursor.isBefore(maxInstant)) {
+            val nextCursor = cursor.plusSeconds(600L)
+            val (sun, moon, jdTt) = AstronomyEngineProvider.computeSunMoonTropical(nextCursor)
+            val ayanamsa = LahiriAyanamsaCalculator.calculateDegrees(jdTt)
+            val tNum = getTithiNumber(
+                LahiriAyanamsaCalculator.tropicalToSidereal(moon, ayanamsa),
+                LahiriAyanamsaCalculator.tropicalToSidereal(sun, ayanamsa),
+            )
             if (tNum != initialTithi) {
-                // Refine to the minute
                 var minuteCursor = cursor
                 while (minuteCursor.isBefore(nextCursor)) {
-                    val p = getCelestialPositions(minuteCursor)
-                    if (getTithiNumber(p.siderealMoon, p.siderealSun) != initialTithi) {
-                        return Pair(minuteCursor, formatEndTime(date, minuteCursor))
+                    val (s, m, tt) = AstronomyEngineProvider.computeSunMoonTropical(minuteCursor)
+                    val a = LahiriAyanamsaCalculator.calculateDegrees(tt)
+                    if (getTithiNumber(
+                            LahiriAyanamsaCalculator.tropicalToSidereal(m, a),
+                            LahiriAyanamsaCalculator.tropicalToSidereal(s, a),
+                        ) != initialTithi
+                    ) {
+                        val local = LocalDateTime.ofInstant(minuteCursor, zoneId)
+                        return Pair(local, formatEndTime(date, local))
                     }
-                    minuteCursor = minuteCursor.plusMinutes(1)
+                    minuteCursor = minuteCursor.plusSeconds(60L)
                 }
-                return Pair(nextCursor, formatEndTime(date, nextCursor))
+                val local = LocalDateTime.ofInstant(nextCursor, zoneId)
+                return Pair(local, formatEndTime(date, local))
             }
             cursor = nextCursor
         }
 
-        return Pair(cursor, formatEndTime(date, cursor))
+        val fallback = LocalDateTime.ofInstant(cursor, zoneId)
+        return Pair(fallback, formatEndTime(date, fallback))
     }
 
     fun findNakshatraEndTime(
         date: LocalDate,
         initialNakshatra: Int,
-        startTime: LocalDateTime
+        startTime: LocalDateTime,
+        zoneId: ZoneId = KOLKATA_ZONE,
     ): Pair<LocalDateTime, String> {
-        var cursor = startTime
-        val maxCursor = startTime.plusHours(36)
+        val startInstant = HistoricalTimeZoneConverter.requireInstant(startTime, zoneId)
+        val maxInstant = startInstant.plusSeconds(36L * 3600L)
+        var cursor = startInstant
 
-        while (cursor.isBefore(maxCursor)) {
-            val nextCursor = cursor.plusMinutes(10)
-            val pos = getCelestialPositions(nextCursor)
-            val nNum = getNakshatraNumber(pos.siderealMoon)
+        while (cursor.isBefore(maxInstant)) {
+            val nextCursor = cursor.plusSeconds(600L)
+            val (_, moon, jdTt) = AstronomyEngineProvider.computeSunMoonTropical(nextCursor)
+            val ayanamsa = LahiriAyanamsaCalculator.calculateDegrees(jdTt)
+            val nNum = getNakshatraNumber(LahiriAyanamsaCalculator.tropicalToSidereal(moon, ayanamsa))
             if (nNum != initialNakshatra) {
                 var minuteCursor = cursor
                 while (minuteCursor.isBefore(nextCursor)) {
-                    val p = getCelestialPositions(minuteCursor)
-                    if (getNakshatraNumber(p.siderealMoon) != initialNakshatra) {
-                        return Pair(minuteCursor, formatEndTime(date, minuteCursor))
+                    val (_, m, tt) = AstronomyEngineProvider.computeSunMoonTropical(minuteCursor)
+                    val a = LahiriAyanamsaCalculator.calculateDegrees(tt)
+                    if (getNakshatraNumber(LahiriAyanamsaCalculator.tropicalToSidereal(m, a)) != initialNakshatra) {
+                        val local = LocalDateTime.ofInstant(minuteCursor, zoneId)
+                        return Pair(local, formatEndTime(date, local))
                     }
-                    minuteCursor = minuteCursor.plusMinutes(1)
+                    minuteCursor = minuteCursor.plusSeconds(60L)
                 }
-                return Pair(nextCursor, formatEndTime(date, nextCursor))
+                val local = LocalDateTime.ofInstant(nextCursor, zoneId)
+                return Pair(local, formatEndTime(date, local))
             }
             cursor = nextCursor
         }
 
-        return Pair(cursor, formatEndTime(date, cursor))
+        val fallback = LocalDateTime.ofInstant(cursor, zoneId)
+        return Pair(fallback, formatEndTime(date, fallback))
     }
 
     private fun formatEndTime(baseDate: LocalDate, targetDateTime: LocalDateTime): String {
@@ -327,22 +277,28 @@ object AstronomyEngine {
     }
 
     /**
-     * Calculate comprehensive Panchang for a date and location
+     * Calculate comprehensive Panchang for a date, location, and IANA [zoneId].
      */
-    fun calculatePanchang(date: LocalDate, lat: Double, lon: Double): RealPanchangCalculation {
-        val sunMoon = computeSunMoonTimes(date, lat, lon)
+    fun calculatePanchang(
+        date: LocalDate,
+        lat: Double,
+        lon: Double,
+        zoneId: ZoneId = KOLKATA_ZONE,
+    ): RealPanchangCalculation {
+        val sunMoon = computeSunMoonTimes(date, lat, lon, zoneId)
         val sunriseDateTime = LocalDateTime.of(date, sunMoon.sunrise)
 
         // Celestial positions at sunrise
-        val positionsAtSunrise = getCelestialPositions(sunriseDateTime)
+        val positionsAtSunrise = getCelestialPositions(sunriseDateTime, zoneId)
         val tithiNum = getTithiNumber(positionsAtSunrise.siderealMoon, positionsAtSunrise.siderealSun)
         val nakshatraNum = getNakshatraNumber(positionsAtSunrise.siderealMoon)
         val yogaNum = getYogaNumber(positionsAtSunrise.siderealSun, positionsAtSunrise.siderealMoon)
         val karanaIdx = getKaranaIndex(positionsAtSunrise.siderealMoon, positionsAtSunrise.siderealSun)
+        val (ayanamTe, ayanamEn) = TraditionalPanchangamRules.ayanamForTropicalSun(positionsAtSunrise.tropicalSun)
 
         // Tithi and Nakshatra end times
-        val (tithiEndAt, tithiEndStr) = findTithiEndTime(date, tithiNum, sunriseDateTime)
-        val (nakshatraEndAt, nakshatraEndStr) = findNakshatraEndTime(date, nakshatraNum, sunriseDateTime)
+        val (tithiEndAt, tithiEndStr) = findTithiEndTime(date, tithiNum, sunriseDateTime, zoneId)
+        val (nakshatraEndAt, nakshatraEndStr) = findNakshatraEndTime(date, nakshatraNum, sunriseDateTime, zoneId)
 
         val tithiEntry = PanchangNames.getTithi(tithiNum)
         val nakshatraEntry = PanchangNames.getNakshatra(nakshatraNum)
@@ -442,10 +398,23 @@ object AstronomyEngine {
             displayStr = "${abhijitStart.format(timeFmt)} - ${abhijitEnd.format(timeFmt)}"
         )
 
+        val durmuhurthamWindows = TraditionalPanchangamRules.durmuhurthamWindows(
+            dayOfWeek = date.dayOfWeek,
+            sunrise = sunMoon.sunrise,
+            sunset = sunMoon.sunset,
+        )
+        val durmuhurthamPeriod = MuhurthamPeriod(
+            nameTe = "దుర్ముహూర్తం",
+            nameEn = "Durmuhurtham",
+            startTime = durmuhurthamWindows.firstOrNull()?.first ?: sunMoon.sunrise,
+            endTime = durmuhurthamWindows.firstOrNull()?.second ?: sunMoon.sunrise,
+            displayStr = TraditionalPanchangamRules.formatWindows(durmuhurthamWindows),
+        )
+
         // Check if current time is inside Rahu Kalam
-        val nowKolkata = LocalTime.now(KOLKATA_ZONE)
-        val isToday = date == LocalDate.now(KOLKATA_ZONE)
-        val isInsideRahu = isToday && nowKolkata.isAfter(rahuPeriod.startTime) && nowKolkata.isBefore(rahuPeriod.endTime)
+        val nowLocal = LocalTime.now(zoneId)
+        val isToday = date == LocalDate.now(zoneId)
+        val isInsideRahu = isToday && nowLocal.isAfter(rahuPeriod.startTime) && nowLocal.isBefore(rahuPeriod.endTime)
 
         return RealPanchangCalculation(
             date = date,
@@ -478,7 +447,13 @@ object AstronomyEngine {
             yamagandam = yamaPeriod,
             gulikaKalam = gulikaPeriod,
             abhijitMuhurtham = abhijitPeriod,
-            isInsideRahuKalam = isInsideRahu
+            isInsideRahuKalam = isInsideRahu,
+            ayanamTe = ayanamTe,
+            ayanamEn = ayanamEn,
+            durmuhurtham = durmuhurthamPeriod,
+            amritKalamTe = TraditionalPanchangamRules.UNAVAILABLE_TE,
+            amritKalamEn = TraditionalPanchangamRules.UNAVAILABLE_EN,
+            isAmritKalamAvailable = false,
         )
     }
 }

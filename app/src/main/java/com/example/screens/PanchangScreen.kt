@@ -1178,7 +1178,7 @@ private fun MuhurthamTimingsComparisonRow(
                 TimingEntryBlock(
                     titlePrimary = if (isTelugu) "అమృత కాలం" else "Amrit Kalam",
                     titleSecondary = if (isTelugu) "Amrit Kalam" else "అమృత కాలం",
-                    time = panchang.amritKalam,
+                    time = if (isTelugu) panchang.amritKalamTe else panchang.amritKalamEn,
                     accentColor = muhurtham.auspiciousGreen,
                     isAuspicious = true
                 )

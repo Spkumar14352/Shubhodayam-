@@ -1,9 +1,12 @@
 package com.example.data.model
 
+import com.example.astrology.engine.HistoricalTimeZoneConverter
+import com.example.astrology.vedic.TraditionalPanchangamRules
 import com.example.data.AstronomyEngine
 import com.example.data.LunarCalendar
 import com.example.data.RealPanchangCalculation
 import java.time.LocalDate
+import java.time.ZoneId
 
 data class PanchangData(
     val date: LocalDate,
@@ -46,26 +49,40 @@ data class PanchangData(
     val durmuhurtham: String,
     val amritKalam: String,
     val isInsideRahuKalam: Boolean,
-    val rawCalculation: RealPanchangCalculation? = null
+    val rawCalculation: RealPanchangCalculation? = null,
+    val amritKalamTe: String = TraditionalPanchangamRules.UNAVAILABLE_TE,
+    val amritKalamEn: String = TraditionalPanchangamRules.UNAVAILABLE_EN,
+    val isAmritKalamAvailable: Boolean = false,
 )
 
 object PanchangProvider {
-    fun getPanchangForDate(date: LocalDate, city: City): PanchangData {
+    fun getPanchangForDate(
+        date: LocalDate,
+        city: City,
+        zoneId: ZoneId = HistoricalTimeZoneConverter.ASIA_KOLKATA,
+    ): PanchangData {
         val calc = AstronomyEngine.calculatePanchang(
             date = date,
             lat = city.latitude,
-            lon = city.longitude
+            lon = city.longitude,
+            zoneId = zoneId,
         )
         val lunar = LunarCalendar.getLunarMonth(date, city.latitude, city.longitude)
+        val (samvatsaramTe, samvatsaramEn) = TraditionalPanchangamRules.samvatsaramForDateAndLunarMonth(
+            date = date,
+            lunarMonthIndex = lunar.month.index,
+            isAdhika = lunar.month.isAdhika,
+        )
+        val (rutuvuTe, rutuvuEn) = TraditionalPanchangamRules.rutuvuForLunarMonth(lunar.month.index)
 
         return PanchangData(
             date = date,
-            samvatsaramTe = calc.samvatsaramTe,
-            samvatsaramEn = calc.samvatsaramEn,
+            samvatsaramTe = samvatsaramTe,
+            samvatsaramEn = samvatsaramEn,
             ayanamTe = calc.ayanamTe,
             ayanamEn = calc.ayanamEn,
-            rutuvuTe = calc.rutuvuTe,
-            rutuvuEn = calc.rutuvuEn,
+            rutuvuTe = rutuvuTe,
+            rutuvuEn = rutuvuEn,
             maasamTe = "${lunar.month.nameTe} మాసం",
             maasamEn = "${lunar.month.nameEn} Maasam",
             pakshamTe = calc.pakshaTe,
@@ -96,10 +113,14 @@ object PanchangProvider {
             yamagandam = calc.yamagandam.displayStr,
             gulikaKalam = calc.gulikaKalam.displayStr,
             abhijitMuhurtham = calc.abhijitMuhurtham.displayStr,
-            durmuhurtham = calc.yamagandam.displayStr, // classical durmuhurtha representation
-            amritKalam = calc.abhijitMuhurtham.displayStr,
+            durmuhurtham = calc.durmuhurtham.displayStr,
+            amritKalam = TraditionalPanchangamRules.UNAVAILABLE_EN,
             isInsideRahuKalam = calc.isInsideRahuKalam,
-            rawCalculation = calc
+            rawCalculation = calc,
+            amritKalamTe = calc.amritKalamTe,
+            amritKalamEn = calc.amritKalamEn,
+            isAmritKalamAvailable = calc.isAmritKalamAvailable,
         )
     }
 }
+

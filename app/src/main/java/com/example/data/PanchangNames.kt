@@ -97,7 +97,7 @@ object PanchangNames {
         PanchangNameEntry(21, "సిద్ధ", "Siddha"),
         PanchangNameEntry(22, "సాధ్య", "Sadhya"),
         PanchangNameEntry(23, "శుభ", "Shubha"),
-        PanchangNameEntry(24, "శుభ్ర", "Shubhra"),
+        PanchangNameEntry(24, "శుక్ల", "Shukla"),
         PanchangNameEntry(25, "బ్రహ్మ", "Brahma"),
         PanchangNameEntry(26, "ఐంద్ర", "Aindra"),
         PanchangNameEntry(27, "వైధృతి", "Vaidhriti")

@@ -2392,6 +2392,45 @@ fun SettingsSubScreen(
                         )
                     }
                     item {
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = if (isTelugu) "ఓపెన్ సోర్స్ లైసెన్సులు (Open Source Licences)" else "Open Source Licences",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Astronomy Engine (io.github.cosinekitty:astronomy:2.1.19) — MIT License\n" +
+                                        "Copyright (c) 2019-2025 Don Cross <cosinekitty@gmail.com>\n\n" +
+                                        "Permission is hereby granted, free of charge, to any person obtaining a copy " +
+                                        "of this software and associated documentation files (the \"Software\"), to deal " +
+                                        "in the Software without restriction, including without limitation the rights " +
+                                        "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell " +
+                                        "copies of the Software, and to permit persons to whom the Software is " +
+                                        "furnished to do so, subject to the following conditions:\n\n" +
+                                        "The above copyright notice and this permission notice shall be included in all " +
+                                        "copies or substantial portions of the Software.\n\n" +
+                                        "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR " +
+                                        "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, " +
+                                        "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE " +
+                                        "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER " +
+                                        "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, " +
+                                        "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE " +
+                                        "SOFTWARE.",
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    item {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             TextButton(
                                 onClick = { OfficialLegalLinks.openHttpsUrl(context, OfficialLegalLinks.supportUrl) },

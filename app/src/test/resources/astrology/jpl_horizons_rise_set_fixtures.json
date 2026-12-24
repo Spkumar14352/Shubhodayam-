@@ -1,0 +1,58 @@
+{
+  "source": "NASA JPL Horizons DE441 (https://ssd.jpl.nasa.gov/api/horizons.api)",
+  "license": "Public Domain (NASA/JPL)",
+  "cases": [
+    {
+      "id": "hyd_2026_11_06",
+      "date": "2026-11-06",
+      "zoneId": "Asia/Kolkata",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "windowStartUtc": "2026-11-05 18:30",
+      "windowStopUtc": "2026-11-06 18:30",
+      "sunRiseUtc": "2026-11-06T00:47:00Z",
+      "sunSetUtc": "2026-11-06T12:13:00Z",
+      "moonRiseUtc": "2026-11-05T22:02:00Z",
+      "moonSetUtc": "2026-11-06T10:07:00Z"
+    },
+    {
+      "id": "hyd_2026_12_24",
+      "date": "2026-12-24",
+      "zoneId": "Asia/Kolkata",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "windowStartUtc": "2026-12-23 18:30",
+      "windowStopUtc": "2026-12-24 18:30",
+      "sunRiseUtc": "2026-12-24T01:13:00Z",
+      "sunSetUtc": "2026-12-24T12:19:00Z",
+      "moonRiseUtc": "2026-12-24T12:41:00Z",
+      "moonSetUtc": "2026-12-24T01:22:00Z"
+    },
+    {
+      "id": "vja_2026_06_21",
+      "date": "2026-06-21",
+      "zoneId": "Asia/Kolkata",
+      "lat": 16.5062,
+      "lon": 80.648,
+      "windowStartUtc": "2026-06-20 18:30",
+      "windowStopUtc": "2026-06-21 18:30",
+      "sunRiseUtc": "2026-06-21T00:06:00Z",
+      "sunSetUtc": "2026-06-21T13:13:00Z",
+      "moonRiseUtc": "2026-06-21T06:07:00Z",
+      "moonSetUtc": "2026-06-21T18:27:00Z"
+    },
+    {
+      "id": "lon_2026_07_04",
+      "date": "2026-07-04",
+      "zoneId": "Europe/London",
+      "lat": 51.5074,
+      "lon": -0.1278,
+      "windowStartUtc": "2026-07-03 23:00",
+      "windowStopUtc": "2026-07-04 23:00",
+      "sunRiseUtc": "2026-07-04T03:50:00Z",
+      "sunSetUtc": "2026-07-04T20:20:00Z",
+      "moonRiseUtc": "2026-07-04T22:29:00Z",
+      "moonSetUtc": "2026-07-04T08:26:00Z"
+    }
+  ]
+}

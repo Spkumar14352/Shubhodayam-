@@ -1,0 +1,850 @@
+{
+  "source": "NASA JPL Horizons System (https://ssd.jpl.nasa.gov/api/horizons.api)",
+  "license": "Public Domain (NASA/JPL)",
+  "observerCenter": "500@399 (Geocentric)",
+  "timeScale": "UT (UTC input timestamps)",
+  "coordinateFrame": "Apparent Ecliptic Longitude & Latitude, True Equinox of Date (QUANTITIES=31)",
+  "generatedBy": "tools/fetch_jpl_horizons_fixtures.py",
+  "cases": [
+    {
+      "id": "1900_jan_01",
+      "utc": "1900-01-01T00:00:00Z",
+      "category": "historical_pre_1906_india_lmt",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 280.1532941,
+          "latDeg": 6.48e-05
+        },
+        "MOON": {
+          "lonDeg": 272.4162663,
+          "latDeg": 1.1082671
+        },
+        "MERCURY": {
+          "lonDeg": 258.9977026,
+          "latDeg": 1.126422
+        },
+        "VENUS": {
+          "lonDeg": 306.3743725,
+          "latDeg": -1.6830905
+        },
+        "MARS": {
+          "lonDeg": 283.8676754,
+          "latDeg": -0.9254021
+        },
+        "JUPITER": {
+          "lonDeg": 241.135883,
+          "latDeg": 0.8142907
+        },
+        "SATURN": {
+          "lonDeg": 267.7167387,
+          "latDeg": 1.0076898
+        }
+      }
+    },
+    {
+      "id": "1943_aug_15",
+      "utc": "1943-08-15T00:00:00Z",
+      "category": "historical_india_war_time_plus_630",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 141.304024,
+          "latDeg": 8.01e-05
+        },
+        "MOON": {
+          "lonDeg": 309.7120579,
+          "latDeg": 0.5767316
+        },
+        "MERCURY": {
+          "lonDeg": 164.9348154,
+          "latDeg": -0.046278
+        },
+        "VENUS": {
+          "lonDeg": 170.5431478,
+          "latDeg": -5.5064242
+        },
+        "MARS": {
+          "lonDeg": 54.7686454,
+          "latDeg": -1.6334655
+        },
+        "JUPITER": {
+          "lonDeg": 129.8938413,
+          "latDeg": 0.5140963
+        },
+        "SATURN": {
+          "lonDeg": 83.961053,
+          "latDeg": -1.3384511
+        }
+      }
+    },
+    {
+      "id": "1956_mar_21",
+      "utc": "1956-03-21T00:00:00Z",
+      "category": "lahiri_1956_crc_reference_year",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 0.3583363,
+          "latDeg": -4.79e-05
+        },
+        "MOON": {
+          "lonDeg": 107.2258457,
+          "latDeg": -2.9980979
+        },
+        "MERCURY": {
+          "lonDeg": 345.5876099,
+          "latDeg": -2.2521499
+        },
+        "VENUS": {
+          "lonDeg": 44.7172036,
+          "latDeg": 1.9262094
+        },
+        "MARS": {
+          "lonDeg": 283.84388,
+          "latDeg": -0.5134315
+        },
+        "JUPITER": {
+          "lonDeg": 142.6535774,
+          "latDeg": 1.1666552
+        },
+        "SATURN": {
+          "lonDeg": 242.7480838,
+          "latDeg": 2.162437
+        }
+      }
+    },
+    {
+      "id": "1975_jun_21",
+      "utc": "1975-06-21T18:00:00Z",
+      "category": "historical_solstice_1975",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 89.7440264,
+          "latDeg": 8.55e-05
+        },
+        "MOON": {
+          "lonDeg": 245.8397784,
+          "latDeg": 0.4604746
+        },
+        "MERCURY": {
+          "lonDeg": 75.0437347,
+          "latDeg": -4.4627601
+        },
+        "VENUS": {
+          "lonDeg": 135.0800076,
+          "latDeg": 1.7348193
+        },
+        "MARS": {
+          "lonDeg": 23.2362582,
+          "latDeg": -1.6697293
+        },
+        "JUPITER": {
+          "lonDeg": 20.2918955,
+          "latDeg": -1.2391324
+        },
+        "SATURN": {
+          "lonDeg": 109.4446796,
+          "latDeg": -0.0728721
+        }
+      }
+    },
+    {
+      "id": "1985_nov_12",
+      "utc": "1985-11-12T06:30:00Z",
+      "category": "historical_1985_diwali_era",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 229.8168517,
+          "latDeg": 7.8e-06
+        },
+        "MOON": {
+          "lonDeg": 225.1686811,
+          "latDeg": -0.5499542
+        },
+        "MERCURY": {
+          "lonDeg": 252.3450707,
+          "latDeg": -2.6672678
+        },
+        "VENUS": {
+          "lonDeg": 213.3059456,
+          "latDeg": 1.3889307
+        },
+        "MARS": {
+          "lonDeg": 189.7891336,
+          "latDeg": 1.1857883
+        },
+        "JUPITER": {
+          "lonDeg": 309.6424047,
+          "latDeg": -0.8332698
+        },
+        "SATURN": {
+          "lonDeg": 239.4291714,
+          "latDeg": 1.81249
+        }
+      }
+    },
+    {
+      "id": "1999_dec_31",
+      "utc": "1999-12-31T23:59:00Z",
+      "category": "utc_century_boundary",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 279.858497,
+          "latDeg": 0.0002403
+        },
+        "MOON": {
+          "lonDeg": 217.284916,
+          "latDeg": 5.2313435
+        },
+        "MERCURY": {
+          "lonDeg": 271.1107205,
+          "latDeg": -0.9456117
+        },
+        "VENUS": {
+          "lonDeg": 240.9605625,
+          "latDeg": 2.0802535
+        },
+        "MARS": {
+          "lonDeg": 327.5749205,
+          "latDeg": -1.0740148
+        },
+        "JUPITER": {
+          "lonDeg": 25.2330815,
+          "latDeg": -1.2647802
+        },
+        "SATURN": {
+          "lonDeg": 40.4058519,
+          "latDeg": -2.4472259
+        }
+      }
+    },
+    {
+      "id": "2000_jan_01_j2000",
+      "utc": "2000-01-01T12:00:00Z",
+      "category": "j2000_epoch_anchor",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 280.3689092,
+          "latDeg": 0.0002381
+        },
+        "MOON": {
+          "lonDeg": 223.323786,
+          "latDeg": 5.1707422
+        },
+        "MERCURY": {
+          "lonDeg": 271.8892699,
+          "latDeg": -0.994819
+        },
+        "VENUS": {
+          "lonDeg": 241.5657794,
+          "latDeg": 2.0663548
+        },
+        "MARS": {
+          "lonDeg": 327.9632921,
+          "latDeg": -1.0677752
+        },
+        "JUPITER": {
+          "lonDeg": 25.2530685,
+          "latDeg": -1.2621868
+        },
+        "SATURN": {
+          "lonDeg": 40.3956366,
+          "latDeg": -2.4448533
+        }
+      }
+    },
+    {
+      "id": "2000_feb_29",
+      "utc": "2000-02-29T18:30:00Z",
+      "category": "century_leap_day_utc_boundary",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 340.4777596,
+          "latDeg": 3.36e-05
+        },
+        "MOON": {
+          "lonDeg": 278.7397471,
+          "latDeg": 2.1622247
+        },
+        "MERCURY": {
+          "lonDeg": 342.2322169,
+          "latDeg": 3.7104289
+        },
+        "VENUS": {
+          "lonDeg": 314.2911824,
+          "latDeg": -0.592923
+        },
+        "MARS": {
+          "lonDeg": 13.4251598,
+          "latDeg": -0.3013666
+        },
+        "JUPITER": {
+          "lonDeg": 32.6284021,
+          "latDeg": -1.0057236
+        },
+        "SATURN": {
+          "lonDeg": 42.3878949,
+          "latDeg": -2.1665311
+        }
+      }
+    },
+    {
+      "id": "2024_feb_29",
+      "utc": "2024-02-29T00:00:00Z",
+      "category": "modern_leap_day",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 339.8856571,
+          "latDeg": -7.03e-05
+        },
+        "MOON": {
+          "lonDeg": 208.4259861,
+          "latDeg": -1.1256297
+        },
+        "MERCURY": {
+          "lonDeg": 340.4393729,
+          "latDeg": -1.7811094
+        },
+        "VENUS": {
+          "lonDeg": 315.2552314,
+          "latDeg": -0.664759
+        },
+        "MARS": {
+          "lonDeg": 312.1429398,
+          "latDeg": -1.0564654
+        },
+        "JUPITER": {
+          "lonDeg": 41.1445062,
+          "latDeg": -0.9181499
+        },
+        "SATURN": {
+          "lonDeg": 339.7910415,
+          "latDeg": -1.620689
+        }
+      }
+    },
+    {
+      "id": "2024_mar_19_wrap",
+      "utc": "2024-03-19T18:00:00Z",
+      "category": "sun_near_359_5_deg_wrap_before",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 359.6229663,
+          "latDeg": 0.0001144
+        },
+        "MOON": {
+          "lonDeg": 119.2171711,
+          "latDeg": 5.1207106
+        },
+        "MERCURY": {
+          "lonDeg": 16.8836936,
+          "latDeg": 1.3976383
+        },
+        "VENUS": {
+          "lonDeg": 339.702218,
+          "latDeg": -1.2818218
+        },
+        "MARS": {
+          "lonDeg": 327.4784445,
+          "latDeg": -1.1716017
+        },
+        "JUPITER": {
+          "lonDeg": 44.809553,
+          "latDeg": -0.8537484
+        },
+        "SATURN": {
+          "lonDeg": 342.1805144,
+          "latDeg": -1.6447402
+        }
+      }
+    },
+    {
+      "id": "2024_mar_20_equinox",
+      "utc": "2024-03-20T03:06:00Z",
+      "category": "vernal_equinox_wrap_0_deg",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 359.9997093,
+          "latDeg": 0.0001109
+        },
+        "MOON": {
+          "lonDeg": 123.8151803,
+          "latDeg": 5.0063811
+        },
+        "MERCURY": {
+          "lonDeg": 17.4409072,
+          "latDeg": 1.4774826
+        },
+        "VENUS": {
+          "lonDeg": 340.1712838,
+          "latDeg": -1.289975
+        },
+        "MARS": {
+          "lonDeg": 327.7733973,
+          "latDeg": -1.1734256
+        },
+        "JUPITER": {
+          "lonDeg": 44.8856241,
+          "latDeg": -0.8526435
+        },
+        "SATURN": {
+          "lonDeg": 342.2254263,
+          "latDeg": -1.6453503
+        }
+      }
+    },
+    {
+      "id": "2024_mar_20_wrap_after",
+      "utc": "2024-03-20T12:00:00Z",
+      "category": "sun_past_0_deg_wrap_after",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 0.3680844,
+          "latDeg": 0.0001064
+        },
+        "MOON": {
+          "lonDeg": 128.2881499,
+          "latDeg": 4.8642399
+        },
+        "MERCURY": {
+          "lonDeg": 17.9740029,
+          "latDeg": 1.555122
+        },
+        "VENUS": {
+          "lonDeg": 340.6300244,
+          "latDeg": -1.2978024
+        },
+        "MARS": {
+          "lonDeg": 328.0618753,
+          "latDeg": -1.1751944
+        },
+        "JUPITER": {
+          "lonDeg": 44.9602019,
+          "latDeg": -0.8515676
+        },
+        "SATURN": {
+          "lonDeg": 342.2692969,
+          "latDeg": -1.6459524
+        }
+      }
+    },
+    {
+      "id": "2024_apr_15_merc_retro",
+      "utc": "2024-04-15T00:00:00Z",
+      "category": "mercury_retrograde_arc",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 25.5185078,
+          "latDeg": 0.0001031
+        },
+        "MOON": {
+          "lonDeg": 106.2685123,
+          "latDeg": 5.2866093
+        },
+        "MERCURY": {
+          "lonDeg": 20.2680126,
+          "latDeg": 1.4680936
+        },
+        "VENUS": {
+          "lonDeg": 12.1448492,
+          "latDeg": -1.4723719
+        },
+        "MARS": {
+          "lonDeg": 347.8952408,
+          "latDeg": -1.2571109
+        },
+        "JUPITER": {
+          "lonDeg": 50.4407979,
+          "latDeg": -0.787854
+        },
+        "SATURN": {
+          "lonDeg": 345.1115664,
+          "latDeg": -1.6998673
+        }
+      }
+    },
+    {
+      "id": "2024_jun_20_solstice",
+      "utc": "2024-06-20T20:51:00Z",
+      "category": "summer_solstice_2024",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 89.9999893,
+          "latDeg": -0.0001745
+        },
+        "MOON": {
+          "lonDeg": 255.3452804,
+          "latDeg": -4.4722641
+        },
+        "MERCURY": {
+          "lonDeg": 97.4954563,
+          "latDeg": 1.6640872
+        },
+        "VENUS": {
+          "lonDeg": 94.4283476,
+          "latDeg": 0.570605
+        },
+        "MARS": {
+          "lonDeg": 38.6097598,
+          "latDeg": -1.0397682
+        },
+        "JUPITER": {
+          "lonDeg": 65.9807905,
+          "latDeg": -0.7009185
+        },
+        "SATURN": {
+          "lonDeg": 349.361483,
+          "latDeg": -1.9399191
+        }
+      }
+    },
+    {
+      "id": "2024_aug_15_merc_retro",
+      "utc": "2024-08-15T00:00:00Z",
+      "category": "mercury_retrograde_aug_2024",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 142.6698269,
+          "latDeg": -0.0001389
+        },
+        "MOON": {
+          "lonDeg": 260.1634916,
+          "latDeg": -4.9230097
+        },
+        "MERCURY": {
+          "lonDeg": 150.0083535,
+          "latDeg": -4.8108015
+        },
+        "VENUS": {
+          "lonDeg": 162.1550195,
+          "latDeg": 1.412828
+        },
+        "MARS": {
+          "lonDeg": 76.9088338,
+          "latDeg": -0.3817797
+        },
+        "JUPITER": {
+          "lonDeg": 76.7299144,
+          "latDeg": -0.694118
+        },
+        "SATURN": {
+          "lonDeg": 347.7874554,
+          "latDeg": -2.1472398
+        }
+      }
+    },
+    {
+      "id": "2024_sep_01_sat_retro",
+      "utc": "2024-09-01T00:00:00Z",
+      "category": "saturn_retrograde_arc",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 159.0554371,
+          "latDeg": 0.0001549
+        },
+        "MOON": {
+          "lonDeg": 135.9079149,
+          "latDeg": 4.0564391
+        },
+        "MERCURY": {
+          "lonDeg": 142.0779117,
+          "latDeg": -1.099875
+        },
+        "VENUS": {
+          "lonDeg": 182.9911738,
+          "latDeg": 1.026448
+        },
+        "MARS": {
+          "lonDeg": 87.6692927,
+          "latDeg": -0.0943227
+        },
+        "JUPITER": {
+          "lonDeg": 79.0243229,
+          "latDeg": -0.7002391
+        },
+        "SATURN": {
+          "lonDeg": 346.57647,
+          "latDeg": -2.1825551
+        }
+      }
+    },
+    {
+      "id": "2024_dec_07_jup_retro",
+      "utc": "2024-12-07T00:00:00Z",
+      "category": "jupiter_retrograde_opposition",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 255.3687687,
+          "latDeg": -0.0001005
+        },
+        "MOON": {
+          "lonDeg": 324.4221505,
+          "latDeg": -3.1934015
+        },
+        "MERCURY": {
+          "lonDeg": 253.205058,
+          "latDeg": 1.6622403
+        },
+        "VENUS": {
+          "lonDeg": 299.7001468,
+          "latDeg": -2.4041944
+        },
+        "MARS": {
+          "lonDeg": 126.1710502,
+          "latDeg": 2.8227706
+        },
+        "JUPITER": {
+          "lonDeg": 76.3751538,
+          "latDeg": -0.671804
+        },
+        "SATURN": {
+          "lonDeg": 343.094923,
+          "latDeg": -2.0409248
+        }
+      }
+    },
+    {
+      "id": "2024_dec_21_solstice",
+      "utc": "2024-12-21T09:20:00Z",
+      "category": "winter_solstice_2024",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 269.9995842,
+          "latDeg": 4.14e-05
+        },
+        "MOON": {
+          "lonDeg": 163.1434148,
+          "latDeg": 1.6429697
+        },
+        "MERCURY": {
+          "lonDeg": 248.5731547,
+          "latDeg": 2.5028325
+        },
+        "VENUS": {
+          "lonDeg": 316.0777523,
+          "latDeg": -2.0029311
+        },
+        "MARS": {
+          "lonDeg": 124.746937,
+          "latDeg": 3.4826035
+        },
+        "JUPITER": {
+          "lonDeg": 74.4599834,
+          "latDeg": -0.6345708
+        },
+        "SATURN": {
+          "lonDeg": 343.8012081,
+          "latDeg": -2.0027665
+        }
+      }
+    },
+    {
+      "id": "2025_jan_15_mars_retro",
+      "utc": "2025-01-15T00:00:00Z",
+      "category": "mars_retrograde_opposition",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 295.0799275,
+          "latDeg": 9.8e-05
+        },
+        "MOON": {
+          "lonDeg": 128.1609945,
+          "latDeg": 3.9459682
+        },
+        "MERCURY": {
+          "lonDeg": 279.5776097,
+          "latDeg": -0.6927339
+        },
+        "VENUS": {
+          "lonDeg": 342.1672862,
+          "latDeg": -0.1942695
+        },
+        "MARS": {
+          "lonDeg": 116.6543779,
+          "latDeg": 4.2732315
+        },
+        "JUPITER": {
+          "lonDeg": 71.9829623,
+          "latDeg": -0.5532275
+        },
+        "SATURN": {
+          "lonDeg": 345.7060543,
+          "latDeg": -1.9494912
+        }
+      }
+    },
+    {
+      "id": "2025_mar_20_venus_retro",
+      "utc": "2025-03-20T00:00:00Z",
+      "category": "venus_retrograde_arc",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 359.6263648,
+          "latDeg": -0.0001954
+        },
+        "MOON": {
+          "lonDeg": 241.8502924,
+          "latDeg": -4.777352
+        },
+        "MERCURY": {
+          "lonDeg": 8.1192414,
+          "latDeg": 3.5330448
+        },
+        "VENUS": {
+          "lonDeg": 4.5557945,
+          "latDeg": 8.549759
+        },
+        "MARS": {
+          "lonDeg": 110.1574949,
+          "latDeg": 2.9843466
+        },
+        "JUPITER": {
+          "lonDeg": 74.2697202,
+          "latDeg": -0.3395475
+        },
+        "SATURN": {
+          "lonDeg": 353.0288193,
+          "latDeg": -1.921179
+        }
+      }
+    },
+    {
+      "id": "2026_jan_01_midnight",
+      "utc": "2026-01-01T00:00:00Z",
+      "category": "new_year_utc_boundary",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 280.5685772,
+          "latDeg": 0.0001915
+        },
+        "MOON": {
+          "lonDeg": 66.7156363,
+          "latDeg": 5.0490966
+        },
+        "MERCURY": {
+          "lonDeg": 268.6516112,
+          "latDeg": -0.5700521
+        },
+        "VENUS": {
+          "lonDeg": 279.2064734,
+          "latDeg": -0.5050645
+        },
+        "MARS": {
+          "lonDeg": 282.6881475,
+          "latDeg": -0.8911035
+        },
+        "JUPITER": {
+          "lonDeg": 111.3575894,
+          "latDeg": 0.2391257
+        },
+        "SATURN": {
+          "lonDeg": 356.1672313,
+          "latDeg": -2.2587419
+        }
+      }
+    },
+    {
+      "id": "2026_mar_20_equinox",
+      "utc": "2026-03-20T14:46:00Z",
+      "category": "vernal_equinox_2026",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 1.64e-05,
+          "latDeg": 9.59e-05
+        },
+        "MOON": {
+          "lonDeg": 20.51578,
+          "latDeg": 3.483394
+        },
+        "MERCURY": {
+          "lonDeg": 338.4927108,
+          "latDeg": 1.035123
+        },
+        "VENUS": {
+          "lonDeg": 17.5847971,
+          "latDeg": -0.8711207
+        },
+        "MARS": {
+          "lonDeg": 344.1891246,
+          "latDeg": -1.0759508
+        },
+        "JUPITER": {
+          "lonDeg": 105.2325158,
+          "latDeg": 0.3627623
+        },
+        "SATURN": {
+          "lonDeg": 4.1273876,
+          "latDeg": -2.1237069
+        }
+      }
+    },
+    {
+      "id": "2026_nov_06_panchang",
+      "utc": "2026-11-06T00:30:00Z",
+      "category": "hyderabad_sunrise_test_anchor",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 223.6050886,
+          "latDeg": -4.96e-05
+        },
+        "MOON": {
+          "lonDeg": 185.3518533,
+          "latDeg": -3.1362732
+        },
+        "MERCURY": {
+          "lonDeg": 220.3563213,
+          "latDeg": 0.1150952
+        },
+        "VENUS": {
+          "lonDeg": 204.1670059,
+          "latDeg": -3.6185251
+        },
+        "MARS": {
+          "lonDeg": 141.1080033,
+          "latDeg": 1.707404
+        },
+        "JUPITER": {
+          "lonDeg": 144.9034508,
+          "latDeg": 0.7074272
+        },
+        "SATURN": {
+          "lonDeg": 8.9847591,
+          "latDeg": -2.6723078
+        }
+      }
+    },
+    {
+      "id": "2026_dec_24_current",
+      "utc": "2026-12-24T10:00:00Z",
+      "category": "phase_5b2a_anchor_date",
+      "bodies": {
+        "SUN": {
+          "lonDeg": 272.5946843,
+          "latDeg": 0.0001845
+        },
+        "MOON": {
+          "lonDeg": 97.6778999,
+          "latDeg": 3.5573679
+        },
+        "MERCURY": {
+          "lonDeg": 267.8793512,
+          "latDeg": -1.1129464
+        },
+        "VENUS": {
+          "lonDeg": 226.1450199,
+          "latDeg": 3.2540263
+        },
+        "MARS": {
+          "lonDeg": 158.6992682,
+          "latDeg": 3.0170677
+        },
+        "JUPITER": {
+          "lonDeg": 146.8132491,
+          "latDeg": 0.8994064
+        },
+        "SATURN": {
+          "lonDeg": 8.0959243,
+          "latDeg": -2.4881194
+        }
+      }
+    }
+  ]
+}
