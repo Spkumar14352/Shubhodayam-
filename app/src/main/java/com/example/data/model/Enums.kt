@@ -32,6 +32,7 @@ enum class MoreDestination {
     CRICKET,
     HOROSCOPE,
     BIRTH_PROFILES,
+    JANMA_KUNDALI,
     AI_PANDIT,
     FESTIVALS,
     GREETINGS,

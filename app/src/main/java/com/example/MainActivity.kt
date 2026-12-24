@@ -433,6 +433,7 @@ class MainActivity : ComponentActivity() {
                                                     MoreDestination.VRATHAMS,
                                                     MoreDestination.MY_FAMILY,
                                                     MoreDestination.BIRTH_PROFILES,
+                                                    MoreDestination.JANMA_KUNDALI,
                                                     MoreDestination.REMINDERS,
                                                     MoreDestination.TEMPLES,
                                                     MoreDestination.PILGRIMAGE_PLANNER
@@ -535,10 +536,16 @@ class MainActivity : ComponentActivity() {
                                             onTogglePersonalEventEnabled = { viewModel.togglePersonalEventEnabled(it) },
                                             onClearAllLocalFamilyData = { viewModel.clearAllLocalFamilyData() },
                                             birthProfilesState = uiState.birthProfilesState,
+                                            kundaliUiState = uiState.kundaliUiState,
                                             onSelectActiveBirthProfile = { viewModel.selectActiveBirthProfile(it) },
-                                            onSaveBirthProfile = { viewModel.saveBirthProfile(it) },
-                                            onDeleteBirthProfile = { viewModel.deleteBirthProfile(it) },
-                                            onClearAllBirthProfiles = { viewModel.clearAllBirthProfiles() },
+                                            onSaveBirthProfile = { profile, cb -> viewModel.saveBirthProfile(profile, cb) },
+                                            onDeleteBirthProfile = { id, cb -> viewModel.deleteBirthProfile(id, cb) },
+                                            onClearAllBirthProfiles = { cb -> viewModel.clearAllBirthProfiles(cb) },
+                                            onRetryLoadBirthProfiles = { viewModel.retryLoadBirthProfiles() },
+                                            onResetLockedBirthProfileStorage = { confirmed, cb ->
+                                                viewModel.resetLockedBirthProfileStorage(confirmed, cb)
+                                            },
+                                            onViewKundaliForProfile = { id -> viewModel.openKundaliForProfile(id) },
                                             onDismissBirthProfileError = { viewModel.clearBirthProfileErrorBanner() },
                                             onToggleFestivalSubscription = { viewModel.toggleFestivalSubscription(it) },
                                             onSetPersonalEventRemindersEnabled = { viewModel.setPersonalEventRemindersEnabled(it) },

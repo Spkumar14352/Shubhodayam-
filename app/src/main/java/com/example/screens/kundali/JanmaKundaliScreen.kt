@@ -1,0 +1,806 @@
+package com.example.screens.kundali
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.KundaliUiState
+import com.example.astrology.birthprofile.BirthProfile
+import com.example.astrology.birthprofile.BirthProfilesState
+import com.example.astrology.birthprofile.BirthTimeAccuracy
+import com.example.astrology.kundali.AscendantCalculationResult
+import com.example.astrology.kundali.GrahaPosition
+import com.example.astrology.kundali.JanmaKundaliChart
+import com.example.astrology.kundali.JanmaKundaliResult
+import com.example.astrology.kundali.ResponsibleAstrologyNotice
+import com.example.astrology.kundali.UnknownTimeBirthSummary
+import com.example.data.model.Language
+import com.example.ui.theme.BrandAntiqueGold
+import com.example.ui.theme.BrandCream
+import com.example.ui.theme.BrandDeepTeal
+import com.example.ui.theme.BrandSecondaryTeal
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val kundaliDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private val kundaliTimeFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)
+
+@Composable
+fun JanmaKundaliScreen(
+    language: Language,
+    birthProfilesState: BirthProfilesState,
+    kundaliUiState: KundaliUiState,
+    onSelectProfile: (String) -> Unit,
+    onManageProfiles: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { onBack() }
+    val isTe = language == Language.TELUGU
+    var selectedRashiIndex by remember { mutableStateOf<Int?>(null) }
+
+    val activeProfile = birthProfilesState.activeProfile ?: birthProfilesState.profiles.firstOrNull()
+
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("janma_kundali_screen"),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // Deep Teal Shubhodayam Header
+            Surface(color = BrandDeepTeal, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(BrandDeepTeal, BrandSecondaryTeal)))
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("kundali_back_btn"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (isTe) "వెనక్కి" else "Back",
+                                tint = BrandCream,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTe) "జన్మ జాతకం" else "Janma Kundali",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandCream,
+                            )
+                            Text(
+                                text = if (isTe) "D1 రాశి చక్రం • ఆఫ్‌లైన్ ఖగోళ గణన" else "D1 Rashi Chart • Offline Ephemeris",
+                                fontSize = 11.5.sp,
+                                color = BrandAntiqueGold,
+                            )
+                        }
+                        IconButton(
+                            onClick = onManageProfiles,
+                            modifier = Modifier.testTag("kundali_manage_profiles_btn"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = if (isTe) "జన్మ వివరాలు మార్చు" else "Manage birth profiles",
+                                tint = BrandCream,
+                            )
+                        }
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 720.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Locked storage state takes precedence
+                if (birthProfilesState.hasLockedEncryptedData) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            modifier = Modifier.fillMaxWidth().testTag("kundali_storage_locked_card"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (isTe) "జన్మ వివరాల స్టోరేజ్ లాక్ చేయబడింది" else "Birth Profile Storage Is Locked",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Text(
+                                    text = if (isTe) {
+                                        "ఎన్క్రిప్టెడ్ ప్రొఫైళ్లు భద్రంగా ఉంచబడ్డాయి. దయచేసి జన్మ వివరాల స్క్రీన్‌లో మళ్లీ ప్రయత్నించండి."
+                                    } else {
+                                        "Encrypted profiles are preserved on device. Open Birth Profiles to retry decryption or authorize a reset."
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Button(
+                                    onClick = onManageProfiles,
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_open_locked_profiles_btn"),
+                                ) {
+                                    Text(if (isTe) "జన్మ వివరాలు తెరవండి" else "Open Birth Profiles")
+                                }
+                            }
+                        }
+                    }
+                    return@LazyColumn
+                }
+
+                // Empty state
+                if (activeProfile == null) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth().testTag("kundali_no_profile_card"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp),
+                                )
+                                Text(
+                                    text = if (isTe) "జన్మ వివరాలు జోడించండి" else "Add a Birth Profile First",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                )
+                                Text(
+                                    text = if (isTe) {
+                                        "D1 రాశి చక్రం చూడటానికి మీ జన్మ తేదీ, సమయం మరియు జన్మస్థలం నమోదు చేయండి."
+                                    } else {
+                                        "Create an encrypted on-device birth profile to compute your D1 Rashi Chart offline."
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = onManageProfiles,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = BrandDeepTeal,
+                                        contentColor = BrandCream,
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_create_profile_btn"),
+                                ) {
+                                    Text(if (isTe) "జన్మ వివరాలు నమోదు చేయండి" else "Manage Birth Profiles")
+                                }
+                            }
+                        }
+                    }
+                    item { ResponsibleAstrologyCard(isTe) }
+                    return@LazyColumn
+                }
+
+                // Profile switcher chips (if multiple saved profiles)
+                if (birthProfilesState.profiles.size > 1) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            birthProfilesState.profiles.forEach { profile ->
+                                FilterChip(
+                                    selected = profile.id == activeProfile.id,
+                                    onClick = {
+                                        selectedRashiIndex = null
+                                        onSelectProfile(profile.id)
+                                    },
+                                    label = { Text(profile.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("kundali_profile_chip_${profile.id}"),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Active profile header strip
+                item {
+                    ProfileSummaryStrip(profile = activeProfile, language = language, onEdit = onManageProfiles)
+                }
+
+                when (kundaliUiState) {
+                    KundaliUiState.Idle, is KundaliUiState.Loading -> {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp)
+                                    .testTag("kundali_loading_indicator"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
+                    is KundaliUiState.Loaded -> {
+                        when (val res = kundaliUiState.result) {
+                            is JanmaKundaliResult.Blocked -> {
+                                item {
+                                    Card(
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                        modifier = Modifier.fillMaxWidth().testTag("kundali_blocked_card"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    text = res.readiness.label(language),
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                )
+                                            }
+                                            Text(
+                                                text = res.readiness.message(language),
+                                                fontSize = 12.5.sp,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            )
+                                            OutlinedButton(
+                                                onClick = onManageProfiles,
+                                                modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_fix_profile_btn"),
+                                            ) {
+                                                Text(if (isTe) "వివరాలు సవరించండి" else "Edit Birth Profile")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            is JanmaKundaliResult.UnknownTimeSummary -> {
+                                item { UnknownTimeSummarySection(res.summary, isTe) }
+                            }
+                            is JanmaKundaliResult.FullChart -> {
+                                val chart = res.chart
+                                item { KeyPlacementsSummaryCard(chart, isTe) }
+                                if (chart.uncertainty.warningsEn.isNotEmpty()) {
+                                    item { UncertaintyWarningsCard(chart.uncertainty.warningsEn, chart.uncertainty.warningsTe, isTe) }
+                                }
+                                item {
+                                    Text(
+                                        text = if (isTe) "దక్షిణ భారతీయ D1 రాశి చక్రం" else "South Indian D1 Rashi Chart",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+                                }
+                                item {
+                                    SouthIndianRashiChart(
+                                        chart = chart,
+                                        language = language,
+                                        selectedRashiIndex = selectedRashiIndex,
+                                        onSelectRashi = { idx ->
+                                            selectedRashiIndex = if (selectedRashiIndex == idx) null else idx
+                                        },
+                                    )
+                                }
+                                item {
+                                    Text(
+                                        text = if (isTe) {
+                                            "ల: లగ్నం • (వ): భౌతిక గ్రహ వక్రం • *: రాహు/కేతు (సగటు చంద్ర పాతాలు, భౌతిక గ్రహాలు కావు)"
+                                        } else {
+                                            "La: Lagna • (R): Physical planet retrograde • *: Rahu/Ketu (mean lunar nodes, not physical planets)"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                item { PlanetaryPositionsTable(chart.grahas, chart.ascendant, language) }
+                                if (chart.wholeSignHouses.isNotEmpty()) {
+                                    item { WholeSignHousesCard(chart, language) }
+                                }
+                                item { CalculationMethodCard(chart, isTe) }
+                            }
+                        }
+                    }
+                }
+
+                item { ResponsibleAstrologyCard(isTe) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSummaryStrip(
+    profile: BirthProfile,
+    language: Language,
+    onEdit: () -> Unit,
+) {
+    val isTe = language == Language.TELUGU
+    val timeLabel = when (profile.birthTimeAccuracy) {
+        BirthTimeAccuracy.UNKNOWN -> if (isTe) "సమయం తెలియదు" else "Time unknown"
+        BirthTimeAccuracy.APPROXIMATE -> {
+            val t = profile.effectiveBirthTime()?.format(kundaliTimeFmt) ?: "—"
+            "$t (±${profile.uncertaintyMinutes ?: 30}m)"
+        }
+        BirthTimeAccuracy.EXACT -> profile.effectiveBirthTime()?.format(kundaliTimeFmt) ?: "—"
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_profile_strip"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = profile.displayName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${profile.birthDate.format(kundaliDateFmt)} • $timeLabel",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "${profile.birthplace.displayName(language)} • ${profile.birthplace.timeZoneId} • ${profile.birthplace.precision.label(language)}",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            OutlinedButton(
+                onClick = onEdit,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_edit_active_profile_btn"),
+            ) {
+                Text(if (isTe) "మార్చు" else "Edit", fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyPlacementsSummaryCard(
+    chart: JanmaKundaliChart,
+    isTe: Boolean,
+) {
+    val lang = if (isTe) Language.TELUGU else Language.ENGLISH
+    val ascLabel = when (val asc = chart.ascendant) {
+        is AscendantCalculationResult.Computed -> if (isTe) asc.rashi.nameTe else asc.rashi.nameEn
+        is AscendantCalculationResult.Undefined -> if (isTe) "నిర్వచించబడదు" else "Undefined"
+    }
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = BrandDeepTeal),
+        border = BorderStroke(1.dp, BrandAntiqueGold.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_summary_card"),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = if (isTe) "జన్మ జాతక సారాంశం" else "Janma Kundali Summary",
+                color = BrandAntiqueGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SummaryMetric(
+                    label = if (isTe) "జన్మ రాశి" else "Moon Sign",
+                    value = if (isTe) chart.janmaRashi.nameTe else chart.janmaRashi.nameEn,
+                    modifier = Modifier.weight(1f),
+                )
+                SummaryMetric(
+                    label = if (isTe) "లగ్నం" else "Ascendant",
+                    value = ascLabel,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SummaryMetric(
+                    label = if (isTe) "జన్మ నక్షత్రం" else "Birth Nakshatra",
+                    value = if (isTe) chart.janmaNakshatra.nameTe else chart.janmaNakshatra.nameEn,
+                    modifier = Modifier.weight(1f),
+                )
+                SummaryMetric(
+                    label = if (isTe) "పాదం / అధిపతి" else "Pada / Lord",
+                    value = "${chart.janmaNakshatra.pada} • ${chart.janmaNakshatraLord.shortLabel(lang)}",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(end = 6.dp)) {
+        Text(text = label, fontSize = 10.5.sp, color = BrandCream.copy(alpha = 0.75f))
+        Text(
+            text = value,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = BrandCream,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun UnknownTimeSummarySection(summary: UnknownTimeBirthSummary, isTe: Boolean) {
+    val lang = if (isTe) Language.TELUGU else Language.ENGLISH
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_unknown_time_summary"),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = if (isTe) "పుట్టిన సమయం తెలియదు — పరిమిత సారాంశం" else "Birth Time Unknown — Limited Day Summary",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            val msgs = if (isTe) summary.uncertainty.warningsTe else summary.uncertainty.warningsEn
+            msgs.forEach { msg ->
+                Text(text = "• $msg", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            HorizontalDivider()
+            Text(
+                text = (if (isTe) "స్థిర జన్మ రాశి: " else "Day-stable Moon Sign: ") +
+                    (summary.stableMoonRashi?.let { if (isTe) it.nameTe else it.nameEn }
+                        ?: if (isTe) "అందుబాటులో లేదు (ఆ రోజున మారింది)" else "Unavailable (changed during birth date)"),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = (if (isTe) "స్థిర జన్మ నక్షత్రం: " else "Day-stable Nakshatra: ") +
+                    (summary.stableMoonNakshatra?.let { n ->
+                        val name = if (isTe) n.nameTe else n.nameEn
+                        val lord = summary.stableMoonNakshatraLord?.displayName(lang).orEmpty()
+                        val pada = summary.stableMoonPada?.let { if (isTe) " (పాదం $it)" else " (Pada $it)" }.orEmpty()
+                        "$name$pada • $lord"
+                    } ?: if (isTe) "అందుబాటులో లేదు (ఆ రోజున మారింది)" else "Unavailable (changed during birth date)"),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = if (isTe) summary.methodNoteTe else summary.methodNoteEn,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UncertaintyWarningsCard(warningsEn: List<String>, warningsTe: List<String>, isTe: Boolean) {
+    val list = if (isTe) warningsTe else warningsEn
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, BrandAntiqueGold.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_uncertainty_warnings"),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isTe) "ఖచ్చితత్వ & అనిశ్చితి గమనికలు" else "Precision & Uncertainty Warnings",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            list.forEach { w ->
+                Text(text = "• $w", fontSize = 11.5.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanetaryPositionsTable(
+    grahas: List<GrahaPosition>,
+    ascendant: AscendantCalculationResult,
+    language: Language,
+) {
+    val isTe = language == Language.TELUGU
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_graha_table"),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = if (isTe) "గ్రహ స్థితి పట్టిక (నిరయన / సాయన)" else "Planetary Positions (Sidereal & Tropical)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+            )
+            if (ascendant is AscendantCalculationResult.Computed) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(BrandAntiqueGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isTe) "లగ్నం (Asc)" else "Lagna (Asc)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1.3f),
+                    )
+                    Text(
+                        text = "${if (isTe) ascendant.rashi.nameTe else ascendant.rashi.nameEn} ${formatDegMin(ascendant.rashi.degreeInRashi)}",
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.weight(1.6f),
+                    )
+                    Text(
+                        text = "${if (isTe) ascendant.nakshatra.nameTe else ascendant.nakshatra.nameEn} • P${ascendant.nakshatra.pada}",
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1.5f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            HorizontalDivider()
+            grahas.forEach { g ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .testTag("kundali_graha_row_${g.id.name.lowercase()}"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1.3f)) {
+                            Text(
+                                text = g.id.displayName(language),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                            )
+                            Text(
+                                text = g.motionStatus.label(language),
+                                fontSize = 10.sp,
+                                color = if (g.isRetrogradeForChart) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1.6f)) {
+                            Text(
+                                text = "${if (isTe) g.rashi.nameTe else g.rashi.nameEn} ${formatDegMin(g.rashi.degreeInRashi)}",
+                                fontSize = 11.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                            Text(
+                                text = "Sid ${formatDeg(g.siderealLongitudeDeg)} • Trp ${formatDeg(g.tropicalLongitudeDeg)}",
+                                fontSize = 9.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1.5f)) {
+                            Text(
+                                text = "${if (isTe) g.nakshatra.nameTe else g.nakshatra.nameEn} • P${g.nakshatra.pada}",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${if (isTe) "అధిపతి" else "Lord"}: ${g.nakshatraLord.shortLabel(language)}",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (!g.id.isPhysicalPlanet) {
+                        Text(
+                            text = if (isTe) "గణిత చంద్ర పాతం (భౌతిక గ్రహం కాదు)" else "Mathematical lunar node (not a physical planet)",
+                            fontSize = 9.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WholeSignHousesCard(chart: JanmaKundaliChart, language: Language) {
+    val isTe = language == Language.TELUGU
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_whole_sign_houses"),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = if (isTe) "సంపూర్ణ రాశి భావాలు (Whole-Sign Houses)" else "Whole-Sign Houses (Not Bhava Chalit)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+            )
+            chart.wholeSignHouses.forEach { house ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isTe) "${house.houseNumber}వ భావం" else "H${house.houseNumber}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(64.dp),
+                    )
+                    Text(
+                        text = if (isTe) house.rashi.nameTe else house.rashi.nameEn,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (house.occupyingGrahas.isEmpty()) "—" else house.occupyingGrahas.joinToString(", ") { it.shortLabel(language) },
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalculationMethodCard(chart: JanmaKundaliChart, isTe: Boolean) {
+    val m = chart.methodInfo
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_method_card"),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isTe) "గణన పద్ధతి" else "Calculation Method",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                )
+            }
+            Text(text = "• ${m.ephemerisEngine}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.ayanamsaName}: ${formatDeg(m.ayanamsaDeg)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${if (isTe) m.ayanamsaPrecisionNoteTe else m.ayanamsaPrecisionNoteEn}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.nodeConvention}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.houseSystem}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.validationStatus}", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ResponsibleAstrologyCard(isTe: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().testTag("kundali_responsible_disclaimer"),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = if (isTe) "బాధ్యతాయుత జ్యోతిష్య ప్రకటన" else "Responsible Astrology Notice",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (isTe) ResponsibleAstrologyNotice.NOTICE_TE else ResponsibleAstrologyNotice.NOTICE_EN,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun formatDeg(deg: Double): String = String.format(Locale.US, "%.2f°", deg)
+
+private fun formatDegMin(deg: Double): String {
+    val d = deg.toInt()
+    val m = ((deg - d) * 60.0).toInt().coerceIn(0, 59)
+    return String.format(Locale.US, "%02d°%02d′", d, m)
+}

@@ -449,13 +449,21 @@ class Phase5B2BBirthProfileTest {
         assertNull(p.effectiveBirthTime())
         assertEquals(BirthProfilesRepository.CURRENT_SCHEMA_VERSION, p.schemaVersion)
 
-        // Corrupt ciphertext -> must clear gracefully without crashing
+        // Phase 5B.2-C Part A1 hardening: corrupt/undecryptable ciphertext MUST be preserved on disk,
+        // NEVER auto-deleted on load. Clearing requires explicit user authorization.
         val corruptPrefs = freshPrefs()
         corruptPrefs.edit().putString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, "v1:broken:ciphertext").commit()
         val recovered = BirthProfilesRepository(encryptedPrefs = corruptPrefs, cipher = cipher)
         assertTrue(recovered.state.value.profiles.isEmpty())
+        assertTrue(recovered.state.value.hasLockedEncryptedData)
+        assertFalse(recovered.state.value.recoveredFromCorruption)
+        assertEquals(StorageError.DECRYPTION_AUTH_FAILED, recovered.state.value.storageError)
+        assertEquals("v1:broken:ciphertext", corruptPrefs.getString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, null))
+        assertFalse(recovered.resetLockedStorage(userConfirmed = false))
+        assertNotNull(corruptPrefs.getString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, null))
+        assertTrue(recovered.resetLockedStorage(userConfirmed = true))
         assertTrue(recovered.state.value.recoveredFromCorruption)
-        assertEquals(StorageError.CORRUPTED_STORAGE_CLEARED, recovered.state.value.storageError)
+        assertFalse(recovered.state.value.hasLockedEncryptedData)
         assertNull(corruptPrefs.getString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, null))
 
         // Broken cipher refuses plaintext fallback write
@@ -511,9 +519,10 @@ class Phase5B2BBirthProfileTest {
         val unregister = AccountDeletionRepository.registerOnLocalDataCleared { listenerFired = true }
         try {
             assertNotNull(bpPrefs.getString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, null))
-            AccountDeletionRepository.clearAllLocalData(ctx)
+            val cleanup = AccountDeletionRepository.clearAllLocalData(ctx)
+            assertTrue(cleanup.failedPrefs.isEmpty())
             assertNull(bpPrefs.getString(BirthProfilesRepository.KEY_ENCRYPTED_ENVELOPE, null))
-            assertTrue(listenerFired)
+            assertEquals(cleanup.isComplete, listenerFired)
         } finally {
             unregister()
         }

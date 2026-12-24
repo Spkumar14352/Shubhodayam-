@@ -202,12 +202,19 @@ fun MoreScreen(
     onTogglePersonalEventEnabled: (String) -> Unit = {},
     onClearAllLocalFamilyData: () -> Unit = {},
     birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
+    kundaliUiState: com.example.KundaliUiState = com.example.KundaliUiState.Idle,
     onSelectActiveBirthProfile: (String) -> Unit = {},
-    onSaveBirthProfile: (com.example.astrology.birthprofile.BirthProfile) -> com.example.astrology.birthprofile.SaveBirthProfileResult = {
-        com.example.astrology.birthprofile.SaveBirthProfileResult.Failed(com.example.astrology.birthprofile.StorageError.ENCRYPTION_UNAVAILABLE)
+    onSaveBirthProfile: (
+        com.example.astrology.birthprofile.BirthProfile,
+        (com.example.astrology.birthprofile.SaveBirthProfileResult) -> Unit
+    ) -> Unit = { _, cb ->
+        cb(com.example.astrology.birthprofile.SaveBirthProfileResult.Failed(com.example.astrology.birthprofile.StorageError.ENCRYPTION_UNAVAILABLE))
     },
-    onDeleteBirthProfile: (String) -> Unit = {},
-    onClearAllBirthProfiles: () -> Unit = {},
+    onDeleteBirthProfile: (String, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) },
+    onClearAllBirthProfiles: ((Boolean) -> Unit) -> Unit = { cb -> cb(false) },
+    onRetryLoadBirthProfiles: () -> Unit = {},
+    onResetLockedBirthProfileStorage: (Boolean, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) },
+    onViewKundaliForProfile: (String) -> Unit = {},
     onDismissBirthProfileError: () -> Unit = {},
     onToggleFestivalSubscription: (String) -> Unit = {},
     onSetPersonalEventRemindersEnabled: (Boolean) -> Unit = {},
@@ -464,8 +471,19 @@ fun MoreScreen(
             onSaveProfile = onSaveBirthProfile,
             onDeleteProfile = onDeleteBirthProfile,
             onClearAllProfiles = onClearAllBirthProfiles,
+            onRetryLoad = onRetryLoadBirthProfiles,
+            onResetLockedStorage = onResetLockedBirthProfileStorage,
+            onViewKundali = onViewKundaliForProfile,
             onDismissErrorBanner = onDismissBirthProfileError,
             onShowMessage = onShowMessage
+        )
+        MoreDestination.JANMA_KUNDALI -> com.example.screens.kundali.JanmaKundaliScreen(
+            language = language,
+            birthProfilesState = birthProfilesState,
+            kundaliUiState = kundaliUiState,
+            onSelectProfile = onViewKundaliForProfile,
+            onManageProfiles = { onNavigate(MoreDestination.BIRTH_PROFILES) },
+            onBack = onBack
         )
         MoreDestination.AI_PANDIT -> AiPanditSubScreen(
             language = language,
@@ -754,6 +772,19 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFF062F30),
                 iconTintDark = Color(0xFFD6A344),
                 testTag = "more_grid_birth_profiles"
+            ),
+            MoreFeatureTile(
+                id = "janma_kundali",
+                destination = MoreDestination.JANMA_KUNDALI,
+                titleTe = "జన్మ జాతకం",
+                titleEn = "Janma Kundali",
+                keywords = "janma kundali rashi chart lagna nakshatra navagraha astrology d1",
+                icon = Icons.Default.GridView,
+                lightBg = Color(0xFFF6EFE0),
+                darkBg = Color(0xFF1C2625),
+                iconTintLight = Color(0xFF062F30),
+                iconTintDark = Color(0xFFD6A344),
+                testTag = "more_grid_janma_kundali"
             ),
             MoreFeatureTile(
                 id = "ai_pandit",

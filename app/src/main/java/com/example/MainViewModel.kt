@@ -59,6 +59,16 @@ data class AiPanditMessage(
     val errorCode: String? = null
 )
 
+sealed interface KundaliUiState {
+    data object Idle : KundaliUiState
+    data class Loading(val profileId: String) : KundaliUiState
+    data class Loaded(
+        val result: com.example.astrology.kundali.JanmaKundaliResult,
+        val profileId: String,
+        val profileUpdatedAtMs: Long,
+    ) : KundaliUiState
+}
+
 data class MainUiState(
     val userPreferences: UserPreferences = UserPreferences(),
     val currentTab: TabItem = TabItem.HOME,
@@ -99,6 +109,7 @@ data class MainUiState(
     val startPoojaInGuidedMode: Boolean = false,
     val familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
     val birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
+    val kundaliUiState: KundaliUiState = KundaliUiState.Idle,
     val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
     val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
     val panchangInitialViewMode: Int = 0,
@@ -121,10 +132,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val poojaRepository = com.example.data.repository.PoojaCompanionRepository(application)
     private val familyRepository = com.example.data.repository.FamilyAndEventsRepository(application)
     private val birthProfilesRepository = com.example.astrology.birthprofile.BirthProfilesRepository.create(application)
+    private val janmaKundaliEngine = com.example.astrology.kundali.JanmaKundaliEngine()
+    private var kundaliComputeJob: kotlinx.coroutines.Job? = null
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
     private val unregisterLocalDataCleared: () -> Unit = com.example.data.repository.AccountDeletionRepository.registerOnLocalDataCleared {
-        birthProfilesRepository.clearAllProfiles()
+        birthProfilesRepository.notifyExternalWipeCompleted()
         familyRepository.clearAllLocalData()
+        invalidateKundali()
     }
     private val dashboardRepository = com.example.data.repository.HomeDashboardRepository(application)
     private val templeUserRepository = com.example.data.repository.TempleUserRepository(application)
@@ -203,8 +217,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             birthProfilesRepository.state.collect { bState ->
-                _uiState.value = _uiState.value.copy(birthProfilesState = bState)
+                val currentKundali = _uiState.value.kundaliUiState
+                val matchedProfile = when (currentKundali) {
+                    is KundaliUiState.Loaded -> bState.profiles.firstOrNull { it.id == currentKundali.profileId }
+                    is KundaliUiState.Loading -> bState.profiles.firstOrNull { it.id == currentKundali.profileId }
+                    KundaliUiState.Idle -> null
+                }
+                val isStale = when (currentKundali) {
+                    is KundaliUiState.Loaded -> matchedProfile == null ||
+                        matchedProfile.updatedAtMs != currentKundali.profileUpdatedAtMs ||
+                        bState.hasLockedEncryptedData
+                    is KundaliUiState.Loading -> matchedProfile == null || bState.hasLockedEncryptedData
+                    KundaliUiState.Idle -> false
+                }
+                _uiState.value = _uiState.value.copy(
+                    birthProfilesState = bState,
+                    kundaliUiState = if (isStale) KundaliUiState.Idle else currentKundali,
+                )
+                if (isStale) {
+                    kundaliComputeJob?.cancel()
+                    if (_uiState.value.moreDestination == MoreDestination.JANMA_KUNDALI &&
+                        matchedProfile != null &&
+                        !bState.hasLockedEncryptedData
+                    ) {
+                        computeKundaliForProfile(matchedProfile)
+                    }
+                }
             }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            birthProfilesRepository.retryLoadAsync()
         }
         viewModelScope.launch {
             reminderCenterRepository.state.collect { rState ->
@@ -554,25 +596,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFamilyProfile(profileId: String) {
         familyRepository.deleteProfile(profileId)
-        birthProfilesRepository.unlinkFamilyProfile(profileId)
+        viewModelScope.launch(Dispatchers.IO) {
+            birthProfilesRepository.unlinkFamilyProfileAsync(profileId)
+        }
     }
 
     fun selectActiveFamilyProfile(profileId: String) {
         familyRepository.selectActiveProfile(profileId)
     }
 
-    // --- Phase 5B.2-B Encrypted Local Birth Profiles ---
-    fun saveBirthProfile(profile: com.example.astrology.birthprofile.BirthProfile): com.example.astrology.birthprofile.SaveBirthProfileResult =
-        birthProfilesRepository.upsertProfile(profile)
+    // --- Phase 5B.2-C Hardened Encrypted Local Birth Profiles & Janma Kundali ---
+    fun saveBirthProfile(
+        profile: com.example.astrology.birthprofile.BirthProfile,
+        onResult: (com.example.astrology.birthprofile.SaveBirthProfileResult) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = birthProfilesRepository.upsertProfileAsync(profile)
+            onResult(result)
+            if (result is com.example.astrology.birthprofile.SaveBirthProfileResult.Saved &&
+                _uiState.value.moreDestination == MoreDestination.JANMA_KUNDALI
+            ) {
+                val activeId = _uiState.value.birthProfilesState.activeProfileId
+                if (activeId == result.profile.id) {
+                    computeKundaliForProfile(result.profile)
+                }
+            }
+        }
+    }
 
-    fun deleteBirthProfile(profileId: String): Boolean =
-        birthProfilesRepository.deleteProfile(profileId)
+    fun deleteBirthProfile(profileId: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = birthProfilesRepository.deleteProfileAsync(profileId)
+            onResult(ok)
+        }
+    }
 
-    fun selectActiveBirthProfile(profileId: String): Boolean =
-        birthProfilesRepository.selectActiveProfile(profileId)
+    fun selectActiveBirthProfile(profileId: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = birthProfilesRepository.selectActiveProfileAsync(profileId)
+            onResult(ok)
+            if (ok && _uiState.value.moreDestination == MoreDestination.JANMA_KUNDALI) {
+                _uiState.value.birthProfilesState.profiles.firstOrNull { it.id == profileId }?.let {
+                    computeKundaliForProfile(it)
+                }
+            }
+        }
+    }
 
-    fun clearAllBirthProfiles() {
-        birthProfilesRepository.clearAllProfiles()
+    fun clearAllBirthProfiles(onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = birthProfilesRepository.clearAllProfilesAsync()
+            if (ok) invalidateKundali()
+            onResult(ok)
+        }
+    }
+
+    fun retryLoadBirthProfiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            birthProfilesRepository.retryLoadAsync()
+        }
+    }
+
+    fun resetLockedBirthProfileStorage(userConfirmed: Boolean, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = birthProfilesRepository.resetLockedStorageAsync(userConfirmed)
+            if (ok) invalidateKundali()
+            onResult(ok)
+        }
     }
 
     fun clearBirthProfileErrorBanner() {
@@ -583,6 +673,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         profile: com.example.astrology.birthprofile.BirthProfile
     ): com.example.astrology.birthprofile.CalculationReadiness =
         birthProfilesRepository.evaluateReadiness(profile)
+
+    fun openKundaliForProfile(profileId: String? = null) {
+        val bState = _uiState.value.birthProfilesState
+        val target = profileId?.let { id -> bState.profiles.firstOrNull { it.id == id } }
+            ?: bState.activeProfile
+            ?: bState.profiles.firstOrNull()
+        selectTab(TabItem.MORE)
+        navigateToMoreDestination(MoreDestination.JANMA_KUNDALI)
+        if (target != null && !bState.hasLockedEncryptedData) {
+            if (target.id != bState.activeProfileId) {
+                viewModelScope.launch {
+                    birthProfilesRepository.selectActiveProfileAsync(target.id)
+                }
+            }
+            computeKundaliForProfile(target)
+        } else {
+            invalidateKundali()
+        }
+    }
+
+    fun computeKundaliForProfile(profile: com.example.astrology.birthprofile.BirthProfile) {
+        kundaliComputeJob?.cancel()
+        val requestProfileId = profile.id
+        val requestUpdatedAt = profile.updatedAtMs
+        _uiState.value = _uiState.value.copy(
+            kundaliUiState = KundaliUiState.Loading(profileId = requestProfileId),
+        )
+        kundaliComputeJob = viewModelScope.launch {
+            val computed = withContext(Dispatchers.Default) {
+                janmaKundaliEngine.generate(profile)
+            }
+            val latest = _uiState.value.birthProfilesState.profiles.firstOrNull { it.id == requestProfileId }
+            if (latest == null || latest.updatedAtMs != requestUpdatedAt) {
+                // Discard stale chart computed against an edited or deleted profile.
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(
+                kundaliUiState = KundaliUiState.Loaded(
+                    result = computed,
+                    profileId = requestProfileId,
+                    profileUpdatedAtMs = requestUpdatedAt,
+                ),
+            )
+        }
+    }
+
+    private fun invalidateKundali() {
+        kundaliComputeJob?.cancel()
+        _uiState.value = _uiState.value.copy(kundaliUiState = KundaliUiState.Idle)
+    }
 
     fun importFamilyFromNumerology(): Int =
         familyRepository.importFromNumerology(_uiState.value.userPreferences.numerologyProfiles)
@@ -649,6 +789,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateToMoreDestination(destination: MoreDestination) {
         _uiState.value = _uiState.value.copy(moreDestination = destination)
+        if (destination == MoreDestination.JANMA_KUNDALI) {
+            val bState = _uiState.value.birthProfilesState
+            val target = bState.activeProfile ?: bState.profiles.firstOrNull()
+            if (target != null && !bState.hasLockedEncryptedData) {
+                computeKundaliForProfile(target)
+            } else {
+                invalidateKundali()
+            }
+        }
     }
 
     fun navigateBackFromMore() {

@@ -5,11 +5,15 @@ import android.content.SharedPreferences
 import android.util.Log
 import com.example.astrology.birthplace.CoordinatePrecision
 import com.example.astrology.birthplace.SelectedBirthplace
-import com.example.data.repository.AndroidKeystoreSessionCipher
 import com.example.data.repository.SessionCipher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -22,16 +26,31 @@ data class BirthProfilesState(
     val profiles: List<BirthProfile> = emptyList(),
     val activeProfileId: String? = null,
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
     val storageError: StorageError? = null,
+    /** True when unreadable/locked encrypted ciphertext is being preserved on disk for safety. */
+    val hasLockedEncryptedData: Boolean = false,
+    /** True ONLY after an explicit user-authorized reset cleared unreadable data. */
     val recoveredFromCorruption: Boolean = false,
+    /** True when a schema migration could not be persisted and the original blob was preserved. */
+    val migrationPending: Boolean = false,
 ) {
     val activeProfile: BirthProfile?
         get() = profiles.firstOrNull { it.id == activeProfileId }
 }
 
 enum class StorageError {
+    KEYSTORE_TEMPORARILY_UNAVAILABLE,
+    KEY_INVALIDATED,
+    DECRYPTION_AUTH_FAILED,
+    CORRUPTED_CIPHERTEXT,
+    UNSUPPORTED_SCHEMA_VERSION,
+    MIGRATION_FAILED,
     ENCRYPTION_UNAVAILABLE,
     PERSISTENCE_FAILED,
+    STORAGE_LOCKED_PROTECTED,
+    DUPLICATE_SAVE_IN_FLIGHT,
+    /** Retained for backward compatibility with Phase 5B.2-B callers. */
     CORRUPTED_STORAGE_CLEARED,
 }
 
@@ -49,78 +68,159 @@ sealed interface SaveBirthProfileResult {
 /**
  * Privacy-first, Android Keystore AES-256-GCM encrypted local repository for birth profiles.
  *
- * Security & privacy guarantees:
- * - Dedicated preferences file `shubhodaya_birth_profiles_enc`, excluded from Android
- *   Auto Backup and device-to-device transfer via strict allowlists in
- *   `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml`.
- * - Non-exportable AES-256-GCM key with fresh random IV per write via [SessionCipher].
- * - Single encrypted JSON envelope persisted atomically (`commit()`).
- * - Schema-versioned envelope with explicit forward migration hook.
- * - Graceful recovery from corrupted ciphertext or invalidated Keystore keys.
- * - Zero personal data (names, dates, times, coordinates) written to logs, analytics,
- *   crash reports, AI providers, or cloud backends.
+ * Phase 5B.2-C hardening guarantees:
+ * - Never auto-deletes encrypted storage on transient Keystore errors, invalidated keys,
+ *   decryption authentication failures, malformed ciphertext, or unsupported future schemas.
+ * - Preserves encrypted ciphertext on disk until decryption recovers via [retryLoad] or the
+ *   user explicitly invokes [resetLockedStorage] with `userConfirmed = true`.
+ * - Checks EVERY `SharedPreferences.commit()` return value; never reports success when
+ *   persistence fails, and keeps durable storage and in-memory state consistent.
+ * - Never falls back to plaintext storage.
+ * - Offloads crypto and I/O via [ioDispatcher] (`Dispatchers.IO`) with duplicate-save protection.
  */
 class BirthProfilesRepository(
     private val encryptedPrefs: SharedPreferences?,
-    private val cipher: SessionCipher = AndroidKeystoreSessionCipher(KEYSTORE_ALIAS),
+    private val profileCipher: BirthProfileCipher = AndroidKeystoreBirthProfileCipher(KEYSTORE_ALIAS),
     private val validator: BirthChartReadinessValidator = BirthChartReadinessValidator(),
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    autoLoad: Boolean = true,
 ) {
-    private val _state = MutableStateFlow(loadState())
+    /** Backward-compatible adapter constructor for Phase 5B.2-B tests passing [SessionCipher]. */
+    constructor(
+        encryptedPrefs: SharedPreferences?,
+        cipher: SessionCipher,
+        validator: BirthChartReadinessValidator = BirthChartReadinessValidator(),
+        nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    ) : this(
+        encryptedPrefs = encryptedPrefs,
+        profileCipher = object : BirthProfileCipher {
+            override fun encrypt(plaintext: String): CipherOutcome<String> =
+                cipher.encrypt(plaintext)?.let { CipherOutcome.Success(it) }
+                    ?: CipherOutcome.KeystoreTemporarilyUnavailable
+
+            override fun decrypt(ciphertext: String): CipherOutcome<String> =
+                cipher.decrypt(ciphertext)?.let { CipherOutcome.Success(it) }
+                    ?: CipherOutcome.AuthOrDecryptionFailed
+        },
+        validator = validator,
+        nowMsProvider = nowMsProvider,
+        autoLoad = true,
+    )
+
+    private val asyncMutex = Mutex()
+    private val inFlightSaveIds = mutableSetOf<String>()
+
+    private val _state = MutableStateFlow(
+        if (autoLoad) loadState() else BirthProfilesState(isLoading = true),
+    )
     val state: StateFlow<BirthProfilesState> = _state.asStateFlow()
+
+    @Synchronized
+    fun retryLoad(): BirthProfilesState {
+        val loaded = loadState()
+        _state.value = loaded
+        return loaded
+    }
+
+    suspend fun retryLoadAsync(): BirthProfilesState = withContext(ioDispatcher) {
+        asyncMutex.withLock { retryLoad() }
+    }
 
     @Synchronized
     private fun loadState(): BirthProfilesState {
         val prefs = encryptedPrefs ?: return BirthProfilesState()
-        val encryptedBlob = prefs.getString(KEY_ENCRYPTED_ENVELOPE, null)
+        val encryptedBlob = try {
+            prefs.getString(KEY_ENCRYPTED_ENVELOPE, null)
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "Unable to read birth profile preferences (${e.javaClass.simpleName})") }
+            return BirthProfilesState(
+                storageError = StorageError.PERSISTENCE_FAILED,
+                hasLockedEncryptedData = true,
+            )
+        }
+
         if (encryptedBlob.isNullOrBlank()) {
             return BirthProfilesState()
         }
 
-        val decryptedJson = cipher.decrypt(encryptedBlob)
-        if (decryptedJson.isNullOrBlank()) {
-            runCatching { Log.w(TAG, "Encrypted birth profile storage unreadable; clearing safely.") }
-            prefs.edit().clear().commit()
-            return BirthProfilesState(
-                storageError = StorageError.CORRUPTED_STORAGE_CLEARED,
-                recoveredFromCorruption = true,
-            )
+        val decryptedJson = when (val outcome = profileCipher.decrypt(encryptedBlob)) {
+            is CipherOutcome.Success -> outcome.value
+            CipherOutcome.KeystoreTemporarilyUnavailable -> {
+                runCatching { Log.w(TAG, "Keystore temporarily unavailable; preserving encrypted birth profiles.") }
+                return BirthProfilesState(
+                    storageError = StorageError.KEYSTORE_TEMPORARILY_UNAVAILABLE,
+                    hasLockedEncryptedData = true,
+                )
+            }
+            CipherOutcome.KeyPermanentlyInvalidated -> {
+                runCatching { Log.w(TAG, "Keystore key invalidated; preserving encrypted birth profiles pending user action.") }
+                return BirthProfilesState(
+                    storageError = StorageError.KEY_INVALIDATED,
+                    hasLockedEncryptedData = true,
+                )
+            }
+            CipherOutcome.AuthOrDecryptionFailed -> {
+                runCatching { Log.w(TAG, "Birth profile decryption failed; preserving encrypted blob pending user action.") }
+                return BirthProfilesState(
+                    storageError = StorageError.DECRYPTION_AUTH_FAILED,
+                    hasLockedEncryptedData = true,
+                )
+            }
+            CipherOutcome.MalformedCiphertext -> {
+                runCatching { Log.w(TAG, "Encrypted birth profile format invalid; preserving raw blob pending user action.") }
+                return BirthProfilesState(
+                    storageError = StorageError.CORRUPTED_CIPHERTEXT,
+                    hasLockedEncryptedData = true,
+                )
+            }
         }
 
         return try {
             val root = JSONObject(decryptedJson)
             val storedVersion = root.optInt("schemaVersion", 0)
+            if (storedVersion > CURRENT_SCHEMA_VERSION) {
+                runCatching { Log.w(TAG, "Unsupported future birth profile schema version=$storedVersion; locking read-only.") }
+                return BirthProfilesState(
+                    schemaVersion = storedVersion,
+                    storageError = StorageError.UNSUPPORTED_SCHEMA_VERSION,
+                    hasLockedEncryptedData = true,
+                )
+            }
+
             val migrated = migrateEnvelopeIfNeeded(root, storedVersion)
             val parsedProfiles = parseProfiles(migrated.optJSONArray("profiles"))
             val rawActiveId = migrated.optString("activeProfileId").takeIf { it.isNotBlank() }
             val activeId = rawActiveId?.takeIf { id -> parsedProfiles.any { it.id == id } }
                 ?: parsedProfiles.firstOrNull()?.id
 
-            // Re-persist atomically if a schema migration ran.
+            var migrationErr: StorageError? = null
+            var migrationPending = false
             if (storedVersion < CURRENT_SCHEMA_VERSION) {
-                persistEnvelopeLocked(parsedProfiles, activeId)
+                val persistErr = persistEnvelopeLocked(parsedProfiles, activeId)
+                if (persistErr != null) {
+                    // Keep original v0 encrypted blob intact on disk and surface error honestly.
+                    migrationErr = StorageError.MIGRATION_FAILED
+                    migrationPending = true
+                }
             }
 
             BirthProfilesState(
-                schemaVersion = CURRENT_SCHEMA_VERSION,
+                schemaVersion = if (migrationPending) storedVersion else CURRENT_SCHEMA_VERSION,
                 profiles = parsedProfiles,
                 activeProfileId = activeId,
+                storageError = migrationErr,
+                migrationPending = migrationPending,
             )
         } catch (_: Exception) {
-            runCatching { Log.w(TAG, "Birth profile JSON envelope corrupted; clearing safely.") }
-            prefs.edit().clear().commit()
+            runCatching { Log.w(TAG, "Birth profile JSON envelope unreadable; preserving blob pending user action.") }
             BirthProfilesState(
-                storageError = StorageError.CORRUPTED_STORAGE_CLEARED,
-                recoveredFromCorruption = true,
+                storageError = StorageError.CORRUPTED_CIPHERTEXT,
+                hasLockedEncryptedData = true,
             )
         }
     }
 
-    /**
-     * Schema migration hook for future versions.
-     * Version 0 (legacy/unversioned envelope) upgrades cleanly to Version 1 by preserving valid
-     * entries and normalizing missing optional metadata without fabricating birth times.
-     */
     private fun migrateEnvelopeIfNeeded(root: JSONObject, fromVersion: Int): JSONObject {
         if (fromVersion >= CURRENT_SCHEMA_VERSION) return root
         val upgraded = JSONObject(root.toString())
@@ -293,20 +393,62 @@ class BirthProfilesRepository(
     private fun persistEnvelopeLocked(profiles: List<BirthProfile>, activeId: String?): StorageError? {
         val prefs = encryptedPrefs ?: return null
         val plaintext = serializeEnvelope(profiles, activeId)
-        val encrypted = cipher.encrypt(plaintext)
-        if (encrypted.isNullOrBlank()) {
-            runCatching { Log.w(TAG, "Birth profile encryption unavailable; refusing plaintext write.") }
-            return StorageError.ENCRYPTION_UNAVAILABLE
+        val encrypted = when (val outcome = profileCipher.encrypt(plaintext)) {
+            is CipherOutcome.Success -> outcome.value
+            CipherOutcome.KeyPermanentlyInvalidated -> {
+                runCatching { Log.w(TAG, "Keystore key invalidated during save; refusing plaintext write.") }
+                return StorageError.KEY_INVALIDATED
+            }
+            else -> {
+                runCatching { Log.w(TAG, "Birth profile encryption unavailable; refusing plaintext write.") }
+                return StorageError.ENCRYPTION_UNAVAILABLE
+            }
         }
-        val committed = prefs.edit()
-            .putString(KEY_ENCRYPTED_ENVELOPE, encrypted)
-            .putInt(KEY_STORAGE_FORMAT_VERSION, CURRENT_SCHEMA_VERSION)
-            .commit()
-        return if (committed) null else StorageError.PERSISTENCE_FAILED
+        return try {
+            val committed = prefs.edit()
+                .putString(KEY_ENCRYPTED_ENVELOPE, encrypted)
+                .putInt(KEY_STORAGE_FORMAT_VERSION, CURRENT_SCHEMA_VERSION)
+                .commit()
+            if (committed) null else StorageError.PERSISTENCE_FAILED
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "SharedPreferences commit failed (${e.javaClass.simpleName})") }
+            StorageError.PERSISTENCE_FAILED
+        }
+    }
+
+    private fun clearPrefsLocked(): Boolean {
+        val prefs = encryptedPrefs ?: return true
+        return try {
+            prefs.edit().clear().commit()
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "SharedPreferences clear commit failed (${e.javaClass.simpleName})") }
+            false
+        }
+    }
+
+    suspend fun upsertProfileAsync(profile: BirthProfile): SaveBirthProfileResult = withContext(ioDispatcher) {
+        val key = profile.id.trim().ifEmpty { "new:${profile.displayName.trim()}:${profile.birthDate}" }
+        val accepted = synchronized(inFlightSaveIds) { inFlightSaveIds.add(key) }
+        if (!accepted) {
+            return@withContext SaveBirthProfileResult.Failed(StorageError.DUPLICATE_SAVE_IN_FLIGHT)
+        }
+        try {
+            asyncMutex.withLock {
+                _state.value = _state.value.copy(isSaving = true)
+                val result = upsertProfile(profile)
+                _state.value = _state.value.copy(isSaving = false)
+                result
+            }
+        } finally {
+            synchronized(inFlightSaveIds) { inFlightSaveIds.remove(key) }
+        }
     }
 
     @Synchronized
     fun upsertProfile(profile: BirthProfile): SaveBirthProfileResult {
+        if (_state.value.hasLockedEncryptedData) {
+            return SaveBirthProfileResult.Failed(StorageError.STORAGE_LOCKED_PROTECTED)
+        }
         val now = nowMsProvider()
         val existingIdx = _state.value.profiles.indexOfFirst { it.id == profile.id }
         val sanitized = profile.copy(
@@ -347,27 +489,33 @@ class BirthProfilesRepository(
             profiles = updatedList,
             activeProfileId = newActiveId,
             storageError = null,
+            hasLockedEncryptedData = false,
             recoveredFromCorruption = false,
+            migrationPending = false,
         )
         return SaveBirthProfileResult.Saved(profile = resolved, readiness = readiness)
     }
 
+    suspend fun deleteProfileAsync(profileId: String): Boolean = withContext(ioDispatcher) {
+        asyncMutex.withLock { deleteProfile(profileId) }
+    }
+
     @Synchronized
     fun deleteProfile(profileId: String): Boolean {
+        if (_state.value.hasLockedEncryptedData) return false
         val updated = _state.value.profiles.filterNot { it.id == profileId }
         if (updated.size == _state.value.profiles.size) return false
         val newActiveId = _state.value.activeProfileId
             ?.takeIf { id -> updated.any { it.id == id } }
             ?: updated.firstOrNull()?.id
 
-        val error = if (updated.isEmpty()) {
-            encryptedPrefs?.edit()?.clear()?.commit()
-            null
+        val ok = if (updated.isEmpty()) {
+            clearPrefsLocked()
         } else {
-            persistEnvelopeLocked(updated, newActiveId)
+            persistEnvelopeLocked(updated, newActiveId) == null
         }
-        if (error != null) {
-            _state.value = _state.value.copy(storageError = error)
+        if (!ok) {
+            _state.value = _state.value.copy(storageError = StorageError.PERSISTENCE_FAILED)
             return false
         }
         _state.value = _state.value.copy(
@@ -378,8 +526,13 @@ class BirthProfilesRepository(
         return true
     }
 
+    suspend fun selectActiveProfileAsync(profileId: String): Boolean = withContext(ioDispatcher) {
+        asyncMutex.withLock { selectActiveProfile(profileId) }
+    }
+
     @Synchronized
     fun selectActiveProfile(profileId: String): Boolean {
+        if (_state.value.hasLockedEncryptedData) return false
         if (_state.value.profiles.none { it.id == profileId }) return false
         val error = persistEnvelopeLocked(_state.value.profiles, profileId)
         if (error != null) {
@@ -396,27 +549,81 @@ class BirthProfilesRepository(
 
     @Synchronized
     fun clearErrorBanner() {
+        // Keep locked-storage warnings visible until retried or explicitly reset by the user.
+        if (_state.value.hasLockedEncryptedData) return
         _state.value = _state.value.copy(storageError = null, recoveredFromCorruption = false)
     }
 
+    suspend fun clearAllProfilesAsync(): Boolean = withContext(ioDispatcher) {
+        asyncMutex.withLock { clearAllProfiles() }
+    }
+
+    /** Returns `true` strictly if durable deletion succeeded. */
     @Synchronized
-    fun clearAllProfiles() {
-        encryptedPrefs?.edit()?.clear()?.commit()
+    fun clearAllProfiles(): Boolean {
+        if (!clearPrefsLocked()) {
+            _state.value = _state.value.copy(storageError = StorageError.PERSISTENCE_FAILED)
+            return false
+        }
         _state.value = BirthProfilesState()
+        return true
+    }
+
+    /**
+     * Explicit user-authorized reset for permanently locked/corrupted encrypted storage.
+     * Refuses to execute unless `userConfirmed == true`.
+     */
+    @Synchronized
+    fun resetLockedStorage(userConfirmed: Boolean): Boolean {
+        if (!userConfirmed) return false
+        if (!clearPrefsLocked()) {
+            _state.value = _state.value.copy(storageError = StorageError.PERSISTENCE_FAILED)
+            return false
+        }
+        _state.value = BirthProfilesState(
+            storageError = null,
+            hasLockedEncryptedData = false,
+            recoveredFromCorruption = true,
+            migrationPending = false,
+        )
+        return true
+    }
+
+    suspend fun resetLockedStorageAsync(userConfirmed: Boolean): Boolean = withContext(ioDispatcher) {
+        asyncMutex.withLock { resetLockedStorage(userConfirmed) }
     }
 
     /** Unlinks deleted family profile references without deleting birth profile records. */
     @Synchronized
-    fun unlinkFamilyProfile(familyProfileId: String) {
+    fun unlinkFamilyProfile(familyProfileId: String): Boolean {
+        if (_state.value.hasLockedEncryptedData) {
+            _state.value = _state.value.copy(storageError = StorageError.STORAGE_LOCKED_PROTECTED)
+            return false
+        }
         val affected = _state.value.profiles.any { it.linkedFamilyProfileId == familyProfileId }
-        if (!affected) return
+        if (!affected) return true
         val updated = _state.value.profiles.map { p ->
             if (p.linkedFamilyProfileId == familyProfileId) {
                 p.copy(linkedFamilyProfileId = null, updatedAtMs = nowMsProvider())
             } else p
         }
-        persistEnvelopeLocked(updated, _state.value.activeProfileId)
-        _state.value = _state.value.copy(profiles = updated)
+        val error = persistEnvelopeLocked(updated, _state.value.activeProfileId)
+        if (error != null) {
+            _state.value = _state.value.copy(storageError = error)
+            return false
+        }
+        _state.value = _state.value.copy(profiles = updated, storageError = null)
+        return true
+    }
+
+    suspend fun unlinkFamilyProfileAsync(familyProfileId: String): Boolean = withContext(ioDispatcher) {
+        asyncMutex.withLock { unlinkFamilyProfile(familyProfileId) }
+    }
+
+    /** Synchronizes in-memory state after an external verified wipe (e.g., account deletion). */
+    @Synchronized
+    fun notifyExternalWipeCompleted() {
+        _state.value = BirthProfilesState()
     }
 
     companion object {
@@ -430,7 +637,8 @@ class BirthProfilesRepository(
         fun create(context: Context): BirthProfilesRepository =
             BirthProfilesRepository(
                 encryptedPrefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
-                cipher = AndroidKeystoreSessionCipher(KEYSTORE_ALIAS),
+                profileCipher = AndroidKeystoreBirthProfileCipher(KEYSTORE_ALIAS),
+                autoLoad = false,
             )
     }
 }

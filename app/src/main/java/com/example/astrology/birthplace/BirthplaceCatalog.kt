@@ -11,18 +11,19 @@ import java.text.Normalizer
  * - Total: 47 verified entries. Does NOT claim nationwide village-level coverage.
  *
  * Sources & licensing:
- * - City/town coordinates align with existing verified Shubhodayam WGS-84 locality reference
- *   (GeoNames / Wikipedia / OpenStreetMap Nominatim city-centroid facts).
- * - Geographic coordinate facts are non-copyrightable / derived from public domain & CC BY 4.0
- *   reference datasets (GeoNames attribution retained; no paid geocoding API used).
+ * - Coordinates are WGS-84 city/town reference centroids aligned with existing
+ *   Shubhodayam `CityData.kt` locality entries and public GeoNames / Wikipedia
+ *   locality reference facts. No guaranteed kilometre-level radius is claimed
+ *   because city boundaries and birth hospital locations vary widely.
+ * - Geographic coordinate facts are redistributed with GeoNames CC BY 4.0 attribution.
  */
 object BirthplaceCatalog {
-    const val CATALOG_VERSION = "1.0.0-ap-ts-in"
+    const val CATALOG_VERSION = "1.1.0-ap-ts-in"
     const val LAST_VERIFIED_DATE = "2026-12-24"
-    const val DEFAULT_SOURCE_REF = "GeoNames / Wikipedia WGS-84 city centroid reference (v1.0.0)"
+    const val DEFAULT_SOURCE_REF = "GeoNames / Wikipedia WGS-84 reference centroid (aligned with CityData.kt; v1.1.0)"
     const val DEFAULT_LICENSE_INFO = "CC BY 4.0 (GeoNames attribution) / public-domain factual coordinates"
-    const val COVERAGE_NOTE_EN = "Covers 47 verified AP, Telangana & major Indian cities/towns (city-centroid, ~2–5 km). Village-level coverage is not included; use Manual Entry for unlisted places."
-    const val COVERAGE_NOTE_TE = "ఆంధ్రప్రదేశ్, తెలంగాణ మరియు ప్రధాన భారత నగరాల 47 ధృవీకరించబడిన కేంద్రాలు మాత్రమే (సుమారు 2–5 కి.మీ.). జాబితాలో లేని గ్రామాలకు మాన్యువల్ నమోదు ఉపయోగించండి."
+    const val COVERAGE_NOTE_EN = "Covers 47 AP, Telangana & major Indian city/town centroids (no guaranteed km radius or village-level coverage). Use Manual Entry for unlisted places."
+    const val COVERAGE_NOTE_TE = "ఆంధ్రప్రదేశ్, తెలంగాణ మరియు ప్రధాన భారత నగరాల 47 కేంద్రాల వివరాలు మాత్రమే (గ్రామ స్థాయి కవరేజీ లేదు). జాబితాలో లేని ప్రాంతాలకు మాన్యువల్ నమోదు ఉపయోగించండి."
 
     val entries: List<BirthplaceEntry> = listOf(
         // ==================== Andhra Pradesh (22 verified entries) ====================

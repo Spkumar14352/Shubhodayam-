@@ -1,0 +1,1398 @@
+{
+  "schemaVersion": 1,
+  "source": "NASA JPL Horizons System API (DE441, CENTER=500@399, QUANTITIES=31, APPARENT=AIRLESS)",
+  "fetchedAtUtc": "2026-12-24T11:23:21Z",
+  "fixtureCount": 28,
+  "bodyCountPerFixture": 7,
+  "spicaReference": {
+    "star": "Spica (alpha Virginis / Chitra)",
+    "catalogSource": "Hipparcos / IAU J2000.0 (ICRS, RA 13h25m11.579s, Dec -11d09m40.75s; proper motion negligible at J2000.0)",
+    "spicaEclipticLonJ2000Deg": 203.841356,
+    "exactOppositeSpicaAyanamsaJ2000Deg": 23.841356,
+    "shubhodayamMeanLahiriJ2000Deg": 23.857092,
+    "deltaMeanMinusExactSpicaArcsec": 56.649,
+    "note": "Mean Lahiri IAU 1976 polynomial omits short-period nutation (up to ~17 arcsec) and differs from pure Spica-180 by a small constant convention offset defined by the Calendar Reform Committee / IAE."
+  },
+  "limitations": [
+    "Horizons DE441 validates geocentric tropical longitudes and retrograde flags for Sun through Saturn.",
+    "Horizons does NOT provide Vedic Lahiri Ayanamsa, Whole-Sign House interpretations, or Ascendant astrology tables.",
+    "Printed Indian Astronomical Ephemeris (IAE) cross-check for Lahiri Ayanamsa and independent Ascendant table cross-check remain pending."
+  ],
+  "fixtures": [
+    {
+      "id": "ref_01_ongole_1995",
+      "label": "Ongole AP morning 1995",
+      "category": "ap_ts",
+      "utc": "1995-05-14T03:00:00Z",
+      "lat": 15.5057,
+      "lon": 80.0499,
+      "tz": "Asia/Kolkata",
+      "localDate": "1995-05-14",
+      "localTime": "08:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 52.873408,
+          "speedDegPerDay": 0.964567,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 222.435441,
+          "speedDegPerDay": 14.962102,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 74.1641,
+          "speedDegPerDay": 0.814224,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 26.548833,
+          "speedDegPerDay": 1.211256,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 145.053209,
+          "speedDegPerDay": 0.404323,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 252.758124,
+          "speedDegPerDay": -0.112202,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 352.499692,
+          "speedDegPerDay": 0.080134,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_02_vijayawada_1988",
+      "label": "Vijayawada AP evening 1988",
+      "category": "ap_ts",
+      "utc": "1988-11-08T13:15:00Z",
+      "lat": 16.5062,
+      "lon": 80.648,
+      "tz": "Asia/Kolkata",
+      "localDate": "1988-11-08",
+      "localTime": "18:45",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 226.357415,
+          "speedDegPerDay": 1.004782,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 214.357664,
+          "speedDegPerDay": 12.376337,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 213.042302,
+          "speedDegPerDay": 1.587674,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 191.602571,
+          "speedDegPerDay": 1.217578,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 0.700972,
+          "speedDegPerDay": 0.142978,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 62.98527,
+          "speedDegPerDay": -0.125947,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 269.623229,
+          "speedDegPerDay": 0.096396,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_03_hyderabad_2000",
+      "label": "Hyderabad TS J2000 dusk",
+      "category": "ap_ts",
+      "utc": "2000-01-01T12:00:00Z",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "tz": "Asia/Kolkata",
+      "localDate": "2000-01-01",
+      "localTime": "17:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 280.368909,
+          "speedDegPerDay": 1.019436,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 223.323786,
+          "speedDegPerDay": 12.018259,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 271.88927,
+          "speedDegPerDay": 1.556366,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 241.565779,
+          "speedDegPerDay": 1.209065,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 327.963292,
+          "speedDegPerDay": 0.775675,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 25.253069,
+          "speedDegPerDay": 0.040831,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 40.395637,
+          "speedDegPerDay": -0.019908,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_04_tirupati_2025",
+      "label": "Tirupati AP sunrise 2025",
+      "category": "ap_ts",
+      "utc": "2025-03-30T00:45:00Z",
+      "lat": 13.6288,
+      "lon": 79.4192,
+      "tz": "Asia/Kolkata",
+      "localDate": "2025-03-30",
+      "localTime": "06:15",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 9.569452,
+          "speedDegPerDay": 0.98856,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 17.687419,
+          "speedDegPerDay": 15.144077,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 0.047043,
+          "speedDegPerDay": -0.729425,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 358.509213,
+          "speedDegPerDay": -0.525444,
+          "isRetrograde": true
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 112.969044,
+          "speedDegPerDay": 0.314743,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 75.676758,
+          "speedDegPerDay": 0.150994,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 354.252578,
+          "speedDegPerDay": 0.120665,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_05_visakhapatnam_1978",
+      "label": "Visakhapatnam AP night 1978",
+      "category": "ap_ts",
+      "utc": "1978-08-22T18:10:00Z",
+      "lat": 17.6868,
+      "lon": 83.2185,
+      "tz": "Asia/Kolkata",
+      "localDate": "1978-08-22",
+      "localTime": "23:40",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 149.286156,
+          "speedDegPerDay": 0.96341,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 26.726739,
+          "speedDegPerDay": 13.301592,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 142.46475,
+          "speedDegPerDay": -0.663254,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 195.221612,
+          "speedDegPerDay": 1.005547,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 191.565321,
+          "speedDegPerDay": 0.63972,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 117.291667,
+          "speedDegPerDay": 0.205872,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 153.360587,
+          "speedDegPerDay": 0.126574,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_06_nellore_2012",
+      "label": "Nellore AP midnight edge 2012",
+      "category": "ap_ts",
+      "utc": "2012-12-21T18:30:00Z",
+      "lat": 14.4426,
+      "lon": 79.9865,
+      "tz": "Asia/Kolkata",
+      "localDate": "2012-12-22",
+      "localTime": "00:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 270.310005,
+          "speedDegPerDay": 1.018339,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 17.965094,
+          "speedDegPerDay": 12.182489,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 255.149634,
+          "speedDegPerDay": 1.482072,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 246.967122,
+          "speedDegPerDay": 1.249752,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 296.665808,
+          "speedDegPerDay": 0.781126,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 68.864762,
+          "speedDegPerDay": -0.117802,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 218.688387,
+          "speedDegPerDay": 0.089544,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_07_chennai_1965",
+      "label": "Chennai IN 1965",
+      "category": "india",
+      "utc": "1965-02-10T04:20:00Z",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "tz": "Asia/Kolkata",
+      "localDate": "1965-02-10",
+      "localTime": "09:50",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 321.228781,
+          "speedDegPerDay": 1.011751,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 61.581911,
+          "speedDegPerDay": 13.921008,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 310.910159,
+          "speedDegPerDay": 1.647888,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 306.077405,
+          "speedDegPerDay": 1.25022,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 177.079697,
+          "speedDegPerDay": -0.159154,
+          "isRetrograde": true
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 47.678493,
+          "speedDegPerDay": 0.099058,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 335.625802,
+          "speedDegPerDay": 0.119501,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_08_mumbai_2005",
+      "label": "Mumbai IN monsoon 2005",
+      "category": "india",
+      "utc": "2005-07-26T09:00:00Z",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "tz": "Asia/Kolkata",
+      "localDate": "2005-07-26",
+      "localTime": "14:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 123.47395,
+          "speedDegPerDay": 0.955253,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 11.457368,
+          "speedDegPerDay": 13.815425,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 140.03094,
+          "speedDegPerDay": -0.27131,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 154.007686,
+          "speedDegPerDay": 1.201646,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 28.916697,
+          "speedDegPerDay": 0.591667,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 192.536711,
+          "speedDegPerDay": 0.132017,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 121.272382,
+          "speedDegPerDay": 0.129178,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_09_delhi_2018",
+      "label": "New Delhi IN winter 2018",
+      "category": "india",
+      "utc": "2018-01-15T01:30:00Z",
+      "lat": 28.6139,
+      "lon": 77.209,
+      "tz": "Asia/Kolkata",
+      "localDate": "2018-01-15",
+      "localTime": "07:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 294.837203,
+          "speedDegPerDay": 1.018896,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 272.852932,
+          "speedDegPerDay": 11.81281,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 275.258334,
+          "speedDegPerDay": 1.398718,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 296.215394,
+          "speedDegPerDay": 1.257722,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 232.913726,
+          "speedDegPerDay": 0.619865,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 229.13695,
+          "speedDegPerDay": 0.143357,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 273.009519,
+          "speedDegPerDay": 0.112558,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_10_bengaluru_2023",
+      "label": "Bengaluru IN approx \u00b130m",
+      "category": "approximate",
+      "utc": "2023-09-19T05:30:00Z",
+      "lat": 12.9716,
+      "lon": 77.5946,
+      "tz": "Asia/Kolkata",
+      "localDate": "2023-09-19",
+      "localTime": "11:00",
+      "accuracy": "APPROXIMATE",
+      "uncertaintyMinutes": 30,
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 176.035881,
+          "speedDegPerDay": 0.976483,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 222.719078,
+          "speedDegPerDay": 12.557628,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 158.900416,
+          "speedDegPerDay": 0.53035,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 136.237829,
+          "speedDegPerDay": 0.494947,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 194.712866,
+          "speedDegPerDay": 0.657566,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 45.222877,
+          "speedDegPerDay": -0.048857,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 332.179186,
+          "speedDegPerDay": -0.065645,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_11_kolkata_1970",
+      "label": "Kolkata IN 1970",
+      "category": "india",
+      "utc": "1970-10-02T00:00:00Z",
+      "lat": 22.5726,
+      "lon": 88.3639,
+      "tz": "Asia/Kolkata",
+      "localDate": "1970-10-02",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 188.38544,
+          "speedDegPerDay": 0.984101,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 204.030496,
+          "speedDegPerDay": 12.323714,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 171.215766,
+          "speedDegPerDay": 1.346395,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 229.308955,
+          "speedDegPerDay": 0.575189,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 168.287335,
+          "speedDegPerDay": 0.634769,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 218.261813,
+          "speedDegPerDay": 0.20351,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 51.966093,
+          "speedDegPerDay": -0.046817,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_12_london_winter_2020",
+      "label": "London UK winter GMT 2020",
+      "category": "international",
+      "utc": "2020-01-20T09:15:00Z",
+      "lat": 51.5072,
+      "lon": -0.1276,
+      "tz": "Europe/London",
+      "localDate": "2020-01-20",
+      "localTime": "09:15",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 299.759807,
+          "speedDegPerDay": 1.018229,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 245.924363,
+          "speedDegPerDay": 13.400914,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 306.123714,
+          "speedDegPerDay": 1.706837,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 337.997837,
+          "speedDegPerDay": 1.206463,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 251.484386,
+          "speedDegPerDay": 0.679284,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 281.097019,
+          "speedDegPerDay": 0.224954,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 293.685049,
+          "speedDegPerDay": 0.118162,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_13_london_summer_2022",
+      "label": "London UK summer BST 2022",
+      "category": "dst",
+      "utc": "2022-06-21T11:00:00Z",
+      "lat": 51.5072,
+      "lon": -0.1276,
+      "tz": "Europe/London",
+      "localDate": "2022-06-21",
+      "localTime": "12:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 90.070329,
+          "speedDegPerDay": 0.95425,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 4.043604,
+          "speedDegPerDay": 13.07551,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 67.760713,
+          "speedDegPerDay": 1.231762,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 58.13775,
+          "speedDegPerDay": 1.188974,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 20.187606,
+          "speedDegPerDay": 0.720766,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 6.529755,
+          "speedDegPerDay": 0.112188,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 325.032533,
+          "speedDegPerDay": -0.026419,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_14_nyc_dst_fallback_edt",
+      "label": "New York US DST fall-back EDT",
+      "category": "dst_ambiguity",
+      "utc": "2024-11-03T05:30:00Z",
+      "lat": 40.7128,
+      "lon": -74.006,
+      "tz": "America/New_York",
+      "localDate": "2024-11-03",
+      "localTime": "01:30",
+      "accuracy": "EXACT",
+      "explicitOffsetSeconds": -14400,
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 221.288234,
+          "speedDegPerDay": 1.001918,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 240.08978,
+          "speedDegPerDay": 12.212297,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 240.59062,
+          "speedDegPerDay": 1.38571,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 259.781423,
+          "speedDegPerDay": 1.20012,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 119.674153,
+          "speedDegPerDay": 0.348394,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 80.310853,
+          "speedDegPerDay": -0.080681,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 342.826215,
+          "speedDegPerDay": -0.02142,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_15_nyc_dst_fallback_est",
+      "label": "New York US DST fall-back EST",
+      "category": "dst_ambiguity",
+      "utc": "2024-11-03T06:30:00Z",
+      "lat": 40.7128,
+      "lon": -74.006,
+      "tz": "America/New_York",
+      "localDate": "2024-11-03",
+      "localTime": "01:30",
+      "accuracy": "EXACT",
+      "explicitOffsetSeconds": -18000,
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 221.32998,
+          "speedDegPerDay": 1.001938,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 240.598626,
+          "speedDegPerDay": 12.218976,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 240.648358,
+          "speedDegPerDay": 1.385124,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 259.831428,
+          "speedDegPerDay": 1.200094,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 119.68867,
+          "speedDegPerDay": 0.348089,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 80.307491,
+          "speedDegPerDay": -0.080798,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 342.825323,
+          "speedDegPerDay": -0.021346,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_16_sydney_south_2015",
+      "label": "Sydney AU southern hemisphere",
+      "category": "southern_hemisphere",
+      "utc": "2015-03-21T02:00:00Z",
+      "lat": -33.8688,
+      "lon": 151.2093,
+      "tz": "Australia/Sydney",
+      "localDate": "2015-03-21",
+      "localTime": "13:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 0.134475,
+          "speedDegPerDay": 0.99389,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 9.774678,
+          "speedDegPerDay": 15.038993,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 342.428441,
+          "speedDegPerDay": 1.6521,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 34.406443,
+          "speedDegPerDay": 1.202861,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 22.096011,
+          "speedDegPerDay": 0.749726,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 133.135346,
+          "speedDegPerDay": -0.058121,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 244.89455,
+          "speedDegPerDay": -0.010987,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_17_auckland_south_2019",
+      "label": "Auckland NZ southern hemisphere",
+      "category": "southern_hemisphere",
+      "utc": "2019-12-25T20:00:00Z",
+      "lat": -36.8509,
+      "lon": 174.7645,
+      "tz": "Pacific/Auckland",
+      "localDate": "2019-12-26",
+      "localTime": "09:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 273.722777,
+          "speedDegPerDay": 1.019333,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 269.029991,
+          "speedDegPerDay": 13.281883,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 264.759152,
+          "speedDegPerDay": 1.547654,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 306.83787,
+          "speedDegPerDay": 1.229712,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 234.243835,
+          "speedDegPerDay": 0.670522,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 275.248789,
+          "speedDegPerDay": 0.230527,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 290.67883,
+          "speedDegPerDay": 0.115154,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_18_tromso_arctic_2024",
+      "label": "Tromso NO high latitude 69.65N",
+      "category": "high_latitude",
+      "utc": "2024-06-21T22:00:00Z",
+      "lat": 69.6492,
+      "lon": 18.9553,
+      "tz": "Europe/Oslo",
+      "localDate": "2024-06-22",
+      "localTime": "00:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 90.999597,
+          "speedDegPerDay": 0.953832,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 269.355877,
+          "speedDegPerDay": 13.538882,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 99.693065,
+          "speedDegPerDay": 2.08253,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 95.715688,
+          "speedDegPerDay": 1.228474,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 39.375421,
+          "speedDegPerDay": 0.730073,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 66.215586,
+          "speedDegPerDay": 0.223694,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 349.376162,
+          "speedDegPerDay": 0.013111,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_19_singapore_equator_2021",
+      "label": "Singapore near equator",
+      "category": "equatorial",
+      "utc": "2021-09-22T12:00:00Z",
+      "lat": 1.3521,
+      "lon": 103.8198,
+      "tz": "Asia/Singapore",
+      "localDate": "2021-09-22",
+      "localTime": "20:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 179.700404,
+          "speedDegPerDay": 0.97795,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 17.308814,
+          "speedDegPerDay": 12.486842,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 204.339808,
+          "speedDegPerDay": 0.454944,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 223.301082,
+          "speedDegPerDay": 1.131871,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 184.852608,
+          "speedDegPerDay": 0.649654,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 323.410649,
+          "speedDegPerDay": -0.081199,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 307.164778,
+          "speedDegPerDay": -0.030158,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_20_leap_day_2024",
+      "label": "Leap day 2024-02-29 Ongole",
+      "category": "leap_year",
+      "utc": "2024-02-29T06:30:00Z",
+      "lat": 15.5057,
+      "lon": 80.0499,
+      "tz": "Asia/Kolkata",
+      "localDate": "2024-02-29",
+      "localTime": "12:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 340.157566,
+          "speedDegPerDay": 1.003906,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 211.674394,
+          "speedDegPerDay": 12.01824,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 340.948547,
+          "speedDegPerDay": 1.882214,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 315.590456,
+          "speedDegPerDay": 1.237764,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 312.352584,
+          "speedDegPerDay": 0.774125,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 41.190269,
+          "speedDegPerDay": 0.169267,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 339.824111,
+          "speedDegPerDay": 0.12211,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_21_india_wartime_1943",
+      "label": "India War Time 1943 (UTC+06:30)",
+      "category": "historical_tz",
+      "utc": "1943-07-01T05:30:00Z",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "tz": "Asia/Kolkata",
+      "localDate": "1943-07-01",
+      "localTime": "12:00",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 98.516708,
+          "speedDegPerDay": 0.95383,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 84.095718,
+          "speedDegPerDay": 12.124346,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 80.599639,
+          "speedDegPerDay": 1.697338,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 143.894991,
+          "speedDegPerDay": 0.931363,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 25.292065,
+          "speedDegPerDay": 0.704849,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 120.068929,
+          "speedDegPerDay": 0.213727,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 79.027893,
+          "speedDegPerDay": 0.125218,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_22_pre_ist_1900",
+      "label": "Pre-IST colonial India 1900",
+      "category": "historical_tz",
+      "utc": "1900-06-15T06:00:00Z",
+      "lat": 22.5726,
+      "lon": 88.3639,
+      "tz": "Asia/Kolkata",
+      "localDate": "1900-06-15",
+      "localTime": "11:53",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 83.652116,
+          "speedDegPerDay": 0.954478,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 290.31114,
+          "speedDegPerDay": 13.91411,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 101.185032,
+          "speedDegPerDay": 1.795896,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 113.946521,
+          "speedDegPerDay": 0.063588,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 51.289406,
+          "speedDegPerDay": 0.723528,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 243.740368,
+          "speedDegPerDay": -0.113071,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 272.367305,
+          "speedDegPerDay": -0.072228,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_23_vernal_equinox_wrap",
+      "label": "Vernal equinox 0\u00b0/360\u00b0 wraparound",
+      "category": "wraparound",
+      "utc": "2025-03-20T09:01:00Z",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "tz": "Asia/Kolkata",
+      "localDate": "2025-03-20",
+      "localTime": "14:31",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 359.999654,
+          "speedDegPerDay": 0.993499,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 246.35286,
+          "speedDegPerDay": 12.016829,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 7.890756,
+          "speedDegPerDay": -0.628169,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 4.324534,
+          "speedDegPerDay": -0.617782,
+          "isRetrograde": true
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 110.249537,
+          "speedDegPerDay": 0.246622,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 74.318376,
+          "speedDegPerDay": 0.129991,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 353.07501,
+          "speedDegPerDay": 0.122921,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_24_mars_retro_2025",
+      "label": "Mars retrograde Jan 2025",
+      "category": "retrograde",
+      "utc": "2025-01-16T00:00:00Z",
+      "lat": 15.5057,
+      "lon": 80.0499,
+      "tz": "Asia/Kolkata",
+      "localDate": "2025-01-16",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 296.098059,
+          "speedDegPerDay": 1.01807,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 141.133164,
+          "speedDegPerDay": 12.800882,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 281.076025,
+          "speedDegPerDay": 1.503408,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 343.146892,
+          "speedDegPerDay": 0.975259,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 116.254215,
+          "speedDegPerDay": -0.399874,
+          "isRetrograde": true
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 71.916642,
+          "speedDegPerDay": -0.064723,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 345.799217,
+          "speedDegPerDay": 0.093715,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_25_mercury_retro_2024",
+      "label": "Mercury retrograde Aug 2024",
+      "category": "retrograde",
+      "utc": "2024-08-15T00:00:00Z",
+      "lat": 16.5062,
+      "lon": 80.648,
+      "tz": "Asia/Kolkata",
+      "localDate": "2024-08-15",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 142.669827,
+          "speedDegPerDay": 0.960564,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 260.163492,
+          "speedDegPerDay": 13.067986,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 150.008353,
+          "speedDegPerDay": -0.778222,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 162.15502,
+          "speedDegPerDay": 1.227019,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 76.908834,
+          "speedDegPerDay": 0.650198,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 76.729914,
+          "speedDegPerDay": 0.153245,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 347.787455,
+          "speedDegPerDay": -0.065167,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_26_saturn_retro_2024",
+      "label": "Saturn retrograde Sep 2024",
+      "category": "retrograde",
+      "utc": "2024-09-08T00:00:00Z",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "tz": "Asia/Kolkata",
+      "localDate": "2024-09-08",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 165.841849,
+          "speedDegPerDay": 0.971074,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 219.227421,
+          "speedDegPerDay": 11.892526,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 148.265512,
+          "speedDegPerDay": 1.291248,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 191.557092,
+          "speedDegPerDay": 1.22292,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 91.907636,
+          "speedDegPerDay": 0.596386,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 79.766861,
+          "speedDegPerDay": 0.096751,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 346.042096,
+          "speedDegPerDay": -0.076682,
+          "isRetrograde": true
+        }
+      }
+    },
+    {
+      "id": "ref_27_jupiter_retro_2024",
+      "label": "Jupiter retrograde Dec 2024",
+      "category": "retrograde",
+      "utc": "2024-12-07T00:00:00Z",
+      "lat": 13.6288,
+      "lon": 79.4192,
+      "tz": "Asia/Kolkata",
+      "localDate": "2024-12-07",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 255.368769,
+          "speedDegPerDay": 1.015505,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 324.42215,
+          "speedDegPerDay": 13.602797,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 253.205058,
+          "speedDegPerDay": -1.36278,
+          "isRetrograde": true
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 299.700147,
+          "speedDegPerDay": 1.156735,
+          "isRetrograde": false
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 126.17105,
+          "speedDegPerDay": -0.000528,
+          "isRetrograde": true
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 76.375154,
+          "speedDegPerDay": -0.13638,
+          "isRetrograde": true
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 343.094923,
+          "speedDegPerDay": 0.037409,
+          "isRetrograde": false
+        }
+      }
+    },
+    {
+      "id": "ref_28_venus_retro_2025",
+      "label": "Venus retrograde Mar 2025",
+      "category": "retrograde",
+      "utc": "2025-03-15T00:00:00Z",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "tz": "Asia/Kolkata",
+      "localDate": "2025-03-15",
+      "localTime": "05:30",
+      "accuracy": "EXACT",
+      "bodies": {
+        "SUN": {
+          "tropicalLongitudeDeg": 354.651767,
+          "speedDegPerDay": 0.996185,
+          "isRetrograde": false
+        },
+        "MOON": {
+          "tropicalLongitudeDeg": 182.509739,
+          "speedDegPerDay": 11.985864,
+          "isRetrograde": false
+        },
+        "MERCURY": {
+          "tropicalLongitudeDeg": 9.583259,
+          "speedDegPerDay": 0.037176,
+          "isRetrograde": false
+        },
+        "VENUS": {
+          "tropicalLongitudeDeg": 7.395562,
+          "speedDegPerDay": -0.508181,
+          "isRetrograde": true
+        },
+        "MARS": {
+          "tropicalLongitudeDeg": 109.041599,
+          "speedDegPerDay": 0.202286,
+          "isRetrograde": false
+        },
+        "JUPITER": {
+          "tropicalLongitudeDeg": 73.654284,
+          "speedDegPerDay": 0.117043,
+          "isRetrograde": false
+        },
+        "SATURN": {
+          "tropicalLongitudeDeg": 352.412805,
+          "speedDegPerDay": 0.12337,
+          "isRetrograde": false
+        }
+      }
+    }
+  ]
+}

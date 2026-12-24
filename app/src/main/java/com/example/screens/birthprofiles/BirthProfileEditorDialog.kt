@@ -71,6 +71,7 @@ fun BirthProfileEditorDialog(
     existingProfile: BirthProfile?,
     familyProfiles: List<FamilyProfile>,
     validator: BirthChartReadinessValidator = remember { BirthChartReadinessValidator() },
+    isSaving: Boolean = false,
     onSave: (BirthProfile) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -452,12 +453,13 @@ fun BirthProfileEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
                 Text(if (isTe) "రద్దు" else "Cancel")
             }
         },
         confirmButton = {
             Button(
+                enabled = !isSaving,
                 onClick = {
                     val cleanName = displayName.trim()
                     val date = birthDate
@@ -502,7 +504,14 @@ fun BirthProfileEditorDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.testTag("birth_profile_save_btn"),
             ) {
-                Text(if (isTe) "సేవ్ చేయండి" else "Save Profile")
+                Text(
+                    when {
+                        isSaving && isTe -> "సేవ్ అవుతోంది..."
+                        isSaving -> "Saving..."
+                        isTe -> "సేవ్ చేయండి"
+                        else -> "Save Profile"
+                    },
+                )
             }
         },
     )

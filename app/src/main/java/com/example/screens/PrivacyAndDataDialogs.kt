@@ -375,11 +375,20 @@ fun DeleteAccountAndDataDialog(
 
                 OutlinedButton(
                     onClick = {
-                        AccountDeletionRepository.clearAllLocalData(context)
-                        val msg = if (isTelugu) "స్థానిక డేటా మరియు టోకెన్‌లు తొలగించబడ్డాయి."
-                        else "Local device data and session tokens cleared."
-                        onDataClearedMessage(msg)
-                        onDismiss()
+                        val cleanup = AccountDeletionRepository.clearAllLocalData(context)
+                        if (cleanup.isComplete) {
+                            val msg = if (isTelugu) "స్థానిక డేటా మరియు టోకెన్‌లు తొలగించబడ్డాయి."
+                            else "Local device data and session tokens cleared."
+                            onDataClearedMessage(msg)
+                            onDismiss()
+                        } else {
+                            isErrorStatus = true
+                            statusMessage = if (isTelugu) {
+                                "స్థానిక డేటా తొలగింపు పూర్తి కాలేదు (${cleanup.failedPrefs.size} ఫైల్స్ / కీస్టోర్: ${if (cleanup.keystoreKeyDeleted) "సరే" else "విఫలం"}). దయచేసి మళ్లీ ప్రయత్నించండి."
+                            } else {
+                                "Local cleanup was incomplete (${cleanup.failedPrefs.size} store(s) failed; keystore cleared=${cleanup.keystoreKeyDeleted}). Please retry."
+                            }
+                        }
                     },
                     enabled = !isWorking,
                     modifier = Modifier
@@ -427,11 +436,22 @@ fun DeleteAccountAndDataDialog(
                         isErrorStatus = false
                         when (val result = repo.deleteAccountAndServerData(confirmed = true)) {
                             is AccountDeletionResult.Success -> {
-                                if (alsoClearLocal) AccountDeletionRepository.clearAllLocalData(context)
-                                val msg = if (isTelugu) "ఖాతా మరియు డేటా తొలగించబడ్డాయి."
-                                else "Account and associated data deleted."
+                                val cleanup = if (alsoClearLocal) AccountDeletionRepository.clearAllLocalData(context) else null
+                                val msg = when {
+                                    cleanup != null && !cleanup.isComplete -> {
+                                        if (isTelugu) "ఖాతా తొలగించబడింది, కానీ స్థానిక డేటా తొలగింపు పూర్తి కాలేదు. 'స్థానిక డేటా మాత్రమే తొలగించండి'తో మళ్లీ ప్రయత్నించండి."
+                                        else "Server account deleted, but local device cleanup was incomplete. Please retry Clear Local Data Only."
+                                    }
+                                    isTelugu -> "ఖాతా మరియు డేటా తొలగించబడ్డాయి."
+                                    else -> "Account and associated data deleted."
+                                }
                                 onDataClearedMessage(msg)
-                                onDismiss()
+                                if (cleanup == null || cleanup.isComplete) {
+                                    onDismiss()
+                                } else {
+                                    isErrorStatus = true
+                                    statusMessage = msg
+                                }
                             }
                             is AccountDeletionResult.PartialFailure -> {
                                 isErrorStatus = true

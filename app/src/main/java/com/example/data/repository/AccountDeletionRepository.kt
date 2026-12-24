@@ -224,8 +224,15 @@ class AccountDeletionRepository(
             BackendConfigValidator.createNoRedirectClient(connectTimeoutSec = 10L, readTimeoutSec = 20L)
         }
 
-        /** Clears all local on-device preference & feature storage files cleanly. */
-        fun clearAllLocalData(context: Context) {
+        data class LocalDataCleanupResult(
+            val failedPrefs: List<String> = emptyList(),
+            val keystoreKeyDeleted: Boolean = true,
+        ) {
+            val isComplete: Boolean get() = failedPrefs.isEmpty() && keystoreKeyDeleted
+        }
+
+        /** Clears all local on-device preference & feature storage files cleanly, checking every commit(). */
+        fun clearAllLocalData(context: Context): LocalDataCleanupResult {
             val appCtx = context.applicationContext
             val prefFiles = listOf(
                 "shubhodaya_user_prefs",
@@ -240,18 +247,36 @@ class AccountDeletionRepository(
                 "shubhodaya_ai_reports",
                 "shubhodaya_cricket_cache"
             )
+            val failedPrefs = mutableListOf<String>()
             prefFiles.forEach { name ->
-                runCatching { appCtx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit() }
+                val ok = try {
+                    appCtx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+                } catch (_: Exception) {
+                    false
+                }
+                if (!ok) failedPrefs.add(name)
             }
             // Remove the dedicated Android Keystore key used for birth profiles so wiped data is unrecoverable.
-            runCatching {
+            val keystoreDeleted = try {
                 val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
                 if (ks.containsAlias(com.example.astrology.birthprofile.BirthProfilesRepository.KEYSTORE_ALIAS)) {
                     ks.deleteEntry(com.example.astrology.birthprofile.BirthProfilesRepository.KEYSTORE_ALIAS)
                 }
+                true
+            } catch (_: Exception) {
+                false
             }
             SupabaseSessionProvider.defaultClearSession()
-            localDataClearedListeners.forEach { listener -> runCatching { listener() } }
+            val result = LocalDataCleanupResult(
+                failedPrefs = failedPrefs,
+                keystoreKeyDeleted = keystoreDeleted,
+            )
+            if (result.isComplete) {
+                localDataClearedListeners.forEach { listener -> runCatching { listener() } }
+            } else {
+                runCatching { Log.w(TAG, "Incomplete local cleanup: ${failedPrefs.size} pref(s) failed, keystoreDeleted=$keystoreDeleted") }
+            }
+            return result
         }
 
         private val localDataClearedListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()

@@ -13,18 +13,18 @@ enum class CoordinatePrecision(
     val isApproximateCentroid: Boolean,
 ) {
     CITY_CENTROID(
-        labelEn = "Approximate city centroid (~2–5 km)",
-        labelTe = "సుమారు నగర కేంద్రం (~2–5 కి.మీ.)",
+        labelEn = "Verified city centroid (not street-level)",
+        labelTe = "ధృవీకరించబడిన నగర కేంద్రం (వీధి స్థాయి కాదు)",
         isApproximateCentroid = true,
     ),
     TOWN_CENTROID(
-        labelEn = "Approximate town centroid (~2–5 km)",
-        labelTe = "సుమారు పట్టణ కేంద్రం (~2–5 కి.మీ.)",
+        labelEn = "Approximate town centroid (not street-level)",
+        labelTe = "సుమారు పట్టణ కేంద్రం (వీధి స్థాయి కాదు)",
         isApproximateCentroid = true,
     ),
     MANUAL_USER_ENTRY(
-        labelEn = "User-entered coordinates (unverified)",
-        labelTe = "వినియోగదారు నమోదు చేసిన అక్షాంశ/రేఖాంశాలు (ధృవీకరించబడలేదు)",
+        labelEn = "Unverified user-entered coordinates",
+        labelTe = "ధృవీకరించబడని వినియోగదారు నమోదు చేసిన అక్షాంశ/రేఖాంశాలు",
         isApproximateCentroid = false,
     );
 

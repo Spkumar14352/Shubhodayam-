@@ -88,9 +88,12 @@ fun BirthProfilesScreen(
     familyProfiles: List<FamilyProfile>,
     onBack: () -> Unit,
     onSelectActive: (String) -> Unit,
-    onSaveProfile: (BirthProfile) -> SaveBirthProfileResult,
-    onDeleteProfile: (String) -> Unit,
-    onClearAllProfiles: () -> Unit,
+    onSaveProfile: (BirthProfile, (SaveBirthProfileResult) -> Unit) -> Unit,
+    onDeleteProfile: (String, (Boolean) -> Unit) -> Unit,
+    onClearAllProfiles: ((Boolean) -> Unit) -> Unit,
+    onRetryLoad: () -> Unit = {},
+    onResetLockedStorage: (Boolean, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) },
+    onViewKundali: (String) -> Unit = {},
     onDismissErrorBanner: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -104,6 +107,7 @@ fun BirthProfilesScreen(
     var editingProfile by remember { mutableStateOf<BirthProfile?>(null) }
     var pendingDelete by remember { mutableStateOf<BirthProfile?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
+    var showResetLockedConfirm by remember { mutableStateOf(false) }
 
     val filteredProfiles = remember(state.profiles, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -123,22 +127,24 @@ fun BirthProfilesScreen(
             .testTag("birth_profiles_screen"),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    editingProfile = null
-                    showEditor = true
-                },
-                containerColor = BrandAntiqueGold,
-                contentColor = BrandDeepTeal,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = {
-                    Text(
-                        text = if (isTe) "కొత్త ప్రొఫైల్" else "Add Profile",
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                modifier = Modifier.testTag("add_birth_profile_fab"),
-            )
+            if (!state.hasLockedEncryptedData) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        editingProfile = null
+                        showEditor = true
+                    },
+                    containerColor = BrandAntiqueGold,
+                    contentColor = BrandDeepTeal,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = {
+                        Text(
+                            text = if (isTe) "కొత్త ప్రొఫైల్" else "Add Profile",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
+                    modifier = Modifier.testTag("add_birth_profile_fab"),
+                )
+            }
         },
     ) { innerPadding ->
         Column(
@@ -243,50 +249,133 @@ fun BirthProfilesScreen(
                 }
 
                 // Storage recovery / error banner
-                if (state.storageError != null) {
+                if (state.storageError != null || state.hasLockedEncryptedData || state.recoveredFromCorruption) {
                     item {
                         Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
+                            color = if (state.recoveredFromCorruption && state.storageError == null) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("birth_profiles_storage_error_banner"),
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = when (state.storageError) {
-                                        StorageError.CORRUPTED_STORAGE_CLEARED -> if (isTe) {
-                                            "చదవలేని ఎన్క్రిప్టెడ్ డేటా సురక్షితంగా తొలగించబడింది."
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = if (state.recoveredFromCorruption && state.storageError == null) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
                                         } else {
-                                            "Unreadable encrypted birth profile storage was safely cleared."
-                                        }
-                                        StorageError.ENCRYPTION_UNAVAILABLE -> if (isTe) {
-                                            "పరికర భద్రతా కీ అందుబాటులో లేదు; సాధారణ టెక్స్ట్ సేవ్ నిరోధించబడింది."
+                                            MaterialTheme.colorScheme.error
+                                        },
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = when {
+                                            state.recoveredFromCorruption && state.storageError == null -> if (isTe) {
+                                                "మీ అనుమతితో లాక్ చేయబడిన ఎన్క్రిప్టెడ్ స్టోరేజ్ సురక్షితంగా రీసెట్ చేయబడింది."
+                                            } else {
+                                                "Locked encrypted birth profile storage was reset with your confirmation."
+                                            }
+                                            state.storageError == StorageError.KEYSTORE_TEMPORARILY_UNAVAILABLE -> if (isTe) {
+                                                "పరికర కీస్టోర్ తాత్కాలికంగా అందుబాటులో లేదు. మీ ఎన్క్రిప్టెడ్ ప్రొఫైళ్లు భద్రంగా ఉంచబడ్డాయి — దయచేసి మళ్లీ ప్రయత్నించండి."
+                                            } else {
+                                                "Device Keystore is temporarily unavailable. Your encrypted profiles were preserved — please retry."
+                                            }
+                                            state.storageError == StorageError.KEY_INVALIDATED -> if (isTe) {
+                                                "భద్రతా కీ మార్చబడింది లేదా చెల్లదు. మీ ఎన్క్రిప్టెడ్ డేటా తొలగించబడలేదు. మీరు రీసెట్ ఎంచుకోవచ్చు."
+                                            } else {
+                                                "Encryption key was permanently invalidated. Encrypted data was preserved; authorize a reset only if recovery is impossible."
+                                            }
+                                            state.storageError == StorageError.DECRYPTION_AUTH_FAILED -> if (isTe) {
+                                                "జన్మ వివరాలను డీక్రిప్ట్ చేయడం విఫలమైంది. డేటా భద్రంగా ఉంచబడింది."
+                                            } else {
+                                                "Decryption authentication failed. Your encrypted birth profiles were preserved — do not overwrite until recovered or explicitly reset."
+                                            }
+                                            state.storageError == StorageError.CORRUPTED_CIPHERTEXT -> if (isTe) {
+                                                "ఎన్క్రిప్టెడ్ డేటా ఫార్మాట్ చదవలేకపోతోంది. డేటా తొలగించబడలేదు."
+                                            } else {
+                                                "Encrypted storage format is unreadable. Raw encrypted data was preserved pending retry or explicit user reset."
+                                            }
+                                            state.storageError == StorageError.UNSUPPORTED_SCHEMA_VERSION -> if (isTe) {
+                                                "ఈ ప్రొఫైళ్లు కొత్త యాప్ వెర్షన్‌లో సేవ్ చేయబడ్డాయి. దయచేసి యాప్‌ను అప్‌డేట్ చేయండి."
+                                            } else {
+                                                "Saved profiles use a newer schema version. Storage is locked read-only to prevent data loss — please update the app."
+                                            }
+                                            state.storageError == StorageError.MIGRATION_FAILED -> if (isTe) {
+                                                "స్టోరేజ్ అప్‌గ్రేడ్ సేవ్ కాలేదు; పాత ఎన్క్రిప్టెడ్ డేటా భద్రంగా ఉంది."
+                                            } else {
+                                                "Schema migration could not be persisted; original encrypted data remains intact."
+                                            }
+                                            state.storageError == StorageError.STORAGE_LOCKED_PROTECTED -> if (isTe) {
+                                                "ఎన్క్రిప్టెడ్ డేటా రక్షణ కోసం మార్పులు తాత్కాలికంగా నిలిపివేయబడ్డాయి."
+                                            } else {
+                                                "Changes are temporarily blocked to protect existing unreadable encrypted data."
+                                            }
+                                            state.storageError == StorageError.DUPLICATE_SAVE_IN_FLIGHT -> if (isTe) {
+                                                "సేవ్ ఇప్పటికే కొనసాగుతోంది. దయచేసి ఒక్క క్షణం వేచి ఉండండి."
+                                            } else {
+                                                "A save is already in progress for this profile. Please wait."
+                                            }
+                                            state.storageError == StorageError.CORRUPTED_STORAGE_CLEARED -> if (isTe) {
+                                                "చదవలేని ఎన్క్రిప్టెడ్ డేటా సురక్షితంగా తొలగించబడింది."
+                                            } else {
+                                                "Unreadable encrypted birth profile storage was safely cleared."
+                                            }
+                                            state.storageError == StorageError.ENCRYPTION_UNAVAILABLE -> if (isTe) {
+                                                "పరికర భద్రతా కీ అందుబాటులో లేదు; సాధారణ టెక్స్ట్ సేవ్ నిరోధించబడింది."
+                                            } else {
+                                                "Device Keystore encryption is unavailable; plaintext save was blocked."
+                                            }
+                                            else -> if (isTe) {
+                                                "ప్రొఫైల్ సేవ్ చేయడంలో లేదా తొలగించడంలో లోపం జరిగింది."
+                                            } else {
+                                                "Unable to persist birth profile changes safely."
+                                            }
+                                        },
+                                        fontSize = 12.sp,
+                                        color = if (state.recoveredFromCorruption && state.storageError == null) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
                                         } else {
-                                            "Device Keystore encryption is unavailable; plaintext save was blocked."
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (state.hasLockedEncryptedData) {
+                                        TextButton(
+                                            onClick = onRetryLoad,
+                                            modifier = Modifier.testTag("birth_profiles_retry_decrypt_btn"),
+                                        ) {
+                                            Text(if (isTe) "మళ్లీ ప్రయత్నించండి" else "Retry")
                                         }
-                                        StorageError.PERSISTENCE_FAILED -> if (isTe) {
-                                            "ప్రొఫైల్ సేవ్ చేయడంలో లోపం జరిగింది."
-                                        } else {
-                                            "Unable to save birth profile safely."
+                                        TextButton(
+                                            onClick = { showResetLockedConfirm = true },
+                                            modifier = Modifier.testTag("birth_profiles_reset_locked_btn"),
+                                        ) {
+                                            Text(
+                                                text = if (isTe) "లాక్ డేటా రీసెట్" else "Reset Storage",
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
                                         }
-                                    },
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = onDismissErrorBanner) {
-                                    Text(if (isTe) "సరే" else "OK")
+                                    } else {
+                                        TextButton(onClick = onDismissErrorBanner) {
+                                            Text(if (isTe) "సరే" else "OK")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -360,6 +449,7 @@ fun BirthProfilesScreen(
                                         editingProfile = null
                                         showEditor = true
                                     },
+                                    enabled = !state.hasLockedEncryptedData,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = BrandDeepTeal,
                                         contentColor = BrandCream,
@@ -402,6 +492,7 @@ fun BirthProfilesScreen(
                             readiness = readiness,
                             language = language,
                             onSelectActive = { onSelectActive(profile.id) },
+                            onViewChart = { onViewKundali(profile.id) },
                             onEdit = {
                                 editingProfile = profile
                                 showEditor = true
@@ -420,21 +511,24 @@ fun BirthProfilesScreen(
             existingProfile = editingProfile,
             familyProfiles = familyProfiles,
             validator = validator,
+            isSaving = state.isSaving,
             onSave = { profile ->
-                when (val result = onSaveProfile(profile)) {
-                    is SaveBirthProfileResult.Saved -> {
-                        showEditor = false
-                        editingProfile = null
-                        onShowMessage(
-                            if (isTe) "జన్మ వివరాలు సురక్షితంగా సేవ్ చేయబడ్డాయి."
-                            else "Birth profile saved securely on device.",
-                        )
-                    }
-                    is SaveBirthProfileResult.Failed -> {
-                        onShowMessage(
-                            if (isTe) "సేవ్ చేయడం సాధ్యం కాలేదు."
-                            else "Unable to save birth profile safely.",
-                        )
+                onSaveProfile(profile) { result ->
+                    when (result) {
+                        is SaveBirthProfileResult.Saved -> {
+                            showEditor = false
+                            editingProfile = null
+                            onShowMessage(
+                                if (isTe) "జన్మ వివరాలు సురక్షితంగా సేవ్ చేయబడ్డాయి."
+                                else "Birth profile saved securely on device.",
+                            )
+                        }
+                        is SaveBirthProfileResult.Failed -> {
+                            onShowMessage(
+                                if (isTe) "సేవ్ చేయడం సాధ్యం కాలేదు."
+                                else "Unable to save birth profile safely.",
+                            )
+                        }
                     }
                 }
             },
@@ -464,7 +558,14 @@ fun BirthProfilesScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onDeleteProfile(target.id)
+                        onDeleteProfile(target.id) { ok ->
+                            if (!ok) {
+                                onShowMessage(
+                                    if (isTe) "ప్రొఫైల్ తొలగింపు పూర్తి కాలేదు. మళ్లీ ప్రయత్నించండి."
+                                    else "Could not delete profile from device storage. Please retry.",
+                                )
+                            }
+                        }
                         pendingDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -495,17 +596,67 @@ fun BirthProfilesScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onClearAllProfiles()
+                        onClearAllProfiles { ok ->
+                            onShowMessage(
+                                when {
+                                    ok && isTe -> "అన్ని జన్మ వివరాలు తొలగించబడ్డాయి."
+                                    ok -> "All birth profiles cleared."
+                                    isTe -> "డేటా తొలగింపు పూర్తి కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                    else -> "Failed to clear all birth profiles from device storage."
+                                },
+                            )
+                        }
                         showClearAllConfirm = false
-                        onShowMessage(
-                            if (isTe) "అన్ని జన్మ వివరాలు తొలగించబడ్డాయి."
-                            else "All birth profiles cleared.",
-                        )
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("confirm_clear_all_birth_profiles_btn"),
                 ) {
                     Text(if (isTe) "అన్నీ తొలగించు" else "Clear All")
+                }
+            },
+        )
+    }
+
+    if (showResetLockedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetLockedConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(if (isTe) "లాక్ చేయబడిన స్టోరేజ్ రీసెట్ చేయాలా?" else "Reset Locked Encrypted Storage?")
+            },
+            text = {
+                Text(
+                    if (isTe) {
+                        "ఇది ప్రస్తుతం చదవలేకపోతున్న ఎన్క్రిప్టెడ్ జన్మ వివరాలను శాశ్వతంగా తొలగిస్తుంది. తిరిగి పొందడం సాధ్యం కాదు. కొనసాగించాలా?"
+                    } else {
+                        "This permanently removes the currently unreadable encrypted birth profile data so you can add new profiles. This cannot be undone. Continue?"
+                    },
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetLockedConfirm = false }) {
+                    Text(if (isTe) "రద్దు" else "Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onResetLockedStorage(true) { ok ->
+                            onShowMessage(
+                                when {
+                                    ok && isTe -> "లాక్ చేయబడిన స్టోరేజ్ రీసెట్ చేయబడింది."
+                                    ok -> "Locked encrypted storage reset."
+                                    isTe -> "రీసెట్ పూర్తి కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                    else -> "Storage reset failed. Please retry."
+                                },
+                            )
+                        }
+                        showResetLockedConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_reset_locked_storage_btn"),
+                ) {
+                    Text(if (isTe) "రీసెట్ చేయి" else "Reset Permanently")
                 }
             },
         )
@@ -519,6 +670,7 @@ private fun BirthProfileCard(
     readiness: CalculationReadiness,
     language: Language,
     onSelectActive: () -> Unit,
+    onViewChart: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -644,17 +796,36 @@ private fun BirthProfileCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!isActive) {
-                    OutlinedButton(
-                        onClick = onSelectActive,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = onViewChart,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandDeepTeal,
+                            contentColor = BrandCream,
+                        ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
-                            .testTag("select_active_birth_profile_${profile.id}"),
+                            .testTag("view_birth_chart_btn_${profile.id}"),
                     ) {
-                        Text(if (isTe) "యాక్టివ్ చేయి" else "Set Active", fontSize = 12.sp)
+                        Text(
+                            text = if (isTe) "జన్మ జాతకం" else "View Chart",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
-                } else {
-                    Spacer(Modifier.width(8.dp))
+                    if (!isActive) {
+                        OutlinedButton(
+                            onClick = onSelectActive,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("select_active_birth_profile_${profile.id}"),
+                        ) {
+                            Text(if (isTe) "యాక్టివ్" else "Set Active", fontSize = 12.sp)
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
