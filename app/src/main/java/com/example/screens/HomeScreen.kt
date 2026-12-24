@@ -253,7 +253,7 @@ fun HomeScreen(
                 com.example.data.phase4c.HomeSectionId.LIVE_TV -> {
                     LiveNowChannelsSection(
                         language = language,
-                        channels = ChannelsData.allChannels,
+                        channels = ChannelsData.enabledChannels,
                         onSelectChannel = { channel ->
                             onSelectChannel(channel)
                             onNavigateTab(TabItem.LIVE_TV)

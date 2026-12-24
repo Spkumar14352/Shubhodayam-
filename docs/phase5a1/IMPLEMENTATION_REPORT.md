@@ -55,15 +55,24 @@
   - Preserved existing `text/plain` sharing flows: Horoscope (`MoreSubScreens.kt`), Temple Information (`TempleIntentsHelper.kt`), Pilgrimage/Festivals/Poojas/Devotional/Radio/Tools/News (`MainActivity.kt`).
 - **Regression Tests:** Added `GreetingSharingRegressionTest.kt` (11 Robolectric tests covering `file_paths.xml`, manifest authority & permissions, `FileProvider` resolution across all 3 directories, rejection of unauthorized/missing/zero-byte files, `ClipData`/flags/Play URL, Christmas card rendering with photo in Telugu & English, bilingual errors, and source-level guards).
 
+### 5. GitHub CI Static Secret Hygiene False Positive Fix (`.github/scripts/check_static_hygiene.mjs`, `.github/workflows/android.yml`)
+- Replaced naive `grep` (which falsely flagged harmless `service_role` validation/role-name references in `BackendConfigValidator.kt` lines 108, 123, 137) with a structured, non-leaking Node credential scanner.
+- Scans all files in `app/src/main/` and `supabase/functions/` with zero exclusions; decodes JWT payloads to catch real privileged roles (`service_role`, `admin`, `supabase_admin`), detects `sb_secret_*`, Google/OpenAI/Stripe/GitHub/AWS keys, PEM private keys, client-only `SUPABASE_SERVICE_ROLE` references, hardcoded credential assignments, and disallowed manifest permissions without printing matched secret values.
+- Added 7 unit/CLI regression tests in `.github/scripts/check_static_hygiene.test.mjs`, executed directly inside `.github/workflows/android.yml`.
+- Updated `app/build.gradle.kts` `envOrProperty(...)` to use `providers.environmentVariable(name)` so updated environment values are never shadowed by cached Gradle daemon JVMs.
+
 ---
 
 ## Automated Verification Results
 
 | Check | Result | Details |
 |---|---|---|
+| Static Hygiene Scanner Tests (`node --test .github/scripts/check_static_hygiene.test.mjs`) | **7 / 7 PASS** | Harmless checks allowed; synthetic privileged JWTs/keys caught without echoing values |
+| Repository Static Hygiene Scan (`node .github/scripts/check_static_hygiene.mjs`) | **0 findings** | Full scan including `BackendConfigValidator.kt` |
 | Backend Contract Tests (`node --test supabase/tests/backend_contracts.test.mjs`) | **9 / 9 PASS** | Includes atomic ordering & behavioral simulation |
 | Android Unit & Robolectric Tests (`:app:testDebugUnitTest`) | **46 suites / 249 tests PASS** | `0 failures`, `0 errors`, `0 skipped` (includes 11 new sharing tests) |
 | Android Lint (`:app:lintDebug`) | **0 errors** | `128 warnings`, `1 hint` |
 | Debug APK (`:app:assembleDebug`) | **BUILD SUCCESSFUL** | `35,045,511 bytes` (`33.42 MiB`), `SHA-256: 75b301b06a30e71023a511447ed4397e4535d165b5560680626a3496b70c615c`, `8` uncompressed `.so` |
+| Connected Build via AI Studio (`compile_applet`) | **BLOCKED (External Secret)** | Container env still injects a `role=service_role` JWT for `SUPABASE_ANON_KEY` (intentionally rejected at `app/build.gradle.kts:199`) |
 | Live Supabase Deployment (`delete-account`, `live-status`, migration) | **PENDING** | `supabase` CLI not installed & no deploy env vars in container |
 | Physical Device QA (Splash, WhatsApp/Telegram/Gmail Sharesheet, Save to Gallery) | **NOT EXECUTED** | No device/emulator/ADB available in container |

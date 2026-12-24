@@ -6,14 +6,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.time.Instant
-import java.util.concurrent.TimeUnit
 
 enum class ChannelCheckState {
     LIVE,
@@ -28,14 +27,23 @@ data class LiveStatus(
     val title: String?,
     val thumbnail: String?,
     val state: ChannelCheckState = if (isLive) ChannelCheckState.LIVE else ChannelCheckState.OFFLINE,
-    val checkedAtMs: Long? = null
+    val checkedAtMs: Long? = null,
+    val embeddable: Boolean = true,
+    val actualStartTimeMs: Long? = null,
+    val actualEndTimeMs: Long? = null,
+    val privacyStatus: String? = null,
+    val liveBroadcastContent: String? = null,
+    val errorReason: String? = null,
+    val upstreamStatus: Int? = null
 )
 
 enum class LiveFailureReason {
     NOT_CONFIGURED,
+    BAD_REQUEST,
     AUTH_EXPIRED,
     FORBIDDEN,
     RATE_LIMITED,
+    TIMEOUT,
     NETWORK_ERROR,
     SERVER_ERROR,
     INVALID_RESPONSE
@@ -45,12 +53,14 @@ sealed interface LiveStatusResult {
     data class Success(
         val statuses: Map<String, LiveStatus>,
         val fetchedAtMs: Long,
-        val isStale: Boolean = false
+        val isStale: Boolean = false,
+        val upstreamErrorReason: String? = null
     ) : LiveStatusResult
 
     data class Failure(
         val reason: LiveFailureReason,
-        val httpCode: Int? = null
+        val httpCode: Int? = null,
+        val errorReason: String? = null
     ) : LiveStatusResult
 }
 
@@ -91,8 +101,18 @@ interface LiveStatusSource {
 }
 
 private sealed interface HttpFetchResult {
-    data class Ok(val body: String, val fetchedAtMs: Long?, val cacheHeader: String?) : HttpFetchResult
-    data class Err(val reason: LiveFailureReason, val httpCode: Int? = null) : HttpFetchResult
+    data class Ok(
+        val body: String,
+        val fetchedAtMs: Long?,
+        val cacheHeader: String?,
+        val upstreamErrorReason: String?
+    ) : HttpFetchResult
+
+    data class Err(
+        val reason: LiveFailureReason,
+        val httpCode: Int? = null,
+        val errorReason: String? = null
+    ) : HttpFetchResult
 }
 
 /** Network calls run on Dispatchers.IO and never throw: any failure is logged (sanitized) and returned typed. */
@@ -139,7 +159,6 @@ class LiveStatusRepository(
     override suspend fun fetchAllResult(): LiveStatusResult {
         val url = serverHttpUrl ?: return LiveStatusResult.Failure(LiveFailureReason.NOT_CONFIGURED)
         if (!backendAuthConfiguredProvider()) {
-            // URL alone without SUPABASE_URL + SUPABASE_ANON_KEY cannot authenticate to the proxy.
             val injected = authHeadersProvider()
             if (injected == null) {
                 runCatching { Log.w(TAG, "Supabase auth configuration missing for live-status proxy") }
@@ -167,24 +186,28 @@ class LiveStatusRepository(
                     if (refreshed != null) {
                         return@withContext when (val retry = executeGet(url, "live-status server (retry)", refreshed)) {
                             is HttpFetchResult.Ok -> parseServerResult(retry)
-                            is HttpFetchResult.Err -> LiveStatusResult.Failure(retry.reason, retry.httpCode)
+                            is HttpFetchResult.Err -> LiveStatusResult.Failure(retry.reason, retry.httpCode, retry.errorReason)
                         }
                     }
                 }
-                LiveStatusResult.Failure(first.reason, first.httpCode)
+                LiveStatusResult.Failure(first.reason, first.httpCode, first.errorReason)
             }
         }
     }
 
     private fun parseServerResult(ok: HttpFetchResult.Ok): LiveStatusResult {
-        val parsed = parseServer(ok.body) ?: return LiveStatusResult.Failure(LiveFailureReason.INVALID_RESPONSE)
+        val parsed = parseServer(ok.body) ?: return LiveStatusResult.Failure(
+            reason = LiveFailureReason.INVALID_RESPONSE,
+            errorReason = ok.upstreamErrorReason
+        )
         val fetchedAt = ok.fetchedAtMs ?: parsed.values.mapNotNull { it.checkedAtMs }.maxOrNull() ?: nowMs()
         val cacheAgeMs = (nowMs() - fetchedAt).coerceAtLeast(0L)
         val isStale = ok.cacheHeader.equals("STALE", ignoreCase = true) || cacheAgeMs > MAX_FRESH_CACHE_MS
         return LiveStatusResult.Success(
             statuses = parsed,
             fetchedAtMs = fetchedAt,
-            isStale = isStale
+            isStale = isStale,
+            upstreamErrorReason = ok.upstreamErrorReason
         )
     }
 
@@ -205,7 +228,7 @@ class LiveStatusRepository(
                         isStale = false
                     )
                 }
-                is HttpFetchResult.Err -> LiveStatusResult.Failure(res.reason, res.httpCode)
+                is HttpFetchResult.Err -> LiveStatusResult.Failure(res.reason, res.httpCode, res.errorReason)
             }
         }
     }
@@ -223,32 +246,37 @@ class LiveStatusRepository(
                 .build()
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
+                val upstreamReason = sanitizeReason(response.header("X-Upstream-Error-Reason"))
                 if (response.isSuccessful) {
                     val fetchedHeader = response.header("X-Fetched-At")
                     val fetchedAtMs = fetchedHeader?.let { parseIsoMillis(it) }
                     HttpFetchResult.Ok(
                         body = body,
                         fetchedAtMs = fetchedAtMs,
-                        cacheHeader = response.header("X-Cache")
+                        cacheHeader = response.header("X-Cache"),
+                        upstreamErrorReason = upstreamReason
                     )
                 } else {
-                    // Never log URLs or tokens (YouTube URLs contain the debug API key).
-                    runCatching { Log.w(TAG, "$what returned HTTP ${response.code}") }
-                    val reason = when (response.code) {
-                        401 -> LiveFailureReason.AUTH_EXPIRED
-                        403 -> LiveFailureReason.FORBIDDEN
-                        429 -> LiveFailureReason.RATE_LIMITED
-                        503 -> LiveFailureReason.NOT_CONFIGURED
-                        else -> LiveFailureReason.SERVER_ERROR
+                    val parsedReason = upstreamReason ?: extractSanitizedErrorReason(body)
+                    // Never log URLs, tokens, or raw error messages.
+                    runCatching {
+                        Log.w(TAG, "$what returned HTTP ${response.code}${parsedReason?.let { " ($it)" }.orEmpty()}")
                     }
-                    HttpFetchResult.Err(reason, httpCode = response.code)
+                    HttpFetchResult.Err(
+                        reason = mapHttpFailure(response.code),
+                        httpCode = response.code,
+                        errorReason = parsedReason
+                    )
                 }
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocketTimeoutException) {
+            runCatching { Log.w(TAG, "$what timeout: ${e.javaClass.simpleName}") }
+            HttpFetchResult.Err(LiveFailureReason.TIMEOUT, errorReason = "timeout")
         } catch (e: IOException) {
             runCatching { Log.w(TAG, "$what network error: ${e.javaClass.simpleName}") }
-            HttpFetchResult.Err(LiveFailureReason.NETWORK_ERROR)
+            HttpFetchResult.Err(LiveFailureReason.NETWORK_ERROR, errorReason = "network_error")
         } catch (e: Exception) {
             runCatching { Log.w(TAG, "$what request failed: ${e.javaClass.simpleName}") }
             HttpFetchResult.Err(LiveFailureReason.SERVER_ERROR)
@@ -261,9 +289,38 @@ class LiveStatusRepository(
         const val MAX_FRESH_CACHE_MS = 15 * 60 * 1000L
         val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         val CHANNEL_ID = Regex("UC[A-Za-z0-9_-]{22}")
+        private val SANITIZED_REASON = Regex("^[A-Za-z0-9_.-]{1,64}$")
 
         private val defaultClient: OkHttpClient by lazy {
             BackendConfigValidator.createNoRedirectClient(connectTimeoutSec = 10L, readTimeoutSec = 20L)
+        }
+
+        internal fun mapHttpFailure(code: Int): LiveFailureReason = when (code) {
+            400 -> LiveFailureReason.BAD_REQUEST
+            401 -> LiveFailureReason.AUTH_EXPIRED
+            403 -> LiveFailureReason.FORBIDDEN
+            429 -> LiveFailureReason.RATE_LIMITED
+            503 -> LiveFailureReason.NOT_CONFIGURED
+            504 -> LiveFailureReason.TIMEOUT
+            else -> LiveFailureReason.SERVER_ERROR
+        }
+
+        internal fun sanitizeReason(raw: String?): String? =
+            raw?.trim()?.takeIf { SANITIZED_REASON.matches(it) }
+
+        internal fun extractSanitizedErrorReason(body: String): String? {
+            return try {
+                if (body.isBlank()) return null
+                val root = JSONObject(body)
+                val direct = sanitizeReason(root.stringOrNull("reason"))
+                if (direct != null) return direct
+                val errObj = root.optJSONObject("error") ?: return null
+                val errors = errObj.optJSONArray("errors")
+                val firstReason = errors?.optJSONObject(0)?.stringOrNull("reason")
+                sanitizeReason(firstReason) ?: sanitizeReason(errObj.stringOrNull("status"))
+            } catch (_: Exception) {
+                null
+            }
         }
 
         internal fun parseIsoMillis(raw: String): Long? =
@@ -284,8 +341,8 @@ class LiveStatusRepository(
 
         /**
          * Our server's JSON array. Returns null for anything that isn't the expected shape (an error object,
-         * HTML, junk). Bad items are skipped; invalid video IDs cannot produce isLive=true; status="unavailable"
-         * is preserved rather than coerced to confirmed offline.
+         * HTML, junk). Bad items are skipped; invalid video IDs, ended broadcasts, non-public broadcasts,
+         * scheduled/upcoming items, or status="unavailable" can NEVER produce isLive=true.
          */
         internal fun parseServer(body: String): Map<String, LiveStatus>? = try {
             val array = JSONArray(body)
@@ -295,7 +352,29 @@ class LiveStatusRepository(
                 val videoId = item.stringOrNull("videoId")?.takeIf(VIDEO_ID::matches)
                 val statusRaw = item.stringOrNull("status")?.lowercase()
                 val checkedAtMs = item.stringOrNull("checkedAt")?.let(::parseIsoMillis)
-                val isLive = item.optBoolean("isLive") && videoId != null && statusRaw != "unavailable"
+                val embeddable = if (item.has("embeddable") && !item.isNull("embeddable")) {
+                    item.optBoolean("embeddable", true)
+                } else {
+                    true
+                }
+                val actualStartTimeMs = item.stringOrNull("actualStartTime")?.let(::parseIsoMillis)
+                val actualEndTimeMs = item.stringOrNull("actualEndTime")?.let(::parseIsoMillis)
+                val privacyStatus = item.stringOrNull("privacyStatus")?.lowercase()
+                val liveBroadcastContent = item.stringOrNull("liveBroadcastContent")?.lowercase()
+                val errorReason = sanitizeReason(item.stringOrNull("errorReason"))
+                val upstreamStatus = if (item.has("upstreamStatus") && !item.isNull("upstreamStatus")) {
+                    item.optInt("upstreamStatus", -1).takeIf { it > 0 }
+                } else {
+                    null
+                }
+
+                val disqualifiedAsLive =
+                    statusRaw == "unavailable" ||
+                        actualEndTimeMs != null ||
+                        (privacyStatus != null && privacyStatus != "public") ||
+                        (liveBroadcastContent != null && liveBroadcastContent != "live")
+
+                val isLive = item.optBoolean("isLive") && videoId != null && !disqualifiedAsLive
                 val checkState = when {
                     statusRaw == "unavailable" -> ChannelCheckState.UNAVAILABLE
                     isLive -> ChannelCheckState.LIVE
@@ -308,7 +387,14 @@ class LiveStatusRepository(
                     title = item.stringOrNull("title"),
                     thumbnail = item.stringOrNull("thumbnail"),
                     state = checkState,
-                    checkedAtMs = checkedAtMs
+                    checkedAtMs = checkedAtMs,
+                    embeddable = embeddable,
+                    actualStartTimeMs = actualStartTimeMs,
+                    actualEndTimeMs = actualEndTimeMs,
+                    privacyStatus = privacyStatus,
+                    liveBroadcastContent = liveBroadcastContent,
+                    errorReason = errorReason,
+                    upstreamStatus = upstreamStatus
                 )
             }.toMap()
         } catch (e: Exception) {
@@ -333,13 +419,16 @@ class LiveStatusRepository(
                     val item = root.optJSONArray("items")?.optJSONObject(0)
                     val videoId = item?.optJSONObject("id")?.stringOrNull("videoId")?.takeIf(VIDEO_ID::matches)
                     val snippet = item?.optJSONObject("snippet")
+                    val broadcastContent = snippet?.stringOrNull("liveBroadcastContent")?.lowercase()
+                    val isLive = videoId != null && (broadcastContent == null || broadcastContent == "live")
                     LiveStatus(
                         channelId = channelId,
-                        isLive = videoId != null,
-                        videoId = videoId,
+                        isLive = isLive,
+                        videoId = if (isLive) videoId else null,
                         title = snippet?.stringOrNull("title"),
                         thumbnail = snippet?.optJSONObject("thumbnails")?.optJSONObject("high")?.stringOrNull("url"),
-                        state = if (videoId != null) ChannelCheckState.LIVE else ChannelCheckState.OFFLINE
+                        state = if (isLive) ChannelCheckState.LIVE else ChannelCheckState.OFFLINE,
+                        liveBroadcastContent = broadcastContent
                     )
                 }
             }

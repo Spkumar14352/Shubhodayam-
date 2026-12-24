@@ -97,12 +97,22 @@ test("Phase 3 and optional Phase 3.1 migrations preserve RLS and service_role-on
 });
 
 test("live-status rechecks known live videos, preserves unavailable status, and emits X-Fetched-At", () => {
-  const src = read("supabase/functions/live-status/index.ts");
-  assert.match(src, /recheckKnownLiveVideos/);
-  assert.match(src, /RECENT_UPLOADS\s*=\s*25/);
-  assert.match(src, /status:\s*"unavailable"/);
-  assert.match(src, /"X-Fetched-At"/);
-  assert.match(src, /MAX_STALE_MS/);
+  const indexSrc = read("supabase/functions/live-status/index.ts");
+  const discoverySrc = read("supabase/functions/live-status/discovery.ts");
+  assert.match(discoverySrc, /recheckKnownLiveVideos/);
+  assert.match(discoverySrc, /RECENT_UPLOADS\s*=\s*25/);
+  assert.match(discoverySrc, /status:\s*"unavailable"/);
+  assert.match(discoverySrc, /resolveUploadsPlaylists/);
+  assert.match(discoverySrc, /part:\s*"snippet,status,liveStreamingDetails"/);
+  assert.match(discoverySrc, /privacyStatus === "public"/);
+  assert.match(discoverySrc, /embeddable/);
+  assert.match(discoverySrc, /actualStartTime/);
+  assert.match(discoverySrc, /actualEndTime/);
+  assert.match(discoverySrc, /isGlobalFatalReason/);
+  assert.match(discoverySrc, /runBoundedConcurrency/);
+  assert.match(indexSrc, /"X-Fetched-At"/);
+  assert.match(indexSrc, /"X-Upstream-Error-Reason"/);
+  assert.match(indexSrc, /MAX_STALE_MS/);
 });
 
 test("delete-account derives identity from JWT, blocks cross-user deletion, and uses service_role-only migration", () => {

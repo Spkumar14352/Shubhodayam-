@@ -18,6 +18,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Top-level Live TV tabs. LIVE_NOW is the default tab and shows ONLY verified active broadcasts. */
+enum class LiveTvTab {
+    LIVE_NOW,
+    ALL_CHANNELS,
+    FAVORITES
+}
+
 /** Explicit availability badge state for each TV channel row and player banner. */
 enum class ChannelAvailability {
     CHECKING,
@@ -52,13 +59,15 @@ sealed interface LiveTvUiState {
         val liveCheckAvailable: Boolean,
         val checking: Set<String> = emptySet(),
         val fetchedAtMs: Long = 0L,
-        val isStale: Boolean = false
+        val isStale: Boolean = false,
+        val upstreamErrorReason: String? = null
     ) : LiveTvUiState
 
     /** The live check failed or is not configured; never misreported as confirmed offline. */
     data class Error(
         val reason: LiveFailureReason = LiveFailureReason.SERVER_ERROR,
-        val httpCode: Int? = null
+        val httpCode: Int? = null,
+        val errorReason: String? = null
     ) : LiveTvUiState
 }
 
@@ -75,6 +84,15 @@ class LiveTvViewModel(
     )
     val state: StateFlow<LiveTvUiState> = _state.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _activeTab = MutableStateFlow(LiveTvTab.LIVE_NOW)
+    val activeTab: StateFlow<LiveTvTab> = _activeTab.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     private val known = mutableMapOf<String, LiveStatus>()
     private val checkedAt = mutableMapOf<String, Long>()
     private var serverCheckedAt = 0L
@@ -83,6 +101,14 @@ class LiveTvViewModel(
     /** Tracks channels whose embedded playback was blocked (e.g. YouTube 101/150/152/153). */
     private val _restrictedChannelIds = MutableStateFlow<Set<String>>(emptySet())
     val restrictedChannelIds: StateFlow<Set<String>> = _restrictedChannelIds.asStateFlow()
+
+    fun setActiveTab(tab: LiveTvTab) {
+        _activeTab.value = tab
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
 
     /** Called whenever a channel is shown in the player; checks it if its status is missing or stale. */
     fun onChannelShown(channel: Channel, force: Boolean = false) {
@@ -93,9 +119,21 @@ class LiveTvViewModel(
             LiveSource.SERVER -> {
                 val cur = _state.value
                 val fresh = cur is LiveTvUiState.Success && !cur.isStale && (now() - serverCheckedAt) <= MAX_AGE_MS
-                if (force || !fresh) loadAll()
+                if (force || !fresh) loadAll(showFullLoading = !force || cur !is LiveTvUiState.Success)
             }
             LiveSource.YOUTUBE_API -> check(channel.youtubeChannelId, force)
+        }
+    }
+
+    /** Pull-to-refresh entry point that keeps existing content visible while refreshing. */
+    fun refresh(currentChannel: Channel) {
+        when (repository.source) {
+            LiveSource.NONE -> {
+                _isRefreshing.value = false
+                _state.value = LiveTvUiState.Error(LiveFailureReason.NOT_CONFIGURED)
+            }
+            LiveSource.SERVER -> loadAll(showFullLoading = false)
+            LiveSource.YOUTUBE_API -> check(currentChannel.youtubeChannelId, force = true, fromRefresh = true)
         }
     }
 
@@ -110,51 +148,64 @@ class LiveTvViewModel(
     fun resolveAvailability(channel: Channel): ChannelAvailability =
         resolveAvailability(channel, _state.value, _restrictedChannelIds.value)
 
-    private fun loadAll() {
+    private fun loadAll(showFullLoading: Boolean) {
         if (serverLoading) return
         serverLoading = true
-        _state.value = LiveTvUiState.Loading
+        if (showFullLoading) {
+            _state.value = LiveTvUiState.Loading
+        } else {
+            _isRefreshing.value = true
+        }
         viewModelScope.launch {
             val result = safely { repository.fetchAllResult() }
             serverLoading = false
+            _isRefreshing.value = false
             _state.value = when (result) {
                 is LiveStatusResult.Success -> {
                     serverCheckedAt = result.fetchedAtMs
                     val ageMs = (now() - result.fetchedAtMs).coerceAtLeast(0L)
                     val isStale = result.isStale || ageMs > MAX_STALE_LIVE_MS
-                    // Do NOT synthesize offline entries for channels omitted by the server.
                     LiveTvUiState.Success(
                         statuses = result.statuses,
                         liveCheckAvailable = true,
                         fetchedAtMs = result.fetchedAtMs,
-                        isStale = isStale
+                        isStale = isStale,
+                        upstreamErrorReason = result.upstreamErrorReason
                     )
                 }
                 is LiveStatusResult.Failure -> {
-                    LiveTvUiState.Error(reason = result.reason, httpCode = result.httpCode)
+                    LiveTvUiState.Error(
+                        reason = result.reason,
+                        httpCode = result.httpCode,
+                        errorReason = result.errorReason
+                    )
                 }
                 null -> LiveTvUiState.Error(LiveFailureReason.SERVER_ERROR)
             }
         }
     }
 
-    private fun check(channelId: String, force: Boolean) {
+    private fun check(channelId: String, force: Boolean, fromRefresh: Boolean = false) {
         val current = _state.value as? LiveTvUiState.Success
             ?: LiveTvUiState.Success(known.toMap(), liveCheckAvailable = true)
         if (!LiveStatusRepository.CHANNEL_ID.matches(channelId)) {
+            _isRefreshing.value = false
             _state.value = current
             return
         }
         if (channelId in current.checking) return
         val fresh = channelId in known && now() - (checkedAt[channelId] ?: 0L) <= MAX_AGE_MS
         if (fresh && !force) {
+            _isRefreshing.value = false
             _state.value = current
             return
         }
 
+        if (fromRefresh) _isRefreshing.value = true
         _state.value = current.copy(checking = current.checking + channelId)
         viewModelScope.launch {
             val result = safely { repository.fetchChannelResult(channelId) }
+            _isRefreshing.value = false
             when (result) {
                 is LiveStatusResult.Success -> {
                     val status = result.statuses[channelId]
@@ -169,12 +220,17 @@ class LiveTvViewModel(
                             liveCheckAvailable = true,
                             checking = checking,
                             fetchedAtMs = result.fetchedAtMs,
-                            isStale = result.isStale
+                            isStale = result.isStale,
+                            upstreamErrorReason = result.upstreamErrorReason
                         )
                     }
                 }
                 is LiveStatusResult.Failure -> {
-                    _state.value = LiveTvUiState.Error(reason = result.reason, httpCode = result.httpCode)
+                    _state.value = LiveTvUiState.Error(
+                        reason = result.reason,
+                        httpCode = result.httpCode,
+                        errorReason = result.errorReason
+                    )
                 }
                 null -> {
                     _state.value = LiveTvUiState.Error(LiveFailureReason.SERVER_ERROR)
@@ -208,17 +264,22 @@ class LiveTvViewModel(
             uiState: LiveTvUiState,
             restrictedChannelIds: Set<String> = emptySet()
         ): ChannelAvailability {
+            if (!channel.enabled || !channel.isVerified ||
+                channel.youtubeChannelId.isBlank() ||
+                !LiveStatusRepository.CHANNEL_ID.matches(channel.youtubeChannelId)
+            ) {
+                return ChannelAvailability.NOT_CONFIGURED
+            }
             if (channel.id in restrictedChannelIds) {
                 return ChannelAvailability.PLAYBACK_RESTRICTED
-            }
-            if (channel.youtubeChannelId.isBlank() || !LiveStatusRepository.CHANNEL_ID.matches(channel.youtubeChannelId)) {
-                return ChannelAvailability.NOT_CONFIGURED
             }
             return when (uiState) {
                 is LiveTvUiState.Loading -> ChannelAvailability.CHECKING
                 is LiveTvUiState.Error -> when (uiState.reason) {
                     LiveFailureReason.NOT_CONFIGURED -> ChannelAvailability.NOT_CONFIGURED
+                    LiveFailureReason.TIMEOUT,
                     LiveFailureReason.NETWORK_ERROR -> ChannelAvailability.NETWORK_ERROR
+                    LiveFailureReason.BAD_REQUEST,
                     LiveFailureReason.AUTH_EXPIRED,
                     LiveFailureReason.FORBIDDEN,
                     LiveFailureReason.RATE_LIMITED,
@@ -231,20 +292,100 @@ class LiveTvViewModel(
                     val entry = uiState.statuses[channel.youtubeChannelId]
                         ?: return ChannelAvailability.STATUS_UNAVAILABLE
                     if (uiState.isStale) return ChannelAvailability.STATUS_UNAVAILABLE
+                    if (entry.state == ChannelCheckState.LIVE && !entry.embeddable) {
+                        return ChannelAvailability.PLAYBACK_RESTRICTED
+                    }
                     when (entry.state) {
                         ChannelCheckState.UNAVAILABLE -> ChannelAvailability.STATUS_UNAVAILABLE
                         ChannelCheckState.LIVE -> {
                             val validVideo = entry.videoId?.takeIf(LiveStatusRepository.VIDEO_ID::matches)
-                            if (entry.isLive && validVideo != null) {
-                                ChannelAvailability.LIVE
-                            } else {
-                                ChannelAvailability.STATUS_UNAVAILABLE
-                            }
+                            val active = entry.isLive &&
+                                validVideo != null &&
+                                entry.actualEndTimeMs == null &&
+                                (entry.privacyStatus == null || entry.privacyStatus == "public") &&
+                                (entry.liveBroadcastContent == null || entry.liveBroadcastContent == "live")
+                            if (active) ChannelAvailability.LIVE else ChannelAvailability.STATUS_UNAVAILABLE
                         }
                         ChannelCheckState.OFFLINE -> ChannelAvailability.OFFLINE
                     }
                 }
             }
+        }
+
+        /** Counts verified currently-live enabled channels (0 when loading, error, or stale). */
+        fun liveCount(
+            channels: List<Channel>,
+            uiState: LiveTvUiState,
+            restrictedChannelIds: Set<String> = emptySet()
+        ): Int = channels.count { ch ->
+            ch.enabled && ch.isVerified &&
+                resolveAvailability(ch, uiState, restrictedChannelIds) == ChannelAvailability.LIVE
+        }
+
+        /**
+         * Filters channels for the active tab, category chip, and search query.
+         * - LIVE_NOW: strictly verified LIVE channels (includes embed-restricted live? NO, only LIVE playable in-app;
+         *   actually shows LIVE channels with valid active broadcasts — never offline/unavailable/unconfigured/stale).
+         * - ALL_CHANNELS: all enabled verified channels sorted Live -> Restricted -> Checking -> Offline -> Unavailable.
+         * - FAVORITES: enabled verified favorite channels.
+         */
+        fun filterChannels(
+            channels: List<Channel>,
+            tab: LiveTvTab,
+            category: String,
+            query: String,
+            favoriteChannelIds: Set<String>,
+            uiState: LiveTvUiState,
+            restrictedChannelIds: Set<String> = emptySet()
+        ): List<Channel> {
+            val enabledOnly = channels.filter {
+                it.enabled && it.isVerified && LiveStatusRepository.CHANNEL_ID.matches(it.youtubeChannelId)
+            }
+            val normalizedQuery = query.trim().lowercase()
+
+            val byTab = when (tab) {
+                LiveTvTab.LIVE_NOW -> enabledOnly.filter { ch ->
+                    val status = resolveAvailability(ch, uiState, restrictedChannelIds)
+                    status == ChannelAvailability.LIVE ||
+                        (status == ChannelAvailability.PLAYBACK_RESTRICTED && isBackendLive(ch, uiState))
+                }
+                LiveTvTab.ALL_CHANNELS -> enabledOnly.sortedBy { ch ->
+                    when (resolveAvailability(ch, uiState, restrictedChannelIds)) {
+                        ChannelAvailability.LIVE -> 0
+                        ChannelAvailability.PLAYBACK_RESTRICTED -> if (isBackendLive(ch, uiState)) 1 else 4
+                        ChannelAvailability.CHECKING -> 2
+                        ChannelAvailability.OFFLINE -> 3
+                        ChannelAvailability.STATUS_UNAVAILABLE -> 4
+                        ChannelAvailability.NETWORK_ERROR -> 5
+                        ChannelAvailability.NOT_CONFIGURED -> 6
+                    }
+                }
+                LiveTvTab.FAVORITES -> enabledOnly.filter { it.id in favoriteChannelIds }
+            }
+
+            val byCategory = when (category) {
+                "ALL", "FAVORITES" -> byTab
+                else -> byTab.filter { it.category.equals(category, ignoreCase = true) }
+            }
+
+            return if (normalizedQuery.isEmpty()) {
+                byCategory
+            } else {
+                byCategory.filter { ch ->
+                    ch.name.lowercase().contains(normalizedQuery) ||
+                        ch.nameTelugu.lowercase().contains(normalizedQuery) ||
+                        ch.category.lowercase().contains(normalizedQuery)
+                }
+            }
+        }
+
+        private fun isBackendLive(channel: Channel, uiState: LiveTvUiState): Boolean {
+            if (uiState !is LiveTvUiState.Success || uiState.isStale) return false
+            val entry = uiState.statuses[channel.youtubeChannelId] ?: return false
+            return entry.isLive &&
+                entry.state == ChannelCheckState.LIVE &&
+                entry.actualEndTimeMs == null &&
+                entry.videoId?.let(LiveStatusRepository.VIDEO_ID::matches) == true
         }
     }
 }

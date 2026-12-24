@@ -15,7 +15,10 @@ data class Channel(
     val nameTelugu: String,
     val category: String,
     val youtubeChannelId: String,
-    val logoUrl: String = ""
+    val logoUrl: String = "",
+    val enabled: Boolean = youtubeChannelId.isNotBlank(),
+    val isVerified: Boolean = youtubeChannelId.isNotBlank(),
+    val verificationNote: String = ""
 ) {
     fun getInitials(): String {
         val words = name.trim().split(" ")
@@ -27,9 +30,14 @@ data class Channel(
     }
 }
 
-// TODO: add official YouTube channel IDs
-// Fill in official YouTube Channel IDs (e.g., "UCxxxxxx...") for live stream embeds.
+/**
+ * Curated official YouTube broadcast catalogue.
+ * Only channels with verified official `UC...` IDs are enabled (`enabledChannels`).
+ * Unconfigured channels remain disabled until their official IDs are verified via YouTube Data API.
+ */
 object ChannelsData {
+    private val CHANNEL_ID_REGEX = Regex("^UC[A-Za-z0-9_-]{22}$")
+
     val allChannels = listOf(
         // --- Devotional ---
         Channel(
@@ -38,7 +46,9 @@ object ChannelsData {
             nameTelugu = "భక్తి టీవీ",
             category = "Devotional",
             youtubeChannelId = "UCSzOZ97LOpU-_AVlGfmD4rQ",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @bhakthitv channel ID verified"
         ),
         Channel(
             id = "svbc_ttd",
@@ -46,23 +56,29 @@ object ChannelsData {
             nameTelugu = "ఎస్వీబీసీ (తిరుమల లైవ్)",
             category = "Devotional",
             youtubeChannelId = "UCS2Y83GD-fc7qqgNW5uj41g",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official SVBC TTD channel ID verified"
         ),
         Channel(
             id = "dd_yadagiri",
             name = "DD Yadagiri Devotional",
             nameTelugu = "డీడీ యాదగిరి",
             category = "Devotional",
-            youtubeChannelId = "", // TODO: add official YouTube channel ID for DD Yadagiri
-            logoUrl = ""
+            youtubeChannelId = "",
+            enabled = false,
+            isVerified = false,
+            verificationNote = "Disabled: official UC channel ID not yet verified (@DoordarshanYADAGIRI)"
         ),
         Channel(
             id = "hindu_dharmam",
             name = "Hindu Dharmam TV",
             nameTelugu = "హిందూ ధర్మం టీవీ",
             category = "Devotional",
-            youtubeChannelId = "", // TODO: add official YouTube channel ID for Hindu Dharmam TV
-            logoUrl = ""
+            youtubeChannelId = "",
+            enabled = false,
+            isVerified = false,
+            verificationNote = "Disabled: official UC channel ID not yet verified (@HinduDharmam)"
         ),
 
         // --- Telugu News ---
@@ -72,7 +88,9 @@ object ChannelsData {
             nameTelugu = "టీవీ9 తెలుగు",
             category = "Telugu News",
             youtubeChannelId = "UCPXTXMecYqnRKNdqdVOGSFg",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @TV9TeluguLive channel ID verified"
         ),
         Channel(
             id = "ntv_telugu",
@@ -80,7 +98,9 @@ object ChannelsData {
             nameTelugu = "ఎన్‌టీవీ తెలుగు",
             category = "Telugu News",
             youtubeChannelId = "UCumtYpCY26F6Jr3satUgMvA",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @NTVTeluguLive channel ID verified"
         ),
         Channel(
             id = "abn_andhrajyothy",
@@ -88,7 +108,9 @@ object ChannelsData {
             nameTelugu = "ఏబీఎన్ ఆంధ్రజ్యోతి",
             category = "Telugu News",
             youtubeChannelId = "UC_2irx_BQR7RsBKmUV9fePQ",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @abntelugutv channel ID verified"
         ),
         Channel(
             id = "v6_news",
@@ -96,7 +118,9 @@ object ChannelsData {
             nameTelugu = "వి6 న్యూస్",
             category = "Telugu News",
             youtubeChannelId = "UCDCMjD1XIAsCZsYHNMGVcog",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @V6NewsTelugu channel ID verified"
         ),
         Channel(
             id = "sakshi_tv",
@@ -104,7 +128,9 @@ object ChannelsData {
             nameTelugu = "సాక్షి టీవీ",
             category = "Telugu News",
             youtubeChannelId = "UCQ_FATLW83q-4xJ2fsi8qAw",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official @SakshiTVLIVE channel ID verified"
         ),
 
         // --- National News ---
@@ -114,7 +140,9 @@ object ChannelsData {
             nameTelugu = "డీడీ ఇండియా",
             category = "National News",
             youtubeChannelId = "UCGDQNvybfDDeGTf4GtigXaw",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official DD India channel ID verified (PIB)"
         ),
         Channel(
             id = "sansad_tv",
@@ -122,7 +150,9 @@ object ChannelsData {
             nameTelugu = "సంసద్ టీవీ",
             category = "National News",
             youtubeChannelId = "UCISgnSNwqQ2i8lhCun3KtQg",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official Sansad TV channel ID verified"
         ),
         Channel(
             id = "ndtv_india",
@@ -130,7 +160,9 @@ object ChannelsData {
             nameTelugu = "ఎన్డీటీవీ ఇండియా",
             category = "National News",
             youtubeChannelId = "UC9CYT9gSNLevX5ey2_6CK0Q",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official NDTV India channel ID verified"
         ),
 
         // --- Entertainment ---
@@ -140,25 +172,40 @@ object ChannelsData {
             nameTelugu = "ఈటీవీ సినిమా",
             category = "Entertainment",
             youtubeChannelId = "UC3Dvbf4eEov7YORy5nEioTA",
-            logoUrl = ""
+            enabled = true,
+            isVerified = true,
+            verificationNote = "Official ETV Cinema channel ID verified (Wikidata)"
         ),
         Channel(
             id = "gemini_comedy",
             name = "Gemini Comedy",
             nameTelugu = "జెమిని కామెడీ",
             category = "Entertainment",
-            youtubeChannelId = "", // TODO: add official YouTube channel ID for Gemini Comedy
-            logoUrl = ""
+            youtubeChannelId = "",
+            enabled = false,
+            isVerified = false,
+            verificationNote = "Disabled: official UC channel ID not configured"
         ),
         Channel(
             id = "maa_gold",
             name = "Star Maa Gold",
             nameTelugu = "స్టార్ మా గోల్డ్",
             category = "Entertainment",
-            youtubeChannelId = "", // TODO: add official YouTube channel ID for Star Maa Gold
-            logoUrl = ""
+            youtubeChannelId = "",
+            enabled = false,
+            isVerified = false,
+            verificationNote = "Disabled: official UC channel ID not configured"
         )
     )
 
-    fun getById(id: String): Channel = allChannels.find { it.id == id } ?: allChannels.first()
+    /** Only enabled channels with a valid, verified official YouTube UC channel ID. */
+    val enabledChannels: List<Channel>
+        get() = allChannels.filter {
+            it.enabled && it.isVerified && CHANNEL_ID_REGEX.matches(it.youtubeChannelId)
+        }
+
+    fun getById(id: String): Channel =
+        enabledChannels.find { it.id == id }
+            ?: enabledChannels.firstOrNull()
+            ?: allChannels.first()
 }

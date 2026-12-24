@@ -57,7 +57,7 @@ data class MainUiState(
     val onboardingStep: Int = 1,
     val panchangDate: LocalDate = LocalDate.now(),
     val panchangData: PanchangData = PanchangProvider.getPanchangForDate(LocalDate.now(), CityData.defaultCity),
-    val selectedChannel: Channel = ChannelsData.allChannels.first(),
+    val selectedChannel: Channel = ChannelsData.enabledChannels.firstOrNull() ?: ChannelsData.allChannels.first(),
     val selectedLiveCategory: String = "ALL", // "FAVORITES", "ALL", "Devotional", "Telugu News", "National News", "Entertainment"
     /** Null until the first calculation finishes. */
     val eclipses: List<com.example.data.eclipses.Eclipse>? = null,
