@@ -60,6 +60,8 @@ import com.example.astrology.birthprofile.BirthProfile
 import com.example.astrology.birthprofile.BirthProfilesState
 import com.example.astrology.birthprofile.BirthTimeAccuracy
 import com.example.astrology.kundali.AscendantCalculationResult
+import com.example.astrology.kundali.BoundaryStability
+import com.example.astrology.kundali.BoundaryTransition
 import com.example.astrology.kundali.GrahaPosition
 import com.example.astrology.kundali.JanmaKundaliChart
 import com.example.astrology.kundali.JanmaKundaliResult
@@ -70,8 +72,11 @@ import com.example.ui.theme.BrandAntiqueGold
 import com.example.ui.theme.BrandCream
 import com.example.ui.theme.BrandDeepTeal
 import com.example.ui.theme.BrandSecondaryTeal
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val utcTransitionFmt = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US).withZone(ZoneOffset.UTC)
 
 private val kundaliDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val kundaliTimeFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)
@@ -336,13 +341,32 @@ fun JanmaKundaliScreen(
                             }
                             is JanmaKundaliResult.FullChart -> {
                                 val chart = res.chart
+                                if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
+                                    item {
+                                        ApproximateNonDefiniteBanner(
+                                            uncertaintyMinutes = chart.input.uncertaintyMinutes ?: 30,
+                                            isTe = isTe,
+                                        )
+                                    }
+                                }
                                 item { KeyPlacementsSummaryCard(chart, isTe) }
-                                if (chart.uncertainty.warningsEn.isNotEmpty()) {
-                                    item { UncertaintyWarningsCard(chart.uncertainty.warningsEn, chart.uncertainty.warningsTe, isTe) }
+                                if (chart.uncertainty.warningsEn.isNotEmpty() || chart.uncertainty.detectedTransitions.isNotEmpty()) {
+                                    item {
+                                        UncertaintyWarningsCard(
+                                            warningsEn = chart.uncertainty.warningsEn,
+                                            warningsTe = chart.uncertainty.warningsTe,
+                                            transitions = chart.uncertainty.detectedTransitions,
+                                            isTe = isTe,
+                                        )
+                                    }
                                 }
                                 item {
                                     Text(
-                                        text = if (isTe) "దక్షిణ భారతీయ D1 రాశి చక్రం" else "South Indian D1 Rashi Chart",
+                                        text = if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
+                                            if (isTe) "నమూనా దక్షిణ భారతీయ D1 రాశి చక్రం (నిర్ధారితం కాదు)" else "Nominal South Indian D1 Chart (Not Definite)"
+                                        } else {
+                                            if (isTe) "దక్షిణ భారతీయ D1 రాశి చక్రం" else "South Indian D1 Rashi Chart"
+                                        },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onBackground,
@@ -443,11 +467,59 @@ private fun ProfileSummaryStrip(
 }
 
 @Composable
+private fun ApproximateNonDefiniteBanner(uncertaintyMinutes: Int, isTe: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("kundali_approximate_non_definite_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isTe) {
+                        "సుమారు జన్మ సమయం (±$uncertaintyMinutes నిమి.) — నిర్ధారిత జాతకం కాదు"
+                    } else {
+                        "Approximate Birth Time (±$uncertaintyMinutes min) — Not a Definite Chart"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    text = if (isTe) {
+                        "ఈ చార్ట్ నమోదు చేసిన సమయానికి సంబంధించిన నమూనా మాత్రమే. ఖచ్చితమైన లగ్నం లేదా నక్షత్రం కోసం కింది సరిహద్దు స్థిరత్వం పరిశీలించండి."
+                    } else {
+                        "Displayed placements reflect the nominal midpoint only. Check boundary stability and detected transition windows below before relying on Lagna, Rashi, Nakshatra, or Pada."
+                    },
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun KeyPlacementsSummaryCard(
     chart: JanmaKundaliChart,
     isTe: Boolean,
 ) {
     val lang = if (isTe) Language.TELUGU else Language.ENGLISH
+    val u = chart.uncertainty
     val ascLabel = when (val asc = chart.ascendant) {
         is AscendantCalculationResult.Computed -> if (isTe) asc.rashi.nameTe else asc.rashi.nameEn
         is AscendantCalculationResult.Undefined -> if (isTe) "నిర్వచించబడదు" else "Undefined"
@@ -459,21 +531,45 @@ private fun KeyPlacementsSummaryCard(
         modifier = Modifier.fillMaxWidth().testTag("kundali_summary_card"),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = if (isTe) "జన్మ జాతక సారాంశం" else "Janma Kundali Summary",
-                color = BrandAntiqueGold,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isTe) "జన్మ జాతక సారాంశం" else "Janma Kundali Summary",
+                    color = BrandAntiqueGold,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
+                if (!u.isDefiniteChart) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = BrandAntiqueGold.copy(alpha = 0.22f),
+                    ) {
+                        Text(
+                            text = if (isTe) "నిర్ధారితం కాదు" else "Non-definite",
+                            color = BrandAntiqueGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SummaryMetric(
                     label = if (isTe) "జన్మ రాశి" else "Moon Sign",
                     value = if (isTe) chart.janmaRashi.nameTe else chart.janmaRashi.nameEn,
+                    stability = u.moonRashiStability,
+                    language = lang,
                     modifier = Modifier.weight(1f),
                 )
                 SummaryMetric(
                     label = if (isTe) "లగ్నం" else "Ascendant",
                     value = ascLabel,
+                    stability = u.lagnaStability,
+                    language = lang,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -481,11 +577,15 @@ private fun KeyPlacementsSummaryCard(
                 SummaryMetric(
                     label = if (isTe) "జన్మ నక్షత్రం" else "Birth Nakshatra",
                     value = if (isTe) chart.janmaNakshatra.nameTe else chart.janmaNakshatra.nameEn,
+                    stability = u.moonNakshatraStability,
+                    language = lang,
                     modifier = Modifier.weight(1f),
                 )
                 SummaryMetric(
                     label = if (isTe) "పాదం / అధిపతి" else "Pada / Lord",
                     value = "${chart.janmaNakshatra.pada} • ${chart.janmaNakshatraLord.shortLabel(lang)}",
+                    stability = u.moonPadaStability,
+                    language = lang,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -494,8 +594,19 @@ private fun KeyPlacementsSummaryCard(
 }
 
 @Composable
-private fun SummaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(end = 6.dp)) {
+private fun SummaryMetric(
+    label: String,
+    value: String,
+    stability: BoundaryStability,
+    language: Language,
+    modifier: Modifier = Modifier,
+) {
+    val badgeColor = when (stability) {
+        BoundaryStability.STABLE -> BrandCream.copy(alpha = 0.16f)
+        BoundaryStability.CHANGES, BoundaryStability.UNAVAILABLE -> MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
+        BoundaryStability.UNCERTAIN -> BrandAntiqueGold.copy(alpha = 0.35f)
+    }
+    Column(modifier = modifier.padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(text = label, fontSize = 10.5.sp, color = BrandCream.copy(alpha = 0.75f))
         Text(
             text = value,
@@ -505,6 +616,17 @@ private fun SummaryMetric(label: String, value: String, modifier: Modifier = Mod
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Surface(shape = RoundedCornerShape(4.dp), color = badgeColor) {
+            Text(
+                text = stability.label(language),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = BrandCream,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
     }
 }
 
@@ -558,7 +680,12 @@ private fun UnknownTimeSummarySection(summary: UnknownTimeBirthSummary, isTe: Bo
 }
 
 @Composable
-private fun UncertaintyWarningsCard(warningsEn: List<String>, warningsTe: List<String>, isTe: Boolean) {
+private fun UncertaintyWarningsCard(
+    warningsEn: List<String>,
+    warningsTe: List<String>,
+    transitions: List<BoundaryTransition>,
+    isTe: Boolean,
+) {
     val list = if (isTe) warningsTe else warningsEn
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -579,6 +706,32 @@ private fun UncertaintyWarningsCard(warningsEn: List<String>, warningsTe: List<S
             }
             list.forEach { w ->
                 Text(text = "• $w", fontSize = 11.5.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            if (transitions.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    text = if (isTe) "గుర్తించిన సరిహద్దు మార్పు సమయాలు (UTC)" else "Detected Boundary Transition Windows (UTC)",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                transitions.take(10).forEach { tr ->
+                    val label = if (isTe) "${tr.fromLabelTe} → ${tr.toLabelTe}" else "${tr.fromLabelEn} → ${tr.toLabelEn}"
+                    val cat = when (tr.category) {
+                        "LAGNA" -> if (isTe) "లగ్నం" else "Lagna"
+                        "MOON_RASHI" -> if (isTe) "చంద్ర రాశి" else "Moon Rashi"
+                        "MOON_NAKSHATRA" -> if (isTe) "నక్షత్రం" else "Nakshatra"
+                        "MOON_PADA" -> if (isTe) "పాదం" else "Pada"
+                        else -> tr.category
+                    }
+                    val win = "${utcTransitionFmt.format(tr.windowStartUtc)}–${utcTransitionFmt.format(tr.windowEndUtc)} UTC"
+                    Text(
+                        text = "• $cat: $label ($win)",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
     }

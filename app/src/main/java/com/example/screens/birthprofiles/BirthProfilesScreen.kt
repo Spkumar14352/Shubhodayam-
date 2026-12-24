@@ -293,7 +293,17 @@ fun BirthProfilesScreen(
                                             state.storageError == StorageError.KEY_INVALIDATED -> if (isTe) {
                                                 "భద్రతా కీ మార్చబడింది లేదా చెల్లదు. మీ ఎన్క్రిప్టెడ్ డేటా తొలగించబడలేదు. మీరు రీసెట్ ఎంచుకోవచ్చు."
                                             } else {
-                                                "Encryption key was permanently invalidated. Encrypted data was preserved; authorize a reset only if recovery is impossible."
+                                                "Encryption key was permanently invalidated. Encrypted data was preserved; authorize a reset to remove the dead key and recreate a valid one."
+                                            }
+                                            state.storageError == StorageError.KEY_RESET_FAILED -> if (isTe) {
+                                                "పాత ఎన్క్రిప్టెడ్ డేటా తొలగించబడింది, కానీ చెల్లని భద్రతా కీని తొలగించడం విఫలమైంది. దయచేసి రీసెట్ మళ్లీ ప్రయత్నించండి."
+                                            } else {
+                                                "Encrypted storage was cleared, but removing the invalidated Keystore key failed. Plaintext save remains blocked — please retry reset."
+                                            }
+                                            state.storageError == StorageError.KEY_RECREATION_FAILED -> if (isTe) {
+                                                "పాత డేటా తొలగించబడింది, కానీ కొత్త భద్రతా కీ సృష్టించబడలేదు లేదా ధృవీకరించబడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                            } else {
+                                                "Encrypted storage was cleared, but recreating or verifying a fresh Keystore key failed. Plaintext save remains blocked — please retry reset."
                                             }
                                             state.storageError == StorageError.DECRYPTION_AUTH_FAILED -> if (isTe) {
                                                 "జన్మ వివరాలను డీక్రిప్ట్ చేయడం విఫలమైంది. డేటా భద్రంగా ఉంచబడింది."

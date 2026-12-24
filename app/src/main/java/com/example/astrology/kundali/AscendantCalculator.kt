@@ -115,7 +115,25 @@ object AscendantCalculator {
             )
         }
 
-        val tropicalAsc = VedicAngleMath.normalizeDegrees(Math.toDegrees(atan2(numerator, denominator)))
+        var tropicalAsc = VedicAngleMath.normalizeDegrees(Math.toDegrees(atan2(numerator, denominator)))
+
+        // Disambiguate rising (Ascendant) vs setting (Descendant) ecliptic-horizon intersection.
+        // Inside the Arctic/Antarctic circles (|φ| > 90° - ε), atan2() can select the western
+        // setting branch (180° off). For a rising point, dh/dt = -cos(φ)cos(δ)sin(H) > 0, so
+        // sin(RAMC - RA(λ)) must be negative. Flip by +180° if the candidate is setting.
+        val ascRad = Math.toRadians(tropicalAsc)
+        val raRad = atan2(sin(ascRad) * cos(eps), cos(ascRad))
+        val sinHourAngle = sin(theta - raRad)
+        if (!sinHourAngle.isFinite() || abs(sinHourAngle) < 1e-12) {
+            return AscendantCalculationResult.Undefined(
+                reasonEn = "Horizon and ecliptic are nearly tangent or coplanar at this moment and latitude.",
+                reasonTe = "ఈ సమయం మరియు అక్షాంశం వద్ద క్షితిజం మరియు క్రాంతివృత్తం దాదాపు ఏకీభవించి ఉన్నాయి.",
+            )
+        }
+        if (sinHourAngle > 0.0) {
+            tropicalAsc = VedicAngleMath.normalizeDegrees(tropicalAsc + 180.0)
+        }
+
         val siderealAsc = LahiriAyanamsaCalculator.tropicalToSidereal(tropicalAsc, ayanamsaDeg)
         val rashi = VedicClassifier.classifyRashi(siderealAsc)
         val nakshatra = VedicClassifier.classifyNakshatra(siderealAsc)

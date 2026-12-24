@@ -42,6 +42,8 @@ data class BirthProfilesState(
 enum class StorageError {
     KEYSTORE_TEMPORARILY_UNAVAILABLE,
     KEY_INVALIDATED,
+    KEY_RESET_FAILED,
+    KEY_RECREATION_FAILED,
     DECRYPTION_AUTH_FAILED,
     CORRUPTED_CIPHERTEXT,
     UNSUPPORTED_SCHEMA_VERSION,
@@ -52,6 +54,17 @@ enum class StorageError {
     DUPLICATE_SAVE_IN_FLIGHT,
     /** Retained for backward compatibility with Phase 5B.2-B callers. */
     CORRUPTED_STORAGE_CLEARED,
+}
+
+sealed interface ResetStorageResult {
+    data object Recovered : ResetStorageResult
+    data object NotConfirmed : ResetStorageResult
+    data class PrefsClearFailed(val error: StorageError = StorageError.PERSISTENCE_FAILED) : ResetStorageResult
+    data class PartialKeyFailure(
+        val prefsCleared: Boolean,
+        val recoveryResult: KeyRecoveryResult,
+        val error: StorageError,
+    ) : ResetStorageResult
 }
 
 sealed interface SaveBirthProfileResult {
@@ -118,6 +131,46 @@ class BirthProfilesRepository(
 
     @Synchronized
     fun retryLoad(): BirthProfilesState {
+        val current = _state.value
+        if (current.storageError == StorageError.KEY_RESET_FAILED ||
+            current.storageError == StorageError.KEY_RECREATION_FAILED
+        ) {
+            val prefsEmpty = runCatching {
+                encryptedPrefs?.getString(KEY_ENCRYPTED_ENVELOPE, null).isNullOrBlank()
+            }.getOrDefault(false)
+            if (prefsEmpty) {
+                return when (profileCipher.resetKeyAndVerify()) {
+                    KeyRecoveryResult.Ready -> {
+                        val recovered = BirthProfilesState(
+                            storageError = null,
+                            hasLockedEncryptedData = false,
+                            recoveredFromCorruption = true,
+                            migrationPending = false,
+                        )
+                        _state.value = recovered
+                        recovered
+                    }
+                    is KeyRecoveryResult.AliasDeleteFailed -> {
+                        val failed = current.copy(
+                            storageError = StorageError.KEY_RESET_FAILED,
+                            hasLockedEncryptedData = true,
+                        )
+                        _state.value = failed
+                        failed
+                    }
+                    is KeyRecoveryResult.KeyRecreationFailed,
+                    is KeyRecoveryResult.KeyVerificationFailed,
+                    -> {
+                        val failed = current.copy(
+                            storageError = StorageError.KEY_RECREATION_FAILED,
+                            hasLockedEncryptedData = true,
+                        )
+                        _state.value = failed
+                        failed
+                    }
+                }
+            }
+        }
         val loaded = loadState()
         _state.value = loaded
         return loaded
@@ -572,26 +625,83 @@ class BirthProfilesRepository(
     /**
      * Explicit user-authorized reset for permanently locked/corrupted encrypted storage.
      * Refuses to execute unless `userConfirmed == true`.
+     *
+     * Phase 5B.2-C.1 recovery sequence:
+     * 1. Clear encrypted preferences with checked `commit()`.
+     * 2. Remove the dedicated Keystore alias, recreate a fresh AES-256-GCM key, and verify
+     *    it via an in-memory encrypt→decrypt roundtrip probe.
+     * 3. Never swallow partial cleanup or key recreation failures; never fall back to plaintext.
      */
     @Synchronized
-    fun resetLockedStorage(userConfirmed: Boolean): Boolean {
-        if (!userConfirmed) return false
+    fun resetLockedStorageDetailed(userConfirmed: Boolean): ResetStorageResult {
+        if (!userConfirmed) return ResetStorageResult.NotConfirmed
+
+        val shouldResetKey = _state.value.storageError == StorageError.KEY_INVALIDATED ||
+            _state.value.storageError == StorageError.KEY_RESET_FAILED ||
+            _state.value.storageError == StorageError.KEY_RECREATION_FAILED ||
+            _state.value.hasLockedEncryptedData
+
         if (!clearPrefsLocked()) {
             _state.value = _state.value.copy(storageError = StorageError.PERSISTENCE_FAILED)
-            return false
+            return ResetStorageResult.PrefsClearFailed(StorageError.PERSISTENCE_FAILED)
         }
+
+        if (shouldResetKey) {
+            when (val recovery = profileCipher.resetKeyAndVerify()) {
+                KeyRecoveryResult.Ready -> Unit
+                is KeyRecoveryResult.AliasDeleteFailed -> {
+                    _state.value = _state.value.copy(
+                        profiles = emptyList(),
+                        activeProfileId = null,
+                        storageError = StorageError.KEY_RESET_FAILED,
+                        hasLockedEncryptedData = true,
+                        recoveredFromCorruption = false,
+                    )
+                    return ResetStorageResult.PartialKeyFailure(
+                        prefsCleared = true,
+                        recoveryResult = recovery,
+                        error = StorageError.KEY_RESET_FAILED,
+                    )
+                }
+                is KeyRecoveryResult.KeyRecreationFailed,
+                is KeyRecoveryResult.KeyVerificationFailed,
+                -> {
+                    _state.value = _state.value.copy(
+                        profiles = emptyList(),
+                        activeProfileId = null,
+                        storageError = StorageError.KEY_RECREATION_FAILED,
+                        hasLockedEncryptedData = true,
+                        recoveredFromCorruption = false,
+                    )
+                    return ResetStorageResult.PartialKeyFailure(
+                        prefsCleared = true,
+                        recoveryResult = recovery,
+                        error = StorageError.KEY_RECREATION_FAILED,
+                    )
+                }
+            }
+        }
+
         _state.value = BirthProfilesState(
             storageError = null,
             hasLockedEncryptedData = false,
             recoveredFromCorruption = true,
             migrationPending = false,
         )
-        return true
+        return ResetStorageResult.Recovered
     }
 
-    suspend fun resetLockedStorageAsync(userConfirmed: Boolean): Boolean = withContext(ioDispatcher) {
-        asyncMutex.withLock { resetLockedStorage(userConfirmed) }
-    }
+    @Synchronized
+    fun resetLockedStorage(userConfirmed: Boolean): Boolean =
+        resetLockedStorageDetailed(userConfirmed) is ResetStorageResult.Recovered
+
+    suspend fun resetLockedStorageDetailedAsync(userConfirmed: Boolean): ResetStorageResult =
+        withContext(ioDispatcher) {
+            asyncMutex.withLock { resetLockedStorageDetailed(userConfirmed) }
+        }
+
+    suspend fun resetLockedStorageAsync(userConfirmed: Boolean): Boolean =
+        resetLockedStorageDetailedAsync(userConfirmed) is ResetStorageResult.Recovered
 
     /** Unlinks deleted family profile references without deleting birth profile records. */
     @Synchronized

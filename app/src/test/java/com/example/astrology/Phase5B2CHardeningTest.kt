@@ -300,7 +300,10 @@ class Phase5B2CHardeningTest {
     fun birthplaceCatalog_removesUnsubstantiated2To5KmClaim_andKeepsProvenance() {
         assertFalse(BirthplaceCatalog.DEFAULT_SOURCE_REF.contains("2–5 km"))
         assertFalse(BirthplaceCatalog.DEFAULT_SOURCE_REF.contains("2-5 km"))
-        assertTrue(BirthplaceCatalog.CATALOG_VERSION.startsWith("1.1.0"))
+        assertTrue(
+            "Unexpected catalog version: ${BirthplaceCatalog.CATALOG_VERSION}",
+            BirthplaceCatalog.CATALOG_VERSION.startsWith("1.1.") || BirthplaceCatalog.CATALOG_VERSION.startsWith("1.2."),
+        )
         assertEquals(47, BirthplaceCatalog.entries.size)
         for (precision in CoordinatePrecision.entries) {
             assertFalse(precision.labelEn.contains("2–5 km"))

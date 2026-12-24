@@ -32,6 +32,24 @@ enum class CoordinatePrecision(
         if (language == Language.TELUGU) labelTe else labelEn
 }
 
+enum class BirthplaceVerificationStatus(
+    val labelEn: String,
+    val labelTe: String,
+) {
+    VERIFIED_CROSSCHECKED(
+        labelEn = "Cross-checked (≤5 km)",
+        labelTe = "సరిపోల్చబడింది (≤5 కి.మీ.)",
+    ),
+    DISCREPANCY_FLAGGED(
+        labelEn = "Centroid offset flagged (>5 km)",
+        labelTe = "కేంద్ర బిందువు వ్యత్యాసం గుర్తించబడింది (>5 కి.మీ.)",
+    ),
+    UNVERIFIED(
+        labelEn = "Pending external verification",
+        labelTe = "బాహ్య ధృవీకరణ పెండింగ్‌లో ఉంది",
+    ),
+}
+
 /**
  * Versioned offline-first birthplace catalog entry (WGS-84 datum).
  */
@@ -50,6 +68,12 @@ data class BirthplaceEntry(
     val timeZoneId: String = "Asia/Kolkata",
     val aliases: List<String> = emptyList(),
     val precision: CoordinatePrecision = CoordinatePrecision.CITY_CENTROID,
+    val recordId: String = "",
+    val sourceUrl: String = "",
+    val verifiedDate: String = BirthplaceCatalog.LAST_VERIFIED_DATE,
+    val coordinateConvention: String = BirthplaceCatalog.DEFAULT_COORDINATE_CONVENTION,
+    val precisionNote: String = BirthplaceCatalog.DEFAULT_PRECISION_NOTE,
+    val verificationStatus: BirthplaceVerificationStatus = BirthplaceVerificationStatus.UNVERIFIED,
     val sourceRef: String = BirthplaceCatalog.DEFAULT_SOURCE_REF,
     val licenseInfo: String = BirthplaceCatalog.DEFAULT_LICENSE_INFO,
     val priorityRegion: Boolean = false,
@@ -75,7 +99,7 @@ data class BirthplaceEntry(
         longitude = longitude,
         timeZoneId = timeZoneId,
         precision = precision,
-        sourceRef = sourceRef,
+        sourceRef = if (recordId.isNotBlank()) "Wikidata $recordId ($sourceUrl)" else sourceRef,
         isManual = false,
     )
 }

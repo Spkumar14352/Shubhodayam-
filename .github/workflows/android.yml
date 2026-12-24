@@ -119,8 +119,27 @@ jobs:
           EOF
           cat app/build/outputs/apk/debug/build-manifest.json
 
+      - name: Cache Robolectric Instrumented Android SDKs
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-sdks-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', '.github/scripts/prefetch_robolectric_sdks.sh') }}
+          restore-keys: |
+            robolectric-sdks-${{ runner.os }}-
+
+      - name: Prefetch & Verify Robolectric SDK Artifacts (SHA-512)
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/prefetch_robolectric_sdks.sh
+          bash .github/scripts/prefetch_robolectric_sdks.sh
+
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+        run: |
+          set -euo pipefail
+          if ! ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon; then
+            echo "::error::[TEST_ASSERTION_OR_RUNTIME] :app:testDebugUnitTest failed after verified Robolectric SDK prefetch. Inspect XML reports in app/build/test-results/testDebugUnitTest/."
+            exit 1
+          fi
 
       - name: Run Android Lint (Debug)
         run: ./gradlew :app:lintDebug --stacktrace --no-daemon

@@ -123,7 +123,31 @@ data class WholeSignHouse(
 )
 
 /**
- * Stability flags produced across the birth-time uncertainty interval.
+ * Conservative stability classification across an evaluated birth-time interval.
+ * Never reports [STABLE] solely because a small number of samples agreed.
+ */
+enum class BoundaryStability(val labelEn: String, val labelTe: String) {
+    STABLE("Stable", "స్థిరం"),
+    CHANGES("Changes in window", "వ్యవధిలో మారుతుంది"),
+    UNCERTAIN("Uncertain", "అనిశ్చితం"),
+    UNAVAILABLE("Unavailable", "అందుబాటులో లేదు");
+
+    fun label(language: Language): String =
+        if (language == Language.TELUGU) labelTe else labelEn
+}
+
+data class BoundaryTransition(
+    val category: String, // "LAGNA", "MOON_RASHI", "MOON_NAKSHATRA", "MOON_PADA"
+    val fromLabelEn: String,
+    val toLabelEn: String,
+    val fromLabelTe: String,
+    val toLabelTe: String,
+    val windowStartUtc: Instant,
+    val windowEndUtc: Instant,
+)
+
+/**
+ * Conservatively bounded stability assessment produced across the birth-time uncertainty interval.
  */
 data class UncertaintyAssessment(
     val accuracyMode: BirthTimeAccuracy,
@@ -133,14 +157,32 @@ data class UncertaintyAssessment(
     val isMoonRashiStable: Boolean,
     val isMoonNakshatraStable: Boolean,
     val isMoonPadaStable: Boolean,
+    val lagnaStability: BoundaryStability = if (isLagnaStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
+    val moonRashiStability: BoundaryStability = if (isMoonRashiStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
+    val moonNakshatraStability: BoundaryStability = if (isMoonNakshatraStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
+    val moonPadaStability: BoundaryStability = if (isMoonPadaStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
     val candidateLagnaRashis: List<RashiClassification> = emptyList(),
     val candidateMoonRashis: List<RashiClassification> = emptyList(),
     val candidateNakshatras: List<NakshatraClassification> = emptyList(),
+    val candidatePadas: List<Int> = emptyList(),
+    val detectedTransitions: List<BoundaryTransition> = emptyList(),
     val warningsEn: List<String> = emptyList(),
     val warningsTe: List<String> = emptyList(),
+    val evaluationMethod: String = "BOUNDED_ADAPTIVE_INTERVAL_BISECTION",
+    val analysisStepSeconds: Long = 0L,
 ) {
+    val isDefiniteChart: Boolean
+        get() = accuracyMode == BirthTimeAccuracy.EXACT &&
+            lagnaStability == BoundaryStability.STABLE &&
+            moonRashiStability == BoundaryStability.STABLE &&
+            moonNakshatraStability == BoundaryStability.STABLE &&
+            moonPadaStability == BoundaryStability.STABLE
+
     val hasAnyInstability: Boolean
-        get() = !isLagnaStable || !isMoonRashiStable || !isMoonNakshatraStable || !isMoonPadaStable
+        get() = lagnaStability != BoundaryStability.STABLE ||
+            moonRashiStability != BoundaryStability.STABLE ||
+            moonNakshatraStability != BoundaryStability.STABLE ||
+            moonPadaStability != BoundaryStability.STABLE
 }
 
 data class KundaliMethodInfo(

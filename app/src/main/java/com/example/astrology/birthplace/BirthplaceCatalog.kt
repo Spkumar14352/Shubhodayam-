@@ -18,12 +18,14 @@ import java.text.Normalizer
  * - Geographic coordinate facts are redistributed with GeoNames CC BY 4.0 attribution.
  */
 object BirthplaceCatalog {
-    const val CATALOG_VERSION = "1.1.0-ap-ts-in"
+    const val CATALOG_VERSION = "1.2.0-ap-ts-in"
     const val LAST_VERIFIED_DATE = "2026-12-24"
-    const val DEFAULT_SOURCE_REF = "GeoNames / Wikipedia WGS-84 reference centroid (aligned with CityData.kt; v1.1.0)"
-    const val DEFAULT_LICENSE_INFO = "CC BY 4.0 (GeoNames attribution) / public-domain factual coordinates"
-    const val COVERAGE_NOTE_EN = "Covers 47 AP, Telangana & major Indian city/town centroids (no guaranteed km radius or village-level coverage). Use Manual Entry for unlisted places."
-    const val COVERAGE_NOTE_TE = "ఆంధ్రప్రదేశ్, తెలంగాణ మరియు ప్రధాన భారత నగరాల 47 కేంద్రాల వివరాలు మాత్రమే (గ్రామ స్థాయి కవరేజీ లేదు). జాబితాలో లేని ప్రాంతాలకు మాన్యువల్ నమోదు ఉపయోగించండి."
+    const val DEFAULT_COORDINATE_CONVENTION = "WGS-84 city/town administrative centroid"
+    const val DEFAULT_PRECISION_NOTE = "City/town centroid only; not birth-hospital or street-level. Typical municipal span 3–25 km."
+    const val DEFAULT_SOURCE_REF = "Wikidata CC0 entity Q-ID & WGS-84 coordinates cross-checked via Wikipedia API (v1.2.0)"
+    const val DEFAULT_LICENSE_INFO = "Wikidata CC0 1.0 (structured Q-ID & coordinates); Wikipedia CC BY-SA 4.0"
+    const val COVERAGE_NOTE_EN = "Covers 47 AP, Telangana & major Indian city/town centroids (45 cross-checked ≤5 km, 2 metro centroid offsets flagged; no village-level coverage). Use Manual Entry for unlisted places."
+    const val COVERAGE_NOTE_TE = "ఆంధ్రప్రదేశ్, తెలంగాణ మరియు ప్రధాన భారత నగరాల 47 కేంద్రాల వివరాలు మాత్రమే (45 ≤5 కి.మీ. సరిపోలాయి, 2 మెట్రో కేంద్ర వ్యత్యాసాలు గుర్తించబడ్డాయి). జాబితాలో లేని ప్రాంతాలకు మాన్యువల్ నమోదు ఉపయోగించండి."
 
     val entries: List<BirthplaceEntry> = listOf(
         // ==================== Andhra Pradesh (22 verified entries) ====================
@@ -40,6 +42,9 @@ object BirthplaceCatalog {
             aliases = listOf("ong", "ongolu", "prakasam", "ప్రకాశం", "ఒంగోలు"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1920249",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1920249",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_vijayawada",
@@ -54,6 +59,9 @@ object BirthplaceCatalog {
             aliases = listOf("vja", "bezwada", "bezawada", "ntr", "బెజవాడ", "విజయవాడ"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q200017",
+            sourceUrl = "https://www.wikidata.org/wiki/Q200017",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_guntur",
@@ -68,6 +76,9 @@ object BirthplaceCatalog {
             aliases = listOf("gnt", "gunturu", "గుంటూరు"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q3120966",
+            sourceUrl = "https://www.wikidata.org/wiki/Q3120966",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_visakhapatnam",
@@ -82,6 +93,10 @@ object BirthplaceCatalog {
             aliases = listOf("vizag", "vzg", "waltair", "వైజాగ్", "విశాఖ"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q200016",
+            sourceUrl = "https://www.wikidata.org/wiki/Q200016",
+            verificationStatus = BirthplaceVerificationStatus.DISCREPANCY_FLAGGED,
+            precisionNote = "Metro centroid offset 7.85 km vs Wikidata (17.693889, 83.292222); not silently overwritten.",
         ),
         BirthplaceEntry(
             id = "in_ap_tirupati",
@@ -96,6 +111,9 @@ object BirthplaceCatalog {
             aliases = listOf("tpt", "tirumala", "thirupati", "తిరుమల"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1436816",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1436816",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_nellore",
@@ -110,6 +128,9 @@ object BirthplaceCatalog {
             aliases = listOf("nlr", "spsr", "nelluru", "vikramasimhapuri"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q61434",
+            sourceUrl = "https://www.wikidata.org/wiki/Q61434",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_kurnool",
@@ -124,6 +145,9 @@ object BirthplaceCatalog {
             aliases = listOf("knl", "kurnulu", "kandanavolu"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q3635276",
+            sourceUrl = "https://www.wikidata.org/wiki/Q3635276",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_kadapa",
@@ -138,6 +162,9 @@ object BirthplaceCatalog {
             aliases = listOf("cuddapah", "ysr", "kdp", "వైఎస్ఆర్", "కడప"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q30651",
+            sourceUrl = "https://www.wikidata.org/wiki/Q30651",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_rajamahendravaram",
@@ -152,6 +179,9 @@ object BirthplaceCatalog {
             aliases = listOf("rajahmundry", "rjy", "రాజమండ్రి", "east godavari"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1639492",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1639492",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_kakinada",
@@ -166,6 +196,9 @@ object BirthplaceCatalog {
             aliases = listOf("kkd", "cocanada", "కాకినాడ"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q59018",
+            sourceUrl = "https://www.wikidata.org/wiki/Q59018",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_srikakulam",
@@ -180,6 +213,9 @@ object BirthplaceCatalog {
             aliases = listOf("skl", "chicacole", "శ్రీకాకుళం"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q671757",
+            sourceUrl = "https://www.wikidata.org/wiki/Q671757",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_vizianagaram",
@@ -194,6 +230,9 @@ object BirthplaceCatalog {
             aliases = listOf("vzm", "vijayanagaram", "విజయనగరం"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q3619248",
+            sourceUrl = "https://www.wikidata.org/wiki/Q3619248",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_eluru",
@@ -208,6 +247,9 @@ object BirthplaceCatalog {
             aliases = listOf("elr", "ellore", "west godavari", "పశ్చిమ గోదావరి"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1003496",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1003496",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_bapatla",
@@ -222,6 +264,9 @@ object BirthplaceCatalog {
             aliases = listOf("bpt", "bapatla", "బాపట్ల"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q633274",
+            sourceUrl = "https://www.wikidata.org/wiki/Q633274",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_chirala",
@@ -236,6 +281,9 @@ object BirthplaceCatalog {
             aliases = listOf("cheerala", "kshira puri", "prakasam", "చీరాల"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q1193800",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1193800",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_markapur",
@@ -250,6 +298,9 @@ object BirthplaceCatalog {
             aliases = listOf("markapuram", "markapur", "మార్కాపూర్", "మార్కాపురం"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q11103996",
+            sourceUrl = "https://www.wikidata.org/wiki/Q11103996",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_addanki",
@@ -264,6 +315,9 @@ object BirthplaceCatalog {
             aliases = listOf("addanki", "prakasam", "అద్దంకి"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q65665421",
+            sourceUrl = "https://www.wikidata.org/wiki/Q65665421",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_machilipatnam",
@@ -278,6 +332,9 @@ object BirthplaceCatalog {
             aliases = listOf("mtm", "masulipatnam", "bandar", "బందరు", "కృష్ణా"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q845662",
+            sourceUrl = "https://www.wikidata.org/wiki/Q845662",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_narasaraopet",
@@ -292,6 +349,9 @@ object BirthplaceCatalog {
             aliases = listOf("nrt", "palnadu", "narasaraopeta", "పల్నాడు"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q2483789",
+            sourceUrl = "https://www.wikidata.org/wiki/Q2483789",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_anantapur",
@@ -306,6 +366,9 @@ object BirthplaceCatalog {
             aliases = listOf("atp", "ananthapuramu", "ananthapur", "అనంతపురము"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q760144",
+            sourceUrl = "https://www.wikidata.org/wiki/Q760144",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_chittoor",
@@ -320,6 +383,9 @@ object BirthplaceCatalog {
             aliases = listOf("ctr", "chittor", "చిత్తూరు"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q11198998",
+            sourceUrl = "https://www.wikidata.org/wiki/Q11198998",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ap_nandyal",
@@ -334,6 +400,9 @@ object BirthplaceCatalog {
             aliases = listOf("ndl", "nandyala", "నంద్యాల"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1772751",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1772751",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
 
         // ==================== Telangana (11 verified entries) ====================
@@ -350,6 +419,9 @@ object BirthplaceCatalog {
             aliases = listOf("hyd", "bhagyanagaram", "భాగ్యనగరం", "hyderbad"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1361",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1361",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_secunderabad",
@@ -364,6 +436,9 @@ object BirthplaceCatalog {
             aliases = listOf("secbad", "sikandarabad", "సికింద్రాబాద్"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1003502",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1003502",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_warangal",
@@ -378,6 +453,9 @@ object BirthplaceCatalog {
             aliases = listOf("wgl", "hanamkonda", "hanumakonda", "orugallu", "ఓరుగల్లు", "హనుమకొండ"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q25563103",
+            sourceUrl = "https://www.wikidata.org/wiki/Q25563103",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_karimnagar",
@@ -392,6 +470,9 @@ object BirthplaceCatalog {
             aliases = listOf("krm", "elgandal", "కరీంనగర్"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q16039783",
+            sourceUrl = "https://www.wikidata.org/wiki/Q16039783",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_khammam",
@@ -406,6 +487,9 @@ object BirthplaceCatalog {
             aliases = listOf("kmm", "stambhadri", "ఖమ్మం"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1921496",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1921496",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_nizamabad",
@@ -420,6 +504,9 @@ object BirthplaceCatalog {
             aliases = listOf("nzb", "indur", "ఇందూరు", "నిజామాబాద్"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q41473",
+            sourceUrl = "https://www.wikidata.org/wiki/Q41473",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_nalgonda",
@@ -434,6 +521,9 @@ object BirthplaceCatalog {
             aliases = listOf("nlg", "nalagonda", "నీలగిరి", "నల్గొండ"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q1949850",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1949850",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_mahabubnagar",
@@ -448,6 +538,9 @@ object BirthplaceCatalog {
             aliases = listOf("mbnr", "mahbubnagar", "palamuru", "పాలమూరు", "మహబూబ్నగర్"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q2768192",
+            sourceUrl = "https://www.wikidata.org/wiki/Q2768192",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_siddipet",
@@ -462,6 +555,9 @@ object BirthplaceCatalog {
             aliases = listOf("siddipeta", "సిద్దిపేట"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q260547",
+            sourceUrl = "https://www.wikidata.org/wiki/Q260547",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_adilabad",
@@ -476,6 +572,9 @@ object BirthplaceCatalog {
             aliases = listOf("adb", "edilabad", "ఆదిలాబాద్"),
             precision = CoordinatePrecision.CITY_CENTROID,
             priorityRegion = true,
+            recordId = "Q494281",
+            sourceUrl = "https://www.wikidata.org/wiki/Q494281",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ts_suryapet",
@@ -490,6 +589,9 @@ object BirthplaceCatalog {
             aliases = listOf("suryapeta", "సూర్యాపేట"),
             precision = CoordinatePrecision.TOWN_CENTROID,
             priorityRegion = true,
+            recordId = "Q2573090",
+            sourceUrl = "https://www.wikidata.org/wiki/Q2573090",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
 
         // ==================== Major Verified Indian Cities (14 entries) ====================
@@ -504,6 +606,9 @@ object BirthplaceCatalog {
             latitude = 12.9716,
             longitude = 77.5946,
             aliases = listOf("bangalore", "blr"),
+            recordId = "Q1355",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1355",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_tn_chennai",
@@ -516,6 +621,9 @@ object BirthplaceCatalog {
             latitude = 13.0827,
             longitude = 80.2707,
             aliases = listOf("madras", "chn", "మద్రాస్"),
+            recordId = "Q1352",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1352",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_mh_mumbai",
@@ -528,6 +636,9 @@ object BirthplaceCatalog {
             latitude = 19.0760,
             longitude = 72.8777,
             aliases = listOf("bombay", "mum", "బొంబాయి"),
+            recordId = "Q1156",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1156",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_dl_delhi",
@@ -540,6 +651,10 @@ object BirthplaceCatalog {
             latitude = 28.7041,
             longitude = 77.1025,
             aliases = listOf("new delhi", "ncr", "del", "న్యూఢిల్లీ"),
+            recordId = "Q1353",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1353",
+            verificationStatus = BirthplaceVerificationStatus.DISCREPANCY_FLAGGED,
+            precisionNote = "Metro centroid offset 16.256 km vs Wikidata (28.61, 77.23); not silently overwritten.",
         ),
         BirthplaceEntry(
             id = "in_wb_kolkata",
@@ -552,6 +667,9 @@ object BirthplaceCatalog {
             latitude = 22.5726,
             longitude = 88.3639,
             aliases = listOf("calcutta", "kol", "కలకత్తా"),
+            recordId = "Q1348",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1348",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_mh_pune",
@@ -564,6 +682,9 @@ object BirthplaceCatalog {
             latitude = 18.5204,
             longitude = 73.8567,
             aliases = listOf("poona", "pnq", "పూణే"),
+            recordId = "Q1538",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1538",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_gj_ahmedabad",
@@ -576,6 +697,9 @@ object BirthplaceCatalog {
             latitude = 23.0225,
             longitude = 72.5714,
             aliases = listOf("amd", "amdavad"),
+            recordId = "Q1070",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1070",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_rj_jaipur",
@@ -588,6 +712,9 @@ object BirthplaceCatalog {
             latitude = 26.9124,
             longitude = 75.7873,
             aliases = listOf("jpr", "pink city"),
+            recordId = "Q66485",
+            sourceUrl = "https://www.wikidata.org/wiki/Q66485",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_kl_kochi",
@@ -600,6 +727,9 @@ object BirthplaceCatalog {
             latitude = 9.9312,
             longitude = 76.2673,
             aliases = listOf("cochin", "ernakulam", "కొచ్చిన్"),
+            recordId = "Q1800",
+            sourceUrl = "https://www.wikidata.org/wiki/Q1800",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_ka_mysuru",
@@ -612,6 +742,9 @@ object BirthplaceCatalog {
             latitude = 12.2958,
             longitude = 76.6394,
             aliases = listOf("mysore", "మైసూర్"),
+            recordId = "Q10086",
+            sourceUrl = "https://www.wikidata.org/wiki/Q10086",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_tn_madurai",
@@ -624,6 +757,9 @@ object BirthplaceCatalog {
             latitude = 9.9252,
             longitude = 78.1198,
             aliases = listOf("madura", "మదురై"),
+            recordId = "Q228405",
+            sourceUrl = "https://www.wikidata.org/wiki/Q228405",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_tn_coimbatore",
@@ -636,6 +772,9 @@ object BirthplaceCatalog {
             latitude = 11.0168,
             longitude = 76.9558,
             aliases = listOf("kovai", "cbe"),
+            recordId = "Q9885",
+            sourceUrl = "https://www.wikidata.org/wiki/Q9885",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_od_bhubaneswar",
@@ -648,6 +787,9 @@ object BirthplaceCatalog {
             latitude = 20.2961,
             longitude = 85.8245,
             aliases = listOf("bbsr", "orissa", "భుబనేశ్వర్"),
+            recordId = "Q171771",
+            sourceUrl = "https://www.wikidata.org/wiki/Q171771",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
         BirthplaceEntry(
             id = "in_up_varanasi",
@@ -660,6 +802,9 @@ object BirthplaceCatalog {
             latitude = 25.3176,
             longitude = 82.9739,
             aliases = listOf("kashi", "banaras", "benares", "కాశీ", "బెనారస్"),
+            recordId = "Q79980",
+            sourceUrl = "https://www.wikidata.org/wiki/Q79980",
+            verificationStatus = BirthplaceVerificationStatus.VERIFIED_CROSSCHECKED,
         ),
     )
 

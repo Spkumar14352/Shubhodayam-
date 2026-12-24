@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "generatedDateUtc": "2026-12-24T12:19:18Z",
+  "sources": [
+    {
+      "name": "NASA JPL Horizons System (DE441)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+      "license": "Public domain (U.S. Government work)"
+    },
+    {
+      "name": "IAU 2006 Precession Model (Capitaine et al. 2003, A&A 412, 567)",
+      "url": "https://aa.usno.navy.mil/publications/circulars",
+      "license": "Public astronomical standard constants"
+    },
+    {
+      "name": "ESA Hipparcos Catalogue (HIP 65474 / Spica)",
+      "url": "https://www.cosmos.esa.int/web/hipparcos",
+      "license": "Public scientific catalogue"
+    }
+  ],
+  "printedIaeComparisonStatus": "PENDING \u2014 Printed official Indian Astronomical Ephemeris (Positional Astronomy Centre, Kolkata) annual table values are not machine-fetched and remain pending manual cross-check.",
+  "lunarNodes": [
+    {
+      "utcIso": "1950-01-01T00:00:00Z",
+      "jdTdb": 2433282.5,
+      "jplOsculatingNodeOmDeg": 13.236836,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "1960-01-01T00:00:00Z",
+      "jdTdb": 2436934.5,
+      "jplOsculatingNodeOmDeg": 178.58443,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "1970-01-01T00:00:00Z",
+      "jdTdb": 2440587.5,
+      "jplOsculatingNodeOmDeg": 344.485655,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "1980-01-01T00:00:00Z",
+      "jdTdb": 2444239.5,
+      "jplOsculatingNodeOmDeg": 150.736944,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "1988-06-15T00:00:00Z",
+      "jdTdb": 2447327.5,
+      "jplOsculatingNodeOmDeg": 348.077352,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "1995-03-21T00:00:00Z",
+      "jdTdb": 2449797.5,
+      "jplOsculatingNodeOmDeg": 216.078484,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2000-01-01T12:00:00Z",
+      "jdTdb": 2451545.0,
+      "jplOsculatingNodeOmDeg": 123.958055,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2005-07-01T00:00:00Z",
+      "jdTdb": 2453552.5,
+      "jplOsculatingNodeOmDeg": 19.373995,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2010-01-01T00:00:00Z",
+      "jdTdb": 2455197.5,
+      "jplOsculatingNodeOmDeg": 290.923402,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2015-09-23T00:00:00Z",
+      "jdTdb": 2457288.5,
+      "jplOsculatingNodeOmDeg": 180.78865,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2020-01-01T00:00:00Z",
+      "jdTdb": 2458849.5,
+      "jplOsculatingNodeOmDeg": 98.14052,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2024-04-08T18:00:00Z",
+      "jdTdb": 2460409.25,
+      "jplOsculatingNodeOmDeg": 15.301228,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2025-01-01T00:00:00Z",
+      "jdTdb": 2460676.5,
+      "jplOsculatingNodeOmDeg": 0.531733,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2026-12-24T00:00:00Z",
+      "jdTdb": 2461398.5,
+      "jplOsculatingNodeOmDeg": 321.213161,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    },
+    {
+      "utcIso": "2030-01-01T00:00:00Z",
+      "jdTdb": 2462502.5,
+      "jplOsculatingNodeOmDeg": 265.044078,
+      "jplFrame": "ECLIPTIC_J2000",
+      "note": "Osculating geocentric lunar ascending node OM in mean ecliptic of J2000; differs from Mean Node of Date by solar perturbation (~\u00b11.5\u00b0) + precession since J2000."
+    }
+  ],
+  "airlessSunrisesForLagnaCheck": [
+    {
+      "location": "Singapore (Equatorial)",
+      "latitudeDeg": 1.3521,
+      "longitudeDeg": 103.8198,
+      "dateUtc": "2026-03-21",
+      "airlessSunriseUtcIso": "2026-03-21T23:11:40.910Z",
+      "jplSunApparentEclipticLonOfDateDeg": 1.344767,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    },
+    {
+      "location": "Ongole (India)",
+      "latitudeDeg": 15.5057,
+      "longitudeDeg": 80.0499,
+      "dateUtc": "2026-06-21",
+      "airlessSunriseUtcIso": "2026-06-21T00:13:53.408Z",
+      "jplSunApparentEclipticLonOfDateDeg": 89.677089,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    },
+    {
+      "location": "Hyderabad (India)",
+      "latitudeDeg": 17.385,
+      "longitudeDeg": 78.4867,
+      "dateUtc": "2026-01-15",
+      "airlessSunriseUtcIso": "2026-01-15T01:23:07.682Z",
+      "jplSunApparentEclipticLonOfDateDeg": 294.893907,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    },
+    {
+      "location": "London (Mid-Lat North)",
+      "latitudeDeg": 51.5074,
+      "longitudeDeg": -0.1278,
+      "dateUtc": "2026-09-23",
+      "airlessSunriseUtcIso": "2026-09-23T05:53:27.698Z",
+      "jplSunApparentEclipticLonOfDateDeg": 180.238703,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    },
+    {
+      "location": "Sydney (Mid-Lat South)",
+      "latitudeDeg": -33.8688,
+      "longitudeDeg": 151.2093,
+      "dateUtc": "2026-12-21",
+      "airlessSunriseUtcIso": "2026-12-21T18:45:43.137Z",
+      "jplSunApparentEclipticLonOfDateDeg": 269.913912,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    },
+    {
+      "location": "Tromso (High-Lat Arctic, Equinox)",
+      "latitudeDeg": 69.6492,
+      "longitudeDeg": 18.9553,
+      "dateUtc": "2026-03-21",
+      "airlessSunriseUtcIso": "2026-03-21T04:48:56.268Z",
+      "jplSunApparentEclipticLonOfDateDeg": 0.58165,
+      "geometricExpectation": "At airless geometric center sunrise (elevation=0\u00b0), true tropical Ascendant equals Sun apparent ecliptic longitude of date (up to solar parallax ~0.002\u00b0 and nutation)."
+    }
+  ],
+  "ayanamsaComparison1950To2050": [
+    {
+      "year": 1950,
+      "tCenturiesJ2000": -0.5,
+      "meanLahiriIau1976Deg": 23.158684,
+      "meanLahiriIau2006Deg": 23.158725,
+      "spicaOppositeIau2006PmDeg": 23.143701,
+      "delta1976Minus2006Arcsec": -0.149,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 53.937
+    },
+    {
+      "year": 1960,
+      "tCenturiesJ2000": -0.4,
+      "meanLahiriIau1976Deg": 23.298353,
+      "meanLahiriIau2006Deg": 23.298386,
+      "spicaOppositeIau2006PmDeg": 23.28322,
+      "delta1976Minus2006Arcsec": -0.119,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 54.479
+    },
+    {
+      "year": 1970,
+      "tCenturiesJ2000": -0.3,
+      "meanLahiriIau1976Deg": 23.438029,
+      "meanLahiriIau2006Deg": 23.438054,
+      "spicaOppositeIau2006PmDeg": 23.422745,
+      "delta1976Minus2006Arcsec": -0.09,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 55.022
+    },
+    {
+      "year": 1980,
+      "tCenturiesJ2000": -0.2,
+      "meanLahiriIau1976Deg": 23.57771,
+      "meanLahiriIau2006Deg": 23.577727,
+      "spicaOppositeIau2006PmDeg": 23.562276,
+      "delta1976Minus2006Arcsec": -0.06,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 55.565
+    },
+    {
+      "year": 1990,
+      "tCenturiesJ2000": -0.1,
+      "meanLahiriIau1976Deg": 23.717398,
+      "meanLahiriIau2006Deg": 23.717407,
+      "spicaOppositeIau2006PmDeg": 23.701813,
+      "delta1976Minus2006Arcsec": -0.03,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 56.107
+    },
+    {
+      "year": 2000,
+      "tCenturiesJ2000": 0.0,
+      "meanLahiriIau1976Deg": 23.857092,
+      "meanLahiriIau2006Deg": 23.857092,
+      "spicaOppositeIau2006PmDeg": 23.841356,
+      "delta1976Minus2006Arcsec": 0.0,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 56.65
+    },
+    {
+      "year": 2010,
+      "tCenturiesJ2000": 0.1,
+      "meanLahiriIau1976Deg": 23.996792,
+      "meanLahiriIau2006Deg": 23.996784,
+      "spicaOppositeIau2006PmDeg": 23.980905,
+      "delta1976Minus2006Arcsec": 0.03,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 57.193
+    },
+    {
+      "year": 2020,
+      "tCenturiesJ2000": 0.2,
+      "meanLahiriIau1976Deg": 24.136499,
+      "meanLahiriIau2006Deg": 24.136482,
+      "spicaOppositeIau2006PmDeg": 24.120461,
+      "delta1976Minus2006Arcsec": 0.06,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 57.737
+    },
+    {
+      "year": 2026,
+      "tCenturiesJ2000": 0.26,
+      "meanLahiriIau1976Deg": 24.220326,
+      "meanLahiriIau2006Deg": 24.220304,
+      "spicaOppositeIau2006PmDeg": 24.204197,
+      "delta1976Minus2006Arcsec": 0.078,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 58.063
+    },
+    {
+      "year": 2030,
+      "tCenturiesJ2000": 0.3,
+      "meanLahiriIau1976Deg": 24.276211,
+      "meanLahiriIau2006Deg": 24.276186,
+      "spicaOppositeIau2006PmDeg": 24.260022,
+      "delta1976Minus2006Arcsec": 0.091,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 58.28
+    },
+    {
+      "year": 2040,
+      "tCenturiesJ2000": 0.4,
+      "meanLahiriIau1976Deg": 24.41593,
+      "meanLahiriIau2006Deg": 24.415896,
+      "spicaOppositeIau2006PmDeg": 24.39959,
+      "delta1976Minus2006Arcsec": 0.121,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 58.823
+    },
+    {
+      "year": 2050,
+      "tCenturiesJ2000": 0.5,
+      "meanLahiriIau1976Deg": 24.555655,
+      "meanLahiriIau2006Deg": 24.555613,
+      "spicaOppositeIau2006PmDeg": 24.539164,
+      "delta1976Minus2006Arcsec": 0.152,
+      "deltaMeanLahiriMinusSpicaOppArcsec": 59.367
+    }
+  ]
+}

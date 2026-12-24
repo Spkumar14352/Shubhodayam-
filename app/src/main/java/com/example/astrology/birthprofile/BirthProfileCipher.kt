@@ -26,9 +26,22 @@ sealed interface CipherOutcome<out T> {
     data object MalformedCiphertext : CipherOutcome<Nothing>
 }
 
+sealed interface KeyRecoveryResult {
+    data object Ready : KeyRecoveryResult
+    data class AliasDeleteFailed(val detail: String) : KeyRecoveryResult
+    data class KeyRecreationFailed(val detail: String) : KeyRecoveryResult
+    data class KeyVerificationFailed(val detail: String) : KeyRecoveryResult
+}
+
 interface BirthProfileCipher {
     fun encrypt(plaintext: String): CipherOutcome<String>
     fun decrypt(ciphertext: String): CipherOutcome<String>
+
+    /**
+     * Deletes any existing/invalidated key alias, generates a fresh AES-256-GCM key,
+     * and verifies it with an in-memory encrypt→decrypt roundtrip probe.
+     */
+    fun resetKeyAndVerify(): KeyRecoveryResult = KeyRecoveryResult.Ready
 }
 
 /**
@@ -64,23 +77,55 @@ class AndroidKeystoreBirthProfileCipher(
     private fun getOrCreateKeyForEncrypt(): KeyLookup {
         val existing = lookupExistingKey()
         if (existing !is KeyLookup.Missing) return existing
-        return try {
-            val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-            val spec = KeyGenParameterSpec.Builder(
-                keyAlias,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-            keyGen.init(spec)
-            KeyLookup.Found(keyGen.generateKey())
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            KeyLookup.Invalidated
+        return generateFreshKey()
+    }
+
+    private fun generateFreshKey(): KeyLookup = try {
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            keyAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGen.init(spec)
+        KeyLookup.Found(keyGen.generateKey())
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        KeyLookup.Invalidated
+    } catch (e: Exception) {
+        runCatching { Log.w(TAG, "Keystore key generation unavailable (${e.javaClass.simpleName})") }
+        KeyLookup.TransientError
+    }
+
+    override fun resetKeyAndVerify(): KeyRecoveryResult {
+        try {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (keyStore.containsAlias(keyAlias)) {
+                keyStore.deleteEntry(keyAlias)
+            }
         } catch (e: Exception) {
-            runCatching { Log.w(TAG, "Keystore key generation unavailable (${e.javaClass.simpleName})") }
-            KeyLookup.TransientError
+            runCatching { Log.w(TAG, "Keystore alias deletion failed (${e.javaClass.simpleName})") }
+            return KeyRecoveryResult.AliasDeleteFailed(e.javaClass.simpleName)
+        }
+
+        when (val created = generateFreshKey()) {
+            is KeyLookup.Found -> Unit
+            KeyLookup.Invalidated -> return KeyRecoveryResult.KeyRecreationFailed("KeyPermanentlyInvalidatedException")
+            KeyLookup.TransientError, KeyLookup.Missing -> return KeyRecoveryResult.KeyRecreationFailed("KeyGenerationUnavailable")
+        }
+
+        val probeEncrypted = when (val enc = encrypt(RECOVERY_PROBE_PLAINTEXT)) {
+            is CipherOutcome.Success -> enc.value
+            else -> return KeyRecoveryResult.KeyVerificationFailed(enc.javaClass.simpleName)
+        }
+        return when (val dec = decrypt(probeEncrypted)) {
+            is CipherOutcome.Success -> {
+                if (dec.value == RECOVERY_PROBE_PLAINTEXT) KeyRecoveryResult.Ready
+                else KeyRecoveryResult.KeyVerificationFailed("ProbeMismatch")
+            }
+            else -> KeyRecoveryResult.KeyVerificationFailed(dec.javaClass.simpleName)
         }
     }
 
@@ -151,5 +196,6 @@ class AndroidKeystoreBirthProfileCipher(
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
         private const val FORMAT_PREFIX = "v1"
+        private const val RECOVERY_PROBE_PLAINTEXT = "shubhodaya_ks_probe_v1"
     }
 }

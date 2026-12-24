@@ -204,6 +204,7 @@ class JanmaKundaliEngine(
         ascendant: AscendantCalculationResult,
         moon: GrahaPosition,
     ): UncertaintyAssessment {
+        val analyzer = IntervalBoundaryAnalyzer(ephemerisProvider)
         val warningsEn = mutableListOf<String>()
         val warningsTe = mutableListOf<String>()
 
@@ -221,16 +222,22 @@ class JanmaKundaliEngine(
         }
 
         if (input.birthTimeAccuracy != BirthTimeAccuracy.APPROXIMATE || input.uncertaintyMinutes == null) {
-            val lagnaNear = ascendant is AscendantCalculationResult.Computed && ascendant.boundaryUncertainty.nearRashiBoundary
-            val moonRashiNear = moon.boundaryUncertainty.nearRashiBoundary
-            val moonNakNear = moon.boundaryUncertainty.nearNakshatraBoundary
-            val moonPadaNear = moon.boundaryUncertainty.nearPadaBoundary
+            val moonReport = analyzer.analyzeMoonInterval(input.utcInstant, input.utcInstant)
+            val lagnaReport = analyzer.analyzeLagnaInterval(
+                startUtc = input.utcInstant,
+                endUtc = input.utcInstant,
+                latitudeDeg = input.latitudeDeg,
+                longitudeDeg = input.longitudeDeg,
+            )
 
-            if (lagnaNear) {
+            if (lagnaReport.stability == BoundaryStability.UNCERTAIN) {
                 warningsEn.add("Ascendant is within 0.1° of a Rashi boundary; even slight birth time error can shift Lagna.")
                 warningsTe.add("లగ్నం రాశి సరిహద్దుకు 0.1° లోపు ఉంది; స్వల్ప సమయ తేడాతో లగ్నం మారవచ్చు.")
             }
-            if (moonRashiNear || moonNakNear || moonPadaNear) {
+            if (moonReport.rashiStability != BoundaryStability.STABLE ||
+                moonReport.nakshatraStability != BoundaryStability.STABLE ||
+                moonReport.padaStability != BoundaryStability.STABLE
+            ) {
                 warningsEn.add("Moon is within 0.1° of a Rashi/Nakshatra/Pada boundary.")
                 warningsTe.add("చంద్రుడు రాశి/నక్షత్రం/పాద సరిహద్దుకు 0.1° లోపు ఉన్నాడు.")
             }
@@ -239,91 +246,129 @@ class JanmaKundaliEngine(
                 accuracyMode = input.birthTimeAccuracy,
                 intervalStartUtc = input.utcInstant,
                 intervalEndUtc = input.utcInstant,
-                isLagnaStable = ascendant is AscendantCalculationResult.Computed && !lagnaNear,
-                isMoonRashiStable = !moonRashiNear,
-                isMoonNakshatraStable = !moonNakNear,
-                isMoonPadaStable = !moonPadaNear,
+                isLagnaStable = lagnaReport.stability == BoundaryStability.STABLE,
+                isMoonRashiStable = moonReport.rashiStability == BoundaryStability.STABLE,
+                isMoonNakshatraStable = moonReport.nakshatraStability == BoundaryStability.STABLE,
+                isMoonPadaStable = moonReport.padaStability == BoundaryStability.STABLE,
+                lagnaStability = lagnaReport.stability,
+                moonRashiStability = moonReport.rashiStability,
+                moonNakshatraStability = moonReport.nakshatraStability,
+                moonPadaStability = moonReport.padaStability,
+                candidateLagnaRashis = lagnaReport.candidateRashis,
+                candidateMoonRashis = moonReport.candidateRashis,
+                candidateNakshatras = moonReport.candidateNakshatras,
+                candidatePadas = moonReport.candidatePadas,
+                detectedTransitions = emptyList(),
                 warningsEn = warningsEn,
                 warningsTe = warningsTe,
+                evaluationMethod = "BOUNDED_EXACT_BOUNDARY_GUARD",
+                analysisStepSeconds = 0L,
             )
         }
 
-        // Sample the full approximate interval [t - Δ, t + Δ] at 5 points.
+        // Conservatively scan the full approximate interval [t - Δ, t + Δ] with adaptive stepping & bisection.
         val halfSpan = Duration.ofMinutes(input.uncertaintyMinutes.toLong())
         val start = input.utcInstant.minus(halfSpan)
         val end = input.utcInstant.plus(halfSpan)
-        val samples = listOf(
-            start,
-            input.utcInstant.minus(halfSpan.dividedBy(2)),
-            input.utcInstant,
-            input.utcInstant.plus(halfSpan.dividedBy(2)),
-            end,
+
+        val moonReport = analyzer.analyzeMoonInterval(startUtc = start, endUtc = end)
+        val lagnaReport = analyzer.analyzeLagnaInterval(
+            startUtc = start,
+            endUtc = end,
+            latitudeDeg = input.latitudeDeg,
+            longitudeDeg = input.longitudeDeg,
         )
 
-        val lagnaRashis = linkedMapOf<Int, com.example.astrology.vedic.RashiClassification>()
-        val moonRashis = linkedMapOf<Int, com.example.astrology.vedic.RashiClassification>()
-        val moonNaks = linkedMapOf<Int, com.example.astrology.vedic.NakshatraClassification>()
-        val moonPadas = linkedSetOf<Int>()
+        val transitions = (lagnaReport.transitions + moonReport.transitions)
+            .sortedBy { it.windowStartUtc }
 
-        for (t in samples) {
-            val snap = ephemerisProvider.computeSnapshot(t)
-            val ay = LahiriAyanamsaCalculator.calculateDegrees(snap.julianDayTt)
-            val moonSid = LahiriAyanamsaCalculator.tropicalToSidereal(
-                snap.positions.getValue(EphemerisBody.MOON).tropicalLongitudeDeg,
-                ay,
-            )
-            val mRashi = VedicClassifier.classifyRashi(moonSid)
-            val mNak = VedicClassifier.classifyNakshatra(moonSid)
-            moonRashis[mRashi.index] = mRashi
-            moonNaks[mNak.number] = mNak
-            moonPadas.add(mNak.pada)
+        warningsEn.add(
+            "Approximate birth time (±${input.uncertaintyMinutes} min): nominal placements are NOT a definite birth chart.",
+        )
+        warningsTe.add(
+            "సుమారు పుట్టిన సమయం (±${input.uncertaintyMinutes} నిమి.): ఇక్కడ చూపిన విలువలు ఖచ్చితమైన జన్మ జాతకం కాదు.",
+        )
+        warningsEn.add(
+            "Scanned entire interval using bounded adaptive steps (Moon ≤ ${moonReport.stepSeconds}s, Lagna ≤ ${lagnaReport.stepSeconds}s) with bisection.",
+        )
+        warningsTe.add(
+            "పూర్తి అనిశ్చితి వ్యవధిని పరిమిత అడుగులతో (చంద్రుడు ≤ ${moonReport.stepSeconds}సె., లగ్నం ≤ ${lagnaReport.stepSeconds}సె.) పరిశీలించడం జరిగింది.",
+        )
 
-            val asc = AscendantCalculator.calculate(snap.gastHours, snap.julianDayTt, input.latitudeDeg, input.longitudeDeg, ay)
-            if (asc is AscendantCalculationResult.Computed) {
-                lagnaRashis[asc.rashi.index] = asc.rashi
+        when (lagnaReport.stability) {
+            BoundaryStability.UNAVAILABLE -> {
+                warningsEn.add("Lagna is undefined or unavailable across part or all of the uncertainty interval.")
+                warningsTe.add("అనిశ్చితి వ్యవధిలో కొంత లేదా పూర్తి భాగంలో లగ్నం నిర్వచించబడదు.")
             }
+            BoundaryStability.CHANGES -> {
+                warningsEn.add("Lagna changes within the uncertainty window (${lagnaReport.candidateRashis.joinToString { it.nameEn }}) and is not definite.")
+                warningsTe.add("అనిశ్చితి సమయంలో లగ్నం మారుతోంది (${lagnaReport.candidateRashis.joinToString { it.nameTe }}).")
+            }
+            BoundaryStability.UNCERTAIN -> {
+                val reason = if (lagnaReport.sawHighLatitudeReversalOrJump) {
+                    "rapid/reversing high-latitude motion"
+                } else {
+                    "proximity to a Rashi boundary or safety margin"
+                }
+                warningsEn.add("Lagna stability could not be guaranteed due to $reason.")
+                warningsTe.add("లగ్నం స్థిరత్వం నిర్ధారించబడలేదు (సరిహద్దు సమీపం లేదా అధిక అక్షాంశ వేగం).")
+            }
+            BoundaryStability.STABLE -> Unit
         }
 
-        val lagnaStable = lagnaRashis.size == 1 && ascendant is AscendantCalculationResult.Computed
-        val rashiStable = moonRashis.size == 1
-        val nakStable = moonNaks.size == 1
-        val padaStable = moonPadas.size == 1
+        if (moonReport.rashiStability == BoundaryStability.CHANGES) {
+            warningsEn.add("Moon Rashi changes within the uncertainty window (${moonReport.candidateRashis.joinToString { it.nameEn }}).")
+            warningsTe.add("అనిశ్చితి సమయంలో చంద్ర రాశి మారుతోంది (${moonReport.candidateRashis.joinToString { it.nameTe }}).")
+        } else if (moonReport.rashiStability == BoundaryStability.UNCERTAIN) {
+            warningsEn.add("Moon Rashi lies near a boundary within conservative safety margins and is marked uncertain.")
+            warningsTe.add("చంద్ర రాశి సరిహద్దుకు సమీపంలో ఉన్నందున అనిశ్చితంగా గుర్తించబడింది.")
+        }
 
-        warningsEn.add("Approximate birth time (±${input.uncertaintyMinutes} min) evaluated across the full uncertainty interval.")
-        warningsTe.add("సుమారు పుట్టిన సమయం (±${input.uncertaintyMinutes} నిమి.) పూర్తి అనిశ్చితి వ్యవధిలో పరిశీలించబడింది.")
-        if (!lagnaStable) {
-            warningsEn.add("Lagna changes within the uncertainty window (${lagnaRashis.values.joinToString { it.nameEn }}) and is not definite.")
-            warningsTe.add("అనిశ్చితి సమయంలో లగ్నం మారుతోంది (${lagnaRashis.values.joinToString { it.nameTe }}).")
+        if (moonReport.nakshatraStability == BoundaryStability.CHANGES) {
+            warningsEn.add("Birth Nakshatra changes within the uncertainty window (${moonReport.candidateNakshatras.joinToString { it.nameEn }}).")
+            warningsTe.add("అనిశ్చితి సమయంలో జన్మ నక్షత్రం మారుతోంది (${moonReport.candidateNakshatras.joinToString { it.nameTe }}).")
+        } else if (moonReport.nakshatraStability == BoundaryStability.UNCERTAIN) {
+            warningsEn.add("Birth Nakshatra lies near a boundary within conservative safety margins and is marked uncertain.")
+            warningsTe.add("జన్మ నక్షత్రం సరిహద్దుకు సమీపంలో ఉన్నందున అనిశ్చితంగా గుర్తించబడింది.")
         }
-        if (!rashiStable || !nakStable) {
-            warningsEn.add("Moon Rashi or Nakshatra changes within the uncertainty window.")
-            warningsTe.add("అనిశ్చితి సమయంలో చంద్ర రాశి లేదా నక్షత్రం మారుతున్నాయి.")
-        }
-        if (!padaStable) {
-            warningsEn.add("Nakshatra Pada changes within the uncertainty window.")
-            warningsTe.add("అనిశ్చితి సమయంలో నక్షత్ర పాదం మారుతోంది.")
+
+        if (moonReport.padaStability == BoundaryStability.CHANGES) {
+            warningsEn.add("Nakshatra Pada changes within the uncertainty window (${moonReport.candidatePadas.sorted().joinToString { "P$it" }}).")
+            warningsTe.add("అనిశ్చితి సమయంలో నక్షత్ర పాదం మారుతోంది (${moonReport.candidatePadas.sorted().joinToString { "పా.$it" }}).")
+        } else if (moonReport.padaStability == BoundaryStability.UNCERTAIN) {
+            warningsEn.add("Nakshatra Pada lies near a boundary within conservative safety margins and is marked uncertain.")
+            warningsTe.add("నక్షత్ర పాదం సరిహద్దుకు సమీపంలో ఉన్నందున అనిశ్చితంగా గుర్తించబడింది.")
         }
 
         return UncertaintyAssessment(
             accuracyMode = BirthTimeAccuracy.APPROXIMATE,
             intervalStartUtc = start,
             intervalEndUtc = end,
-            isLagnaStable = lagnaStable,
-            isMoonRashiStable = rashiStable,
-            isMoonNakshatraStable = nakStable,
-            isMoonPadaStable = padaStable,
-            candidateLagnaRashis = lagnaRashis.values.toList(),
-            candidateMoonRashis = moonRashis.values.toList(),
-            candidateNakshatras = moonNaks.values.toList(),
+            isLagnaStable = lagnaReport.stability == BoundaryStability.STABLE,
+            isMoonRashiStable = moonReport.rashiStability == BoundaryStability.STABLE,
+            isMoonNakshatraStable = moonReport.nakshatraStability == BoundaryStability.STABLE,
+            isMoonPadaStable = moonReport.padaStability == BoundaryStability.STABLE,
+            lagnaStability = lagnaReport.stability,
+            moonRashiStability = moonReport.rashiStability,
+            moonNakshatraStability = moonReport.nakshatraStability,
+            moonPadaStability = moonReport.padaStability,
+            candidateLagnaRashis = lagnaReport.candidateRashis,
+            candidateMoonRashis = moonReport.candidateRashis,
+            candidateNakshatras = moonReport.candidateNakshatras,
+            candidatePadas = moonReport.candidatePadas,
+            detectedTransitions = transitions,
             warningsEn = warningsEn,
             warningsTe = warningsTe,
+            evaluationMethod = "BOUNDED_ADAPTIVE_INTERVAL_BISECTION",
+            analysisStepSeconds = maxOf(moonReport.stepSeconds, lagnaReport.stepSeconds),
         )
     }
 
     /**
      * Evaluates the entire civil birth date when birth time is UNKNOWN.
+     * Correctly respects DST spring-forward (23h) and fall-back (25h) civil-day spans.
      * Never fabricates noon or midnight. Only exposes Moon Sign / Nakshatra / Pada if
-     * demonstrably unchanged across the entire local date interval.
+     * conservatively verified invariant across the entire local date interval.
      */
     private fun buildUnknownTimeSummary(profile: BirthProfile): UnknownTimeBirthSummary? {
         val zoneId = try {
@@ -334,44 +379,57 @@ class JanmaKundaliEngine(
 
         val startUtc = HistoricalTimeZoneConverter.startOfDayUtc(profile.birthDate, zoneId)
         val endUtc = HistoricalTimeZoneConverter.startOfDayUtc(profile.birthDate.plusDays(1), zoneId).minusSeconds(1)
-        val spanSec = Duration.between(startUtc, endUtc).seconds.coerceAtLeast(3600L)
-        val samples = (0..4).map { idx -> startUtc.plusSeconds((spanSec * idx) / 4) }
+        if (!endUtc.isAfter(startUtc)) return null
 
-        val moonRashis = linkedMapOf<Int, com.example.astrology.vedic.RashiClassification>()
-        val moonNaks = linkedMapOf<Int, com.example.astrology.vedic.NakshatraClassification>()
-        val moonPadas = linkedSetOf<Int>()
+        val analyzer = IntervalBoundaryAnalyzer(ephemerisProvider)
+        val moonReport = analyzer.analyzeMoonInterval(startUtc = startUtc, endUtc = endUtc)
 
-        for (t in samples) {
-            val snap = ephemerisProvider.computeSnapshot(t)
-            val ay = LahiriAyanamsaCalculator.calculateDegrees(snap.julianDayTt)
-            val moonSid = LahiriAyanamsaCalculator.tropicalToSidereal(
-                snap.positions.getValue(EphemerisBody.MOON).tropicalLongitudeDeg,
-                ay,
-            )
-            val r = VedicClassifier.classifyRashi(moonSid)
-            val n = VedicClassifier.classifyNakshatra(moonSid)
-            moonRashis[r.index] = r
-            moonNaks[n.number] = n
-            moonPadas.add(n.pada)
-        }
+        val stableRashi = if (moonReport.rashiStability == BoundaryStability.STABLE) {
+            moonReport.candidateRashis.singleOrNull()
+        } else null
+        val stableNak = if (moonReport.nakshatraStability == BoundaryStability.STABLE) {
+            moonReport.candidateNakshatras.singleOrNull()
+        } else null
+        val stablePada = if (stableNak != null && moonReport.padaStability == BoundaryStability.STABLE) {
+            moonReport.candidatePadas.singleOrNull()
+        } else null
 
-        val stableRashi = moonRashis.values.singleOrNull()
-        val stableNak = moonNaks.values.singleOrNull()
-        val stablePada = moonPadas.singleOrNull()
-
+        val civilHours = Duration.between(startUtc, endUtc.plusSeconds(1)).toHours()
         val warningsEn = mutableListOf(
             "Birth time is unknown. No noon or midnight time was invented; Lagna, Whole-Sign Houses, and full D1 chart are blocked.",
         )
         val warningsTe = mutableListOf(
             "పుట్టిన సమయం తెలియదు. మధ్యాహ్నం లేదా అర్ధరాత్రి సమయాన్ని ఊహించలేదు; లగ్నం, భావాలు, D1 చార్ట్ నిలిపివేయబడ్డాయి.",
         )
-        if (stableRashi == null) {
-            warningsEn.add("Moon changed Rashi during this birth date (${moonRashis.values.joinToString { it.nameEn }}), so Moon Sign is unavailable.")
-            warningsTe.add("ఈ తేదీన చంద్రుడు రాశి మారినందున (${moonRashis.values.joinToString { it.nameTe }}) జన్మ రాశి నిర్ధారించబడదు.")
+        if (civilHours != 24L) {
+            warningsEn.add("Civil date in ${zoneId.id} spans ${civilHours}h due to a DST or timezone rule transition.")
+            warningsTe.add("${zoneId.id} టైమ్‌జోన్‌లో DST/సమయ నియమ మార్పు కారణంగా ఈ తేదీ ${civilHours} గంటల వ్యవధిని కలిగి ఉంది.")
         }
-        if (stableNak == null) {
-            warningsEn.add("Moon changed Nakshatra during this birth date, so Birth Nakshatra is unavailable.")
-            warningsTe.add("ఈ తేదీన చంద్రుడు నక్షత్రం మారినందున జన్మ నక్షత్రం నిర్ధారించబడదు.")
+        when (moonReport.rashiStability) {
+            BoundaryStability.CHANGES -> {
+                warningsEn.add("Moon changed Rashi during this birth date (${moonReport.candidateRashis.joinToString { it.nameEn }}), so Moon Sign is unavailable.")
+                warningsTe.add("ఈ తేదీన చంద్రుడు రాశి మారినందున (${moonReport.candidateRashis.joinToString { it.nameTe }}) జన్మ రాశి నిర్ధారించబడదు.")
+            }
+            BoundaryStability.UNCERTAIN -> {
+                warningsEn.add("Moon approached a Rashi boundary within safety margins during this birth date, so Moon Sign is marked uncertain.")
+                warningsTe.add("ఈ తేదీన చంద్రుడు రాశి సరిహద్దుకు సమీపంలో ఉన్నందున జన్మ రాశి అనిశ్చితంగా గుర్తించబడింది.")
+            }
+            else -> Unit
+        }
+        when (moonReport.nakshatraStability) {
+            BoundaryStability.CHANGES -> {
+                warningsEn.add("Moon changed Nakshatra during this birth date (${moonReport.candidateNakshatras.joinToString { it.nameEn }}), so Birth Nakshatra is unavailable.")
+                warningsTe.add("ఈ తేదీన చంద్రుడు నక్షత్రం మారినందున జన్మ నక్షత్రం నిర్ధారించబడదు.")
+            }
+            BoundaryStability.UNCERTAIN -> {
+                warningsEn.add("Moon approached a Nakshatra boundary within safety margins during this birth date, so Birth Nakshatra is marked uncertain.")
+                warningsTe.add("ఈ తేదీన చంద్రుడు నక్షత్ర సరిహద్దుకు సమీపంలో ఉన్నందున జన్మ నక్షత్రం అనిశ్చితంగా గుర్తించబడింది.")
+            }
+            else -> Unit
+        }
+        if (stableNak != null && stablePada == null) {
+            warningsEn.add("Moon Nakshatra Pada changed or approached a boundary during this birth date, so Pada is unavailable.")
+            warningsTe.add("ఈ తేదీన నక్షత్ర పాదం మారిన లేదా సరిహద్దుకు సమీపంలో ఉన్నందున పాదం చూపబడదు.")
         }
 
         return UnknownTimeBirthSummary(
@@ -381,7 +439,7 @@ class JanmaKundaliEngine(
             stableMoonRashi = stableRashi,
             stableMoonNakshatra = stableNak,
             stableMoonNakshatraLord = stableNak?.let { NakshatraLords.lordForNakshatraNumber(it.number) },
-            stableMoonPada = if (stableNak != null) stablePada else null,
+            stableMoonPada = stablePada,
             uncertainty = UncertaintyAssessment(
                 accuracyMode = BirthTimeAccuracy.UNKNOWN,
                 intervalStartUtc = startUtc,
@@ -389,14 +447,26 @@ class JanmaKundaliEngine(
                 isLagnaStable = false,
                 isMoonRashiStable = stableRashi != null,
                 isMoonNakshatraStable = stableNak != null,
-                isMoonPadaStable = stableNak != null && stablePada != null,
-                candidateMoonRashis = moonRashis.values.toList(),
-                candidateNakshatras = moonNaks.values.toList(),
+                isMoonPadaStable = stablePada != null,
+                lagnaStability = BoundaryStability.UNAVAILABLE,
+                moonRashiStability = moonReport.rashiStability,
+                moonNakshatraStability = moonReport.nakshatraStability,
+                moonPadaStability = moonReport.padaStability,
+                candidateMoonRashis = moonReport.candidateRashis,
+                candidateNakshatras = moonReport.candidateNakshatras,
+                candidatePadas = moonReport.candidatePadas,
+                detectedTransitions = moonReport.transitions.sortedBy { it.windowStartUtc },
                 warningsEn = warningsEn,
                 warningsTe = warningsTe,
+                evaluationMethod = "BOUNDED_ADAPTIVE_CIVIL_DATE_SCAN",
+                analysisStepSeconds = moonReport.stepSeconds,
             ),
-            methodNoteEn = "Evaluated 5 UTC samples spanning the full civil birth date in ${zoneId.id}. Only values invariant across the entire day are shown.",
-            methodNoteTe = "${zoneId.id} టైమ్‌జోన్‌లో పూర్తి తేదీని 5 నమూనా సమయాలలో పరిశీలించి స్థిరంగా ఉన్న విలువలను మాత్రమే చూపడం జరిగింది.",
+            methodNoteEn =
+                "Scanned the full civil birth date (${civilHours}h in ${zoneId.id}) in ≤ ${moonReport.stepSeconds}s steps " +
+                    "with conservative 16°/day lunar speed bound and 0.05° safety margin. Only demonstrably invariant values are shown.",
+            methodNoteTe =
+                "${zoneId.id} టైమ్‌జోన్‌లో పూర్తి తేదీని (${civilHours} గం.) ≤ ${moonReport.stepSeconds}సె. అడుగులతో " +
+                    "పరిశీలించి నిశ్చితంగా స్థిరంగా ఉన్న విలువలను మాత్రమే చూపడం జరిగింది.",
         )
     }
 
