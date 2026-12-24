@@ -37,6 +37,7 @@ import com.example.data.model.Language
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.TempleCatalog
 import com.example.data.temple.TempleUserState
+import com.example.location.TempleDiscoveryOrigin
 
 /**
  * Ad-free Home dashboard card highlighting the 2 nearest AP/TS temples from the selected city,
@@ -50,11 +51,15 @@ fun HomeTempleDiscoveryCard(
     onOpenDirectory: () -> Unit,
     onOpenTemple: (String) -> Unit,
     onOpenPlanner: () -> Unit,
+    templeOrigin: TempleDiscoveryOrigin? = null,
     modifier: Modifier = Modifier
 ) {
     val isTelugu = language == Language.TELUGU
-    val nearestTwo = remember(selectedCity) {
-        GeoDistanceEngine.rankTemples(TempleCatalog.entries, selectedCity.latitude, selectedCity.longitude)
+    val effectiveOrigin = templeOrigin ?: TempleDiscoveryOrigin.ManualCity(selectedCity)
+    val originLat = effectiveOrigin.latitude ?: selectedCity.latitude
+    val originLon = effectiveOrigin.longitude ?: selectedCity.longitude
+    val nearestTwo = remember(originLat, originLon) {
+        GeoDistanceEngine.rankTemples(TempleCatalog.entries, originLat, originLon)
             .take(2)
     }
 
@@ -96,12 +101,12 @@ fun HomeTempleDiscoveryCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val cityName = if (isTelugu) selectedCity.nameTe else selectedCity.nameEn
+                    val originLabel = effectiveOrigin.displayLabel(language)
                     Text(
                         text = if (isTelugu) {
-                            "$cityName సమీప ఆలయాలు • ${templeUserState.favoriteIds.size} ఇష్టమైనవి • ${templeUserState.visitedDatesByTempleId.size} దర్శించినవి"
+                            "$originLabel సమీప ఆలయాలు • ${templeUserState.favoriteIds.size} ఇష్టమైనవి • ${templeUserState.visitedDatesByTempleId.size} దర్శించినవి"
                         } else {
-                            "Near $cityName • ${templeUserState.favoriteIds.size} saved • ${templeUserState.visitedDatesByTempleId.size} visited"
+                            "Near $originLabel • ${templeUserState.favoriteIds.size} saved • ${templeUserState.visitedDatesByTempleId.size} visited"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

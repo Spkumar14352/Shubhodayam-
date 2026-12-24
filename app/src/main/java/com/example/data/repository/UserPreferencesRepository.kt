@@ -42,7 +42,10 @@ data class UserPreferences(
     val savedCreations: List<com.example.data.model.SavedGreeting> = emptyList(),
     val babyNameShortlist: List<ShortlistedName> = emptyList(),
     val numerologyProfiles: List<com.example.data.model.NumerologyProfile> = emptyList(),
-    val selectedNumerologyProfileId: String? = null
+    val selectedNumerologyProfileId: String? = null,
+    // Non-coordinate Temple Discovery manual origin preference (kept separate from Panchangam city)
+    val templeOriginCityId: String? = null,
+    val recentLocationIds: List<String> = emptyList()
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -59,7 +62,16 @@ class UserPreferencesRepository(context: Context) {
         val language = if (langCode == "en") Language.ENGLISH else Language.TELUGU
 
         val cityId = prefs.getString("city_id", CityData.defaultCity.id) ?: CityData.defaultCity.id
-        val city = CityData.cities.find { it.id == cityId } ?: CityData.defaultCity
+        val city = CityData.getById(cityId) ?: CityData.defaultCity
+        val templeOriginCityId = prefs.getString("temple_origin_city_id", null)
+            ?.takeIf { CityData.getById(it) != null }
+        val recentLocationIds = prefs.getString("recent_location_ids", "")
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && CityData.getById(it) != null }
+            ?.distinct()
+            ?.take(5)
+            ?: emptyList()
 
         val rasiId = prefs.getString("rasi_id", RasiData.allRasis.first().id) ?: RasiData.allRasis.first().id
         val rasi = RasiData.getById(rasiId)
@@ -101,7 +113,9 @@ class UserPreferencesRepository(context: Context) {
             savedCreations = savedCreations,
             babyNameShortlist = loadBabyNameShortlist(),
             numerologyProfiles = loadNumerologyProfiles(),
-            selectedNumerologyProfileId = prefs.getString("selected_numerology_profile_id", null)
+            selectedNumerologyProfileId = prefs.getString("selected_numerology_profile_id", null),
+            templeOriginCityId = templeOriginCityId,
+            recentLocationIds = recentLocationIds
         )
     }
 
@@ -220,6 +234,32 @@ class UserPreferencesRepository(context: Context) {
     fun setCity(city: City) {
         prefs.edit().putString("city_id", city.id).apply()
         _userPreferences.value = _userPreferences.value.copy(selectedCity = city)
+        recordRecentLocation(city.id)
+    }
+
+    /**
+     * Persists only the verified city ID (never device latitude/longitude).
+     * Passing null clears the separate Temple Discovery manual city override.
+     */
+    fun setTempleOriginCity(city: City?) {
+        val editor = prefs.edit()
+        if (city == null) {
+            editor.remove("temple_origin_city_id")
+        } else {
+            editor.putString("temple_origin_city_id", city.id)
+        }
+        editor.apply()
+        _userPreferences.value = _userPreferences.value.copy(templeOriginCityId = city?.id)
+        if (city != null) {
+            recordRecentLocation(city.id)
+        }
+    }
+
+    fun recordRecentLocation(cityId: String) {
+        if (CityData.getById(cityId) == null) return
+        val updated = (listOf(cityId) + _userPreferences.value.recentLocationIds.filterNot { it == cityId }).take(5)
+        prefs.edit().putString("recent_location_ids", updated.joinToString(",")).apply()
+        _userPreferences.value = _userPreferences.value.copy(recentLocationIds = updated)
     }
 
     fun setRasi(rasi: Rasi) {

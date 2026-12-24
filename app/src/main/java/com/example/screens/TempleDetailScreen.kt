@@ -71,6 +71,7 @@ import com.example.data.temple.PilgrimagePlan
 import com.example.data.temple.TempleCatalog
 import com.example.data.temple.TempleEntry
 import com.example.data.temple.TempleUserState
+import com.example.location.TempleDiscoveryOrigin
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,6 +92,7 @@ fun TempleDetailScreen(
     onOpenDevotionalEntry: (String) -> Unit = {},
     onOpenPoojaEntry: (String) -> Unit = {},
     onShowMessage: (String) -> Unit,
+    templeOrigin: TempleDiscoveryOrigin? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -107,11 +109,18 @@ fun TempleDetailScreen(
     var showDirectionsCaution by remember { mutableStateOf(false) }
     var newPlanTitle by remember { mutableStateOf("") }
 
-    val distanceKm = remember(temple.id, referenceCity) {
-        GeoDistanceEngine.haversineKm(referenceCity.latitude, referenceCity.longitude, temple.latitude, temple.longitude)
+    val effectiveOrigin = templeOrigin ?: TempleDiscoveryOrigin.ManualCity(referenceCity)
+    val originLat = effectiveOrigin.latitude
+    val originLon = effectiveOrigin.longitude
+    val distanceKm = remember(temple.id, originLat, originLon) {
+        if (originLat != null && originLon != null) {
+            GeoDistanceEngine.haversineKm(originLat, originLon, temple.latitude, temple.longitude)
+        } else null
     }
-    val bearing = remember(temple.id, referenceCity) {
-        GeoDistanceEngine.bearingDegrees(referenceCity.latitude, referenceCity.longitude, temple.latitude, temple.longitude)
+    val bearing = remember(temple.id, originLat, originLon) {
+        if (originLat != null && originLon != null) {
+            GeoDistanceEngine.bearingDegrees(originLat, originLon, temple.latitude, temple.longitude)
+        } else null
     }
     val nearby = remember(temple.id) { TempleCatalog.nearbyTemples(temple, limit = 5) }
     val linkedDevotionals = remember(temple.id) {
@@ -232,12 +241,13 @@ fun TempleDetailScreen(
                                 ) {
                                     val distText = GeoDistanceEngine.formatDistance(distanceKm, language)
                                     val dirText = bearing?.let { GeoDistanceEngine.cardinalDirection(it, language) } ?: "—"
-                                    val cityLabel = if (isTelugu) referenceCity.nameTe else referenceCity.nameEn
+                                    val originLabel = effectiveOrigin.displayLabel(language)
+                                    val sourceText = effectiveOrigin.sourceLabel(language)
                                     Text(
                                         text = if (isTelugu) {
-                                            "$cityLabel నుండి $distText ($dirText) • సరళ రేఖ దూరం"
+                                            "$originLabel నుండి $distText ($dirText) • $sourceText • సరళ రేఖ"
                                         } else {
-                                            "$distText ($dirText) from $cityLabel • Straight-line"
+                                            "$distText ($dirText) from $originLabel • $sourceText • Straight-line"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onPrimary,

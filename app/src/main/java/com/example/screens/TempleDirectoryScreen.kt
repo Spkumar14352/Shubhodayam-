@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
@@ -29,14 +30,15 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.TempleHindu
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,8 +62,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.components.LocationErrorRecoveryBanner
+import com.example.components.SmartLocationSelectorDialog
+import com.example.components.openAppSettings
+import com.example.components.openLocationSettings
+import com.example.components.rememberForegroundLocationRequester
 import com.example.data.model.City
-import com.example.data.model.CityData
 import com.example.data.model.Language
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlan
@@ -70,6 +78,16 @@ import com.example.data.temple.TempleRadiusFilter
 import com.example.data.temple.TempleSortMode
 import com.example.data.temple.TempleState
 import com.example.data.temple.TempleUserState
+import com.example.location.LocationAccuracyLevel
+import com.example.location.LocationFailureReason
+import com.example.location.LocationRequestMode
+import com.example.location.TempleDiscoveryOrigin
+
+private enum class TempleDirectoryTab {
+    NEARBY,
+    ALL,
+    FAVORITES
+}
 
 @Composable
 fun TempleDirectoryScreen(
@@ -90,16 +108,29 @@ fun TempleDirectoryScreen(
     onOpenPlanner: () -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
+    templeOrigin: TempleDiscoveryOrigin? = null,
+    isFetchingLocation: Boolean = false,
+    locationError: LocationFailureReason? = null,
+    recentLocationIds: List<String> = emptyList(),
+    hasLocationOverride: Boolean = false,
+    onRequestCurrentLocation: (LocationRequestMode) -> Unit = {},
+    onRefreshLocation: () -> Unit = {},
+    onCancelLocationFetch: () -> Unit = {},
+    onPermissionDenied: (Boolean) -> Unit = {},
+    onSelectManualCity: (City) -> Unit = {},
+    onClearLocationPreference: () -> Unit = {},
+    onApplyCityToPanchangam: (City) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val effectiveOrigin = templeOrigin ?: TempleDiscoveryOrigin.ManualCity(selectedCity)
     val selectedTemple = remember(selectedTempleId) { selectedTempleId?.let { TempleCatalog.getById(it) } }
-    var referenceCity by remember(selectedCity.id) { mutableStateOf(selectedCity) }
 
     if (selectedTemple != null) {
+        val detailRefCity = (effectiveOrigin as? TempleDiscoveryOrigin.ManualCity)?.city ?: selectedCity
         TempleDetailScreen(
             temple = selectedTemple,
             language = language,
-            referenceCity = referenceCity,
+            referenceCity = detailRefCity,
             userState = userState,
             plans = plans,
             onBack = { onSelectTemple(null) },
@@ -112,6 +143,7 @@ fun TempleDirectoryScreen(
             onOpenDevotionalEntry = onOpenDevotionalEntry,
             onOpenPoojaEntry = onOpenPoojaEntry,
             onShowMessage = onShowMessage,
+            templeOrigin = effectiveOrigin,
             modifier = modifier
         )
         return
@@ -122,17 +154,34 @@ fun TempleDirectoryScreen(
     val context = LocalContext.current
     val isTelugu = language == Language.TELUGU
 
+    var activeTab by remember { mutableStateOf(TempleDirectoryTab.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var stateFilter by remember { mutableStateOf<TempleState?>(null) }
     var districtFilter by remember { mutableStateOf<String?>(null) }
     var deityFilter by remember { mutableStateOf<TempleDeity?>(null) }
     var categoryFilter by remember { mutableStateOf<TempleCategory?>(null) }
-    var favoritesOnly by remember { mutableStateOf(false) }
     var visitedOnly by remember { mutableStateOf(false) }
     var radiusFilter by remember { mutableStateOf(TempleRadiusFilter.ALL) }
     var sortMode by remember { mutableStateOf(TempleSortMode.NEAREST) }
-    var showCityPicker by remember { mutableStateOf(false) }
+    var showLocationSelector by remember { mutableStateOf(false) }
 
+    val locationRequester = rememberForegroundLocationRequester(
+        language = language,
+        onRequestLocation = onRequestCurrentLocation,
+        onPermissionDenied = onPermissionDenied,
+        onChooseManually = { showLocationSelector = true }
+    )
+
+    val effectiveSort = if (activeTab == TempleDirectoryTab.NEARBY) TempleSortMode.NEAREST else sortMode
+    val effectiveFavoritesOnly = activeTab == TempleDirectoryTab.FAVORITES
+    val effectiveRadius = if (activeTab == TempleDirectoryTab.NEARBY && radiusFilter == TempleRadiusFilter.ALL) {
+        TempleRadiusFilter.ALL
+    } else {
+        radiusFilter
+    }
+
+    val originLat = effectiveOrigin.latitude ?: selectedCity.latitude
+    val originLon = effectiveOrigin.longitude ?: selectedCity.longitude
     val availableDistricts = remember(stateFilter) { TempleCatalog.districts(stateFilter) }
     val recentTemples = remember(userState.recentlyViewedIds) {
         userState.recentlyViewedIds.mapNotNull { TempleCatalog.getById(it) }.take(8)
@@ -140,8 +189,8 @@ fun TempleDirectoryScreen(
 
     val results = remember(
         searchQuery, stateFilter, districtFilter, deityFilter, categoryFilter,
-        favoritesOnly, visitedOnly, radiusFilter, sortMode,
-        userState.favoriteIds, userState.visitedDatesByTempleId, referenceCity
+        effectiveFavoritesOnly, visitedOnly, effectiveRadius, effectiveSort,
+        userState.favoriteIds, userState.visitedDatesByTempleId, originLat, originLon
     ) {
         TempleCatalog.filterAndSort(
             query = searchQuery,
@@ -149,15 +198,28 @@ fun TempleDirectoryScreen(
             districtFilter = districtFilter,
             deityFilter = deityFilter,
             categoryFilter = categoryFilter,
-            favoritesOnly = favoritesOnly,
+            favoritesOnly = effectiveFavoritesOnly,
             visitedOnly = visitedOnly,
-            radiusFilter = radiusFilter,
-            sortMode = sortMode,
+            radiusFilter = effectiveRadius,
+            sortMode = effectiveSort,
             favoriteIds = userState.favoriteIds,
             visitedIds = userState.visitedDatesByTempleId.keys,
-            originLat = referenceCity.latitude,
-            originLon = referenceCity.longitude
+            originLat = originLat,
+            originLon = originLon
         )
+    }
+
+    val nextLargerRadius: TempleRadiusFilter? = remember(effectiveRadius) {
+        when (effectiveRadius) {
+            TempleRadiusFilter.KM_5 -> TempleRadiusFilter.KM_25
+            TempleRadiusFilter.KM_10 -> TempleRadiusFilter.KM_50
+            TempleRadiusFilter.KM_25 -> TempleRadiusFilter.KM_100
+            TempleRadiusFilter.KM_50 -> TempleRadiusFilter.KM_150
+            TempleRadiusFilter.KM_100 -> TempleRadiusFilter.KM_300
+            TempleRadiusFilter.KM_150 -> TempleRadiusFilter.KM_300
+            TempleRadiusFilter.KM_300 -> TempleRadiusFilter.ALL
+            TempleRadiusFilter.ALL -> null
+        }
     }
 
     Column(
@@ -205,6 +267,40 @@ fun TempleDirectoryScreen(
                 )
             }
         }
+
+        // Primary 3 Tabs: Nearby Temples | All Temples (default) | Favorites
+        TabRow(selectedTabIndex = activeTab.ordinal) {
+            Tab(
+                selected = activeTab == TempleDirectoryTab.NEARBY,
+                onClick = {
+                    activeTab = TempleDirectoryTab.NEARBY
+                    if (radiusFilter == TempleRadiusFilter.ALL) radiusFilter = TempleRadiusFilter.KM_150
+                },
+                text = { Text(if (isTelugu) "సమీప ఆలయాలు" else "Nearby", maxLines = 1) },
+                modifier = Modifier.testTag("temple_tab_nearby")
+            )
+            Tab(
+                selected = activeTab == TempleDirectoryTab.ALL,
+                onClick = {
+                    activeTab = TempleDirectoryTab.ALL
+                    radiusFilter = TempleRadiusFilter.ALL
+                },
+                text = { Text(if (isTelugu) "అన్ని ఆలయాలు" else "All Temples", maxLines = 1) },
+                modifier = Modifier.testTag("temple_tab_all")
+            )
+            Tab(
+                selected = activeTab == TempleDirectoryTab.FAVORITES,
+                onClick = { activeTab = TempleDirectoryTab.FAVORITES },
+                text = {
+                    Text(
+                        if (isTelugu) "ఇష్టమైనవి (${userState.favoriteIds.size})" else "Favorites (${userState.favoriteIds.size})",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.testTag("temple_tab_favorites")
+            )
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
@@ -212,55 +308,158 @@ fun TempleDirectoryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Reference City & Transparency Banner
+            // Active Location Origin Banner
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showCityPicker = true }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                            .testTag("temple_reference_city_btn"),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            Icons.Default.LocationCity,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isTelugu) {
-                                    "ప్రారంభ నగరం: ${referenceCity.nameTe}"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (effectiveOrigin is TempleDiscoveryOrigin.DeviceLocation) {
+                                    Icons.Default.MyLocation
                                 } else {
-                                    "Distance from: ${referenceCity.nameEn}"
+                                    Icons.Default.LocationCity
                                 },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isTelugu) {
+                                        "దూరం: ${effectiveOrigin.displayLabel(language)}"
+                                    } else {
+                                        "From: ${effectiveOrigin.displayLabel(language)}"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val subtitle = when (effectiveOrigin) {
+                                    is TempleDiscoveryOrigin.DeviceLocation -> {
+                                        val acc = GeoDistanceEngine.formatDistanceAccuracy(
+                                            accuracyMeters = effectiveOrigin.fix.accuracyMeters,
+                                            isApproximate = effectiveOrigin.fix.accuracyLevel == LocationAccuracyLevel.APPROXIMATE,
+                                            language = language
+                                        )
+                                        val fresh = GeoDistanceEngine.formatFreshnessLabel(
+                                            timestampMs = effectiveOrigin.fix.timestampMs,
+                                            nowMs = System.currentTimeMillis(),
+                                            language = language
+                                        )
+                                        "${effectiveOrigin.sourceLabel(language)} • $acc • $fresh"
+                                    }
+                                    is TempleDiscoveryOrigin.ManualCity -> {
+                                        if (isTelugu) "మాన్యువల్ నగరం • సరళ రేఖ (Haversine) దూరాలు"
+                                        else "Manual City • Straight-line Haversine distances"
+                                    }
+                                    is TempleDiscoveryOrigin.LocationUnavailable -> {
+                                        if (isTelugu) "స్థానం అందుబాటులో లేదు • నగరాన్ని ఎంచుకోండి"
+                                        else "Location unavailable • Choose a city"
+                                    }
+                                }
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isFetchingLocation) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    if (isFetchingLocation) {
+                                        onCancelLocationFetch()
+                                    } else if (effectiveOrigin is TempleDiscoveryOrigin.DeviceLocation) {
+                                        onRefreshLocation()
+                                    } else {
+                                        locationRequester.requestWithRationale(LocationRequestMode.APPROXIMATE)
+                                    }
+                                },
+                                modifier = Modifier.testTag("temple_use_gps_btn")
+                            ) {
+                                Icon(
+                                    imageVector = if (effectiveOrigin is TempleDiscoveryOrigin.DeviceLocation) {
+                                        Icons.Default.Refresh
+                                    } else {
+                                        Icons.Default.MyLocation
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = when {
+                                        isFetchingLocation -> if (isTelugu) "రద్దు" else "Cancel"
+                                        effectiveOrigin is TempleDiscoveryOrigin.DeviceLocation ->
+                                            if (isTelugu) "రిఫ్రెష్ GPS" else "Refresh GPS"
+                                        else -> if (isTelugu) "ప్రస్తుత స్థానం" else "Use GPS"
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            TextButton(
+                                onClick = { showLocationSelector = true },
+                                modifier = Modifier.testTag("temple_reference_city_btn")
+                            ) {
+                                Text(
+                                    text = if (isTelugu) "నగరం మార్చు" else "Change City",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (activeTab == TempleDirectoryTab.NEARBY) {
                             Text(
                                 text = if (isTelugu) {
-                                    "GPS అవసరం లేదు • సరళ రేఖ (Haversine) దూరాలు"
+                                    "సమీప శోధన ${TempleCatalog.entries.size} ధృవీకరించబడిన ఆఫ్‌లైన్ ఆలయాల జాబితాలో సరళ రేఖ (Haversine) దూరాన్ని లెక్కిస్తుంది."
                                 } else {
-                                    "No GPS permission needed • Straight-line Haversine distance"
+                                    "Nearby searches the ${TempleCatalog.entries.size}-temple verified offline catalogue using straight-line (Haversine) distance."
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Text(
-                            text = if (isTelugu) "మార్చు" else "Change",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
+                }
+            }
+
+            // Location error recovery banner (permission denied, GPS off, timeout, etc.)
+            if (locationError != null && locationError != LocationFailureReason.CANCELLED) {
+                item {
+                    LocationErrorRecoveryBanner(
+                        language = language,
+                        error = locationError,
+                        onOpenSettings = { openAppSettings(context) },
+                        onOpenLocationSettings = { openLocationSettings(context) },
+                        onChooseManually = { showLocationSelector = true },
+                        onRetry = { locationRequester.requestWithRationale(LocationRequestMode.APPROXIMATE) }
+                    )
                 }
             }
 
@@ -276,7 +475,7 @@ fun TempleDirectoryScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                Icon(Icons.Default.Close, contentDescription = if (isTelugu) "క్లియర్" else "Clear search")
                             }
                         }
                     },
@@ -288,15 +487,14 @@ fun TempleDirectoryScreen(
                 )
             }
 
-            // Primary Filter Chips (State, Favorites, Visited, Sort)
+            // Primary Filter Chips (State, Visited, Sort)
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         FilterChip(
-                            selected = stateFilter == null && !favoritesOnly && !visitedOnly,
+                            selected = stateFilter == null && !visitedOnly,
                             onClick = {
                                 stateFilter = null
-                                favoritesOnly = false
                                 visitedOnly = false
                             },
                             label = { Text(if (isTelugu) "అన్నీ" else "All") },
@@ -327,33 +525,27 @@ fun TempleDirectoryScreen(
                     }
                     item {
                         FilterChip(
-                            selected = favoritesOnly,
-                            onClick = { favoritesOnly = !favoritesOnly },
-                            label = { Text(if (isTelugu) "ఇష్టమైనవి (${userState.favoriteIds.size})" else "Favorites (${userState.favoriteIds.size})") },
-                            modifier = Modifier.testTag("temple_filter_favorites")
-                        )
-                    }
-                    item {
-                        FilterChip(
                             selected = visitedOnly,
                             onClick = { visitedOnly = !visitedOnly },
                             label = { Text(if (isTelugu) "దర్శించినవి (${userState.visitedDatesByTempleId.size})" else "Visited (${userState.visitedDatesByTempleId.size})") },
                             modifier = Modifier.testTag("temple_filter_visited")
                         )
                     }
-                    item {
-                        FilterChip(
-                            selected = sortMode == TempleSortMode.NAME,
-                            onClick = { sortMode = if (sortMode == TempleSortMode.NEAREST) TempleSortMode.NAME else TempleSortMode.NEAREST },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            label = { Text(sortMode.label(language)) },
-                            modifier = Modifier.testTag("temple_sort_toggle")
-                        )
+                    if (activeTab != TempleDirectoryTab.NEARBY) {
+                        item {
+                            FilterChip(
+                                selected = sortMode == TempleSortMode.NAME,
+                                onClick = { sortMode = if (sortMode == TempleSortMode.NEAREST) TempleSortMode.NAME else TempleSortMode.NEAREST },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                label = { Text(sortMode.label(language)) },
+                                modifier = Modifier.testTag("temple_sort_toggle")
+                            )
+                        }
                     }
                 }
             }
 
-            // Distance Radius & Deity Filters
+            // Distance Radius Chips (5, 10, 25, 50, 100, 150, 300, All) + Secondary Filters
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(TempleRadiusFilter.entries) { rf ->
@@ -422,7 +614,7 @@ fun TempleDirectoryScreen(
             }
 
             // Recently Viewed History
-            if (recentTemples.isNotEmpty() && searchQuery.isBlank()) {
+            if (recentTemples.isNotEmpty() && searchQuery.isBlank() && activeTab == TempleDirectoryTab.ALL) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -466,7 +658,7 @@ fun TempleDirectoryScreen(
                 }
             }
 
-            // Results Count & Planner Quick Card
+            // Results Count & Planner Quick Link
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -506,10 +698,26 @@ fun TempleDirectoryScreen(
                         ) {
                             Icon(Icons.Default.TempleHindu, contentDescription = null, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = if (isTelugu) "సరిపోలే ఆలయాలు లేవు" else "No matching temples found",
+                                text = if (radiusFilter != TempleRadiusFilter.ALL) {
+                                    if (isTelugu) "${radiusFilter.label(language)} పరిధిలో ఆలయాలు లేవు"
+                                    else "No catalog temples within ${radiusFilter.label(language)}"
+                                } else {
+                                    if (isTelugu) "సరిపోలే ఆలయాలు లేవు" else "No matching temples found"
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
+                            if (nextLargerRadius != null) {
+                                Button(
+                                    onClick = { radiusFilter = nextLargerRadius },
+                                    modifier = Modifier.testTag("temple_increase_radius_btn")
+                                ) {
+                                    Text(
+                                        if (isTelugu) "పరిధి పెంచండి (${nextLargerRadius.label(language)})"
+                                        else "Increase Radius (${nextLargerRadius.label(language)})"
+                                    )
+                                }
+                            }
                             TextButton(
                                 onClick = {
                                     searchQuery = ""
@@ -517,10 +725,10 @@ fun TempleDirectoryScreen(
                                     districtFilter = null
                                     deityFilter = null
                                     categoryFilter = null
-                                    favoritesOnly = false
                                     visitedOnly = false
                                     radiusFilter = TempleRadiusFilter.ALL
-                                }
+                                },
+                                modifier = Modifier.testTag("temple_clear_filters_btn")
                             ) {
                                 Text(if (isTelugu) "ఫిల్టర్లు తొలగించండి" else "Clear Filters")
                             }
@@ -644,46 +852,21 @@ fun TempleDirectoryScreen(
         }
     }
 
-    if (showCityPicker) {
-        AlertDialog(
-            onDismissRequest = { showCityPicker = false },
-            title = { Text(if (isTelugu) "ప్రారంభ నగరాన్ని ఎంచుకోండి" else "Select Reference City") },
-            text = {
-                LazyColumn(modifier = Modifier.height(300.dp)) {
-                    items(CityData.cities, key = { it.id }) { city ->
-                        val active = city.id == referenceCity.id
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    referenceCity = city
-                                    showCityPicker = false
-                                }
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isTelugu) city.nameTe else city.nameEn,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (isTelugu) city.stateTe else city.stateEn,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (active) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { showCityPicker = false }) {
-                    Text(if (isTelugu) "మూసివేయి" else "Close")
-                }
-            }
+    if (showLocationSelector) {
+        SmartLocationSelectorDialog(
+            language = language,
+            activeOrigin = effectiveOrigin,
+            panchangCity = selectedCity,
+            recentLocationIds = recentLocationIds,
+            isFetchingLocation = isFetchingLocation,
+            hasLocationOverride = hasLocationOverride,
+            onRequestCurrentLocation = { mode -> locationRequester.requestWithRationale(mode) },
+            onRefreshLocation = onRefreshLocation,
+            onCancelLocationFetch = onCancelLocationFetch,
+            onSelectManualCity = onSelectManualCity,
+            onClearLocationPreference = onClearLocationPreference,
+            onApplyCityToPanchangam = onApplyCityToPanchangam,
+            onDismiss = { showLocationSelector = false }
         )
     }
 }

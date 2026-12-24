@@ -131,6 +131,7 @@ fun HomeScreen(
     onOpenTemples: () -> Unit = {},
     onOpenTempleDetail: (String) -> Unit = {},
     onOpenPilgrimagePlanner: () -> Unit = {},
+    templeOrigin: com.example.location.TempleDiscoveryOrigin? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -245,6 +246,7 @@ fun HomeScreen(
                         language = language,
                         selectedCity = selectedCity,
                         templeUserState = templeUserState,
+                        templeOrigin = templeOrigin,
                         onOpenDirectory = onOpenTemples,
                         onOpenTemple = onOpenTempleDetail,
                         onOpenPlanner = onOpenPilgrimagePlanner

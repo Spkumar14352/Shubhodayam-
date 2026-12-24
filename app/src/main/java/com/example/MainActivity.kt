@@ -352,7 +352,8 @@ class MainActivity : ComponentActivity() {
                                             templeUserState = uiState.templeUserState,
                                             onOpenTemples = { viewModel.openTempleDirectory() },
                                             onOpenTempleDetail = { id -> viewModel.openTemple(id) },
-                                            onOpenPilgrimagePlanner = { viewModel.openPilgrimagePlanner() }
+                                            onOpenPilgrimagePlanner = { viewModel.openPilgrimagePlanner() },
+                                            templeOrigin = uiState.templeOrigin
                                         )
 
                                         TabItem.PANCHANG -> PanchangScreen(
@@ -556,7 +557,17 @@ class MainActivity : ComponentActivity() {
                                             onOptimizePlanOrder = { pId, lat, lon -> viewModel.optimizePlanOrder(pId, lat, lon) },
                                             onClearTempleHistory = { viewModel.clearTempleHistory() },
                                             onAddPilgrimagePlanReminder = { viewModel.addPilgrimagePlanReminder(it) },
-                                            onFormatPlanShareText = { plan, includeNotes -> viewModel.formatPlanShareText(plan, includeNotes) }
+                                            onFormatPlanShareText = { plan, includeNotes -> viewModel.formatPlanShareText(plan, includeNotes) },
+                                            templeOrigin = uiState.templeOrigin,
+                                            isFetchingTempleLocation = uiState.isFetchingTempleLocation,
+                                            templeLocationError = uiState.templeLocationError,
+                                            onRequestCurrentLocation = { mode -> viewModel.requestCurrentDeviceLocation(mode) },
+                                            onRefreshTempleLocation = { viewModel.refreshTempleLocation() },
+                                            onCancelTempleLocationFetch = { viewModel.cancelTempleLocationFetch() },
+                                            onTempleLocationPermissionDenied = { viewModel.onTempleLocationPermissionDenied(it) },
+                                            onSelectTempleManualCity = { viewModel.selectTempleManualCity(it) },
+                                            onClearTempleLocationPreference = { viewModel.clearTempleLocationPreference() },
+                                            onApplyTempleCityToPanchangam = { viewModel.applyTempleCityToPanchangam(it) }
                                         )
                                     }
 

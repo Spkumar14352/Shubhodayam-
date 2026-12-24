@@ -13,7 +13,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const ALLOWED_FOREGROUND_LOCATION_PERMISSIONS = [
+  "ACCESS_COARSE_LOCATION",
+  "ACCESS_FINE_LOCATION",
+];
+
 const DISALLOWED_PERMISSIONS = [
+  "ACCESS_BACKGROUND_LOCATION",
+  "ACCESS_MEDIA_LOCATION",
   "READ_EXTERNAL_STORAGE",
   "WRITE_EXTERNAL_STORAGE",
   "READ_MEDIA_IMAGES",

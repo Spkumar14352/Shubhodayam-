@@ -116,10 +116,14 @@ enum class TempleSortMode(val labelTe: String, val labelEn: String) {
 }
 
 enum class TempleRadiusFilter(val radiusKm: Double?, val labelTe: String, val labelEn: String) {
-    ALL(null, "అన్ని దూరాలు", "All Distances"),
-    KM_50(50.0, "50 కి.మీ.", "Within 50 km"),
-    KM_150(150.0, "150 కి.మీ.", "Within 150 km"),
-    KM_300(300.0, "300 కి.మీ.", "Within 300 km");
+    KM_5(5.0, "5 కి.మీ.", "5 km"),
+    KM_10(10.0, "10 కి.మీ.", "10 km"),
+    KM_25(25.0, "25 కి.మీ.", "25 km"),
+    KM_50(50.0, "50 కి.మీ.", "50 km"),
+    KM_100(100.0, "100 కి.మీ.", "100 km"),
+    KM_150(150.0, "150 కి.మీ.", "150 km"),
+    KM_300(300.0, "300 కి.మీ.", "300 km"),
+    ALL(null, "అన్నీ", "All");
 
     fun label(language: Language): String = if (language == Language.TELUGU) labelTe else labelEn
 }

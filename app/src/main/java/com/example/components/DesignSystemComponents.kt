@@ -811,6 +811,9 @@ fun CityPickerDialog(
     onDismiss: () -> Unit
 ) {
     val isTelugu = language == Language.TELUGU
+    val searchQueryState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    val searchQuery = searchQueryState.value
+    val matchingCities = androidx.compose.runtime.remember(searchQuery) { CityData.search(searchQuery) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
@@ -830,7 +833,7 @@ fun CityPickerDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (isTelugu) "సూర్యోదయం & పంచాంగ సమయాల కోసం" else "For sunrise & Panchangam timings",
+                        text = if (isTelugu) "సూర్యోదయం & పంచాంగ సమయాల కోసం (${CityData.cities.size} నగరాలు)" else "For sunrise & Panchangam timings (${CityData.cities.size} cities)",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -838,18 +841,29 @@ fun CityPickerDialog(
             }
         },
         text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(CityData.cities, key = { it.id }) { city ->
-                    val isSelected = city.id == selectedCity.id
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQueryState.value = it },
+                    placeholder = {
+                        Text(if (isTelugu) "నగరం లేదా జిల్లా వెతకండి..." else "Search city or district...")
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(matchingCities, key = { it.id }) { city ->
+                        val isSelected = city.id == selectedCity.id
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 onSelectCity(city)
                                 onDismiss()
@@ -891,6 +905,7 @@ fun CityPickerDialog(
                             }
                         }
                     }
+                }
                 }
             }
         },

@@ -96,6 +96,77 @@ object GeoDistanceEngine {
     }
 
     /**
+     * Rounds a valid non-negative distance to a display-appropriate precision:
+     * 0.1 km below 100 km, whole km at or above 100 km. Returns null for invalid input.
+     */
+    fun roundDistanceKm(distanceKm: Double): Double? {
+        if (!distanceKm.isFinite() || distanceKm < 0.0) return null
+        return if (distanceKm < 100.0) {
+            kotlin.math.round(distanceKm * 10.0) / 10.0
+        } else {
+            kotlin.math.round(distanceKm)
+        }
+    }
+
+    /**
+     * Formats location fix accuracy honestly without exposing raw coordinates.
+     */
+    fun formatDistanceAccuracy(
+        accuracyMeters: Float?,
+        isApproximate: Boolean,
+        language: Language
+    ): String {
+        val isTe = language == Language.TELUGU
+        val validMeters = accuracyMeters?.takeIf { it.isFinite() && it >= 0f }
+        return if (validMeters == null) {
+            if (isApproximate) {
+                if (isTe) "సుమారు స్థానం" else "Approximate location"
+            } else {
+                if (isTe) "ఖచ్చితమైన స్థానం" else "Precise location"
+            }
+        } else if (validMeters >= 1000f) {
+            val km = String.format(Locale.US, "%.1f", validMeters / 1000f)
+            if (isTe) "సుమారు ±$km కి.మీ." else "Approx. ±$km km"
+        } else {
+            val m = kotlin.math.round(validMeters).toInt()
+            if (isTe) "సుమారు ±$m మీ." else "Approx. ±$m m"
+        }
+    }
+
+    /**
+     * Checks whether a location timestamp is fresh within [maxAgeMs].
+     */
+    fun isOriginFresh(
+        timestampMs: Long,
+        nowMs: Long,
+        maxAgeMs: Long = 15L * 60L * 1000L
+    ): Boolean {
+        if (timestampMs <= 0L) return false
+        if (nowMs < timestampMs) return true
+        return (nowMs - timestampMs) <= maxAgeMs
+    }
+
+    /**
+     * Formats a concise relative freshness label for an in-memory location fix.
+     */
+    fun formatFreshnessLabel(timestampMs: Long, nowMs: Long, language: Language): String {
+        val isTe = language == Language.TELUGU
+        if (timestampMs <= 0L) {
+            return if (isTe) "సమయం అందుబాటులో లేదు" else "Time unavailable"
+        }
+        val ageMs = (nowMs - timestampMs).coerceAtLeast(0L)
+        val minutes = ageMs / 60_000L
+        return when {
+            minutes < 1L -> if (isTe) "ఇప్పుడే అప్‌డేట్ అయింది" else "Updated just now"
+            minutes < 60L -> if (isTe) "$minutes ని. క్రితం" else "${minutes}m ago"
+            else -> {
+                val hours = minutes / 60L
+                if (isTe) "$hours గం. క్రితం" else "${hours}h ago"
+            }
+        }
+    }
+
+    /**
      * Ranks valid-coordinate temples by ascending straight-line distance from origin,
      * with deterministic tie-breaking by temple ID. Returns empty list if origin is invalid.
      */

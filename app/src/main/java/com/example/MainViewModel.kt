@@ -103,7 +103,11 @@ data class MainUiState(
     val panchangInitialViewMode: Int = 0,
     val templeUserState: com.example.data.temple.TempleUserState = com.example.data.temple.TempleUserState(),
     val pilgrimagePlannerState: com.example.data.temple.PilgrimagePlannerState = com.example.data.temple.PilgrimagePlannerState(),
-    val selectedTempleId: String? = null
+    val selectedTempleId: String? = null,
+    // Phase 5A.3-C: In-memory foreground origin kept strictly separate from Panchangam city
+    val templeOrigin: com.example.location.TempleDiscoveryOrigin = com.example.location.TempleDiscoveryOrigin.ManualCity(CityData.defaultCity),
+    val isFetchingTempleLocation: Boolean = false,
+    val templeLocationError: com.example.location.LocationFailureReason? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -127,12 +131,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val notificationScheduler = com.example.services.LocalNotificationScheduler(application)
     private val aiPanditService = com.example.services.AiPanditService()
     private var panditRequestJob: kotlinx.coroutines.Job? = null
+    private val locationProvider: com.example.location.LocationProvider = com.example.location.AndroidLocationProvider(application)
+    private val templeLocationCoordinator = com.example.location.TempleLocationCoordinator(locationProvider)
+    private var templeLocationJob: kotlinx.coroutines.Job? = null
 
     private val initialPrefs = repository.userPreferences.value
+    private val initialTempleCity = initialPrefs.templeOriginCityId?.let(CityData::getById) ?: initialPrefs.selectedCity
     private val _uiState = MutableStateFlow(
         MainUiState(
             userPreferences = initialPrefs,
-            panchangData = PanchangProvider.getPanchangForDate(LocalDate.now(), initialPrefs.selectedCity)
+            panchangData = PanchangProvider.getPanchangForDate(LocalDate.now(), initialPrefs.selectedCity),
+            templeOrigin = com.example.location.TempleDiscoveryOrigin.ManualCity(initialTempleCity)
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -207,6 +216,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             pilgrimagePlannerRepository.state.collect { pState ->
                 _uiState.value = _uiState.value.copy(pilgrimagePlannerState = pState)
+            }
+        }
+        // Phase 5A.3-C: Sync non-coordinate initial temple origin (NO permission prompt on startup)
+        templeLocationCoordinator.initializeFromPreferences(
+            templeOriginCityId = initialPrefs.templeOriginCityId,
+            panchangCity = initialPrefs.selectedCity
+        )
+        viewModelScope.launch {
+            templeLocationCoordinator.state.collect { locState ->
+                _uiState.update {
+                    it.copy(
+                        templeOrigin = locState.origin,
+                        isFetchingTempleLocation = locState.isFetching,
+                        templeLocationError = locState.lastError
+                    )
+                }
             }
         }
 
@@ -418,6 +443,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.setCity(city)
         val panchang = PanchangProvider.getPanchangForDate(_uiState.value.panchangDate, city)
         _uiState.value = _uiState.value.copy(panchangData = panchang)
+        templeLocationCoordinator.onPanchangCityChanged(
+            city = city,
+            hasExplicitTempleCityOverride = repository.userPreferences.value.templeOriginCityId != null
+        )
     }
 
     fun setRasi(rasi: Rasi) {
@@ -1216,22 +1245,121 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showMessage(if (isTe) "యాత్ర రిమైండర్ క్యాలెండర్‌లో జోడించబడింది" else "Visit reminder added to Calendar & Reminders")
     }
 
+    // ==================== Phase 5A.3-C: Foreground Temple Location Intelligence ====================
+    fun hasTempleLocationPermission(): Boolean =
+        locationProvider.hasCoarsePermission() || locationProvider.hasFinePermission()
+
+    fun hasFineTempleLocationPermission(): Boolean =
+        locationProvider.hasFinePermission()
+
+    fun isDeviceLocationServiceEnabled(): Boolean =
+        locationProvider.isLocationEnabled()
+
+    fun requestCurrentDeviceLocation(
+        mode: com.example.location.LocationRequestMode = com.example.location.LocationRequestMode.APPROXIMATE
+    ) {
+        templeLocationJob?.cancel()
+        templeLocationJob = viewModelScope.launch {
+            val result = templeLocationCoordinator.fetchDeviceLocation(mode = mode)
+            if (result is com.example.location.LocationFetchResult.Failure) {
+                val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+                val msg = when (result.reason) {
+                    com.example.location.LocationFailureReason.SERVICES_DISABLED ->
+                        if (isTe) "దయచేసి డివైస్ లోకేషన్ (GPS) ఆన్ చేయండి." else "Please turn on device Location (GPS)."
+                    com.example.location.LocationFailureReason.TIMEOUT ->
+                        if (isTe) "స్థానం పొందడానికి సమయం మించిపోయింది. నగరాన్ని మాన్యువల్‌గా ఎంచుకోవచ్చు."
+                        else "Location request timed out. You can select a city manually."
+                    com.example.location.LocationFailureReason.PROVIDER_UNAVAILABLE ->
+                        if (isTe) "ఈ డివైస్‌లో లోకేషన్ ప్రొవైడర్ అందుబాటులో లేదు."
+                        else "Location provider is unavailable on this device."
+                    com.example.location.LocationFailureReason.PERMISSION_DENIED ->
+                        if (isTe) "లోకేషన్ అనుమతి ఇవ్వబడలేదు. నగరాన్ని మాన్యువల్‌గా ఎంచుకోండి."
+                        else "Location permission denied. Choose a city manually."
+                    com.example.location.LocationFailureReason.PERMANENTLY_DENIED ->
+                        if (isTe) "సెట్టింగ్స్‌లో లోకేషన్ అనుమతిని ఆన్ చేయండి లేదా నగరాన్ని ఎంచుకోండి."
+                        else "Enable location permission in Settings or choose a city manually."
+                    com.example.location.LocationFailureReason.STALE_LOCATION ->
+                        if (isTe) "తాజా స్థానం లభించలేదు. మళ్లీ ప్రయత్నించండి."
+                        else "No fresh location fix available. Please try again."
+                    com.example.location.LocationFailureReason.CANCELLED -> null
+                    else ->
+                        if (isTe) "ప్రస్తుత స్థానం పొందడం సాధ్యం కాలేదు." else "Could not retrieve current location."
+                }
+                if (msg != null) showMessage(msg)
+            }
+        }
+    }
+
+    fun refreshTempleLocation() {
+        val currentMode = templeLocationCoordinator.state.value.activeRequestMode
+        requestCurrentDeviceLocation(currentMode)
+    }
+
+    fun cancelTempleLocationFetch() {
+        templeLocationJob?.cancel()
+        templeLocationJob = null
+        templeLocationCoordinator.markCancelled()
+    }
+
+    fun onTempleLocationPermissionDenied(permanentlyDenied: Boolean) {
+        templeLocationCoordinator.onPermissionDenied(permanentlyDenied)
+    }
+
+    fun selectTempleManualCity(city: City) {
+        templeLocationJob?.cancel()
+        repository.setTempleOriginCity(city)
+        templeLocationCoordinator.selectManualCity(city)
+    }
+
+    fun clearTempleLocationPreference() {
+        templeLocationJob?.cancel()
+        repository.setTempleOriginCity(null)
+        val panchangCity = _uiState.value.userPreferences.selectedCity
+        templeLocationCoordinator.clearToCity(panchangCity)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        showMessage(
+            if (isTe) "ఆలయాల స్థానం ${panchangCity.nameTe} కి మార్చబడింది"
+            else "Temple origin reset to ${panchangCity.nameEn}"
+        )
+    }
+
+    fun applyTempleCityToPanchangam(city: City) {
+        setCity(city)
+        val isTe = _uiState.value.userPreferences.language == Language.TELUGU
+        showMessage(
+            if (isTe) "పంచాంగం నగరం కూడా ${city.nameTe} గా మార్చబడింది"
+            else "Panchangam city also updated to ${city.nameEn}"
+        )
+    }
+
     fun formatPlanShareText(plan: com.example.data.temple.PilgrimagePlan, includeNotes: Boolean = false): String {
         val prefs = _uiState.value.userPreferences
-        val city = prefs.selectedCity
-        val cityName = if (prefs.language == Language.TELUGU) city.nameTe else city.nameEn
+        val origin = _uiState.value.templeOrigin
+        val fallbackCity = prefs.selectedCity
+        val originLabel = if (origin.hasValidCoordinates) {
+            if (origin is com.example.location.TempleDiscoveryOrigin.DeviceLocation) {
+                if (prefs.language == Language.TELUGU) "ప్రస్తుత స్థానం" else "Current Location"
+            } else {
+                origin.displayLabel(prefs.language)
+            }
+        } else {
+            if (prefs.language == Language.TELUGU) fallbackCity.nameTe else fallbackCity.nameEn
+        }
+        val originLat = origin.latitude ?: fallbackCity.latitude
+        val originLon = origin.longitude ?: fallbackCity.longitude
         return pilgrimagePlannerRepository.formatShareItinerary(
             plan = plan,
             language = prefs.language,
-            originCityName = cityName,
-            originLat = city.latitude,
-            originLon = city.longitude,
+            originCityName = originLabel,
+            originLat = originLat,
+            originLon = originLon,
             includeNotes = includeNotes
         )
     }
 
     override fun onCleared() {
         super.onCleared()
+        templeLocationJob?.cancel()
         radioPlayerManager.stop()
     }
 }

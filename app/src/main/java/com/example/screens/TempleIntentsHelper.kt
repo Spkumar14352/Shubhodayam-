@@ -36,7 +36,14 @@ object TempleIntentsHelper {
             )
             return
         }
-        openExternalUrl(context, webUrl, language, onError)
+        val mapsIntent = Intent(Intent.ACTION_VIEW, webUrl.toUri()).apply {
+            setPackage("com.google.android.apps.maps")
+        }
+        try {
+            context.startActivity(mapsIntent)
+        } catch (_: ActivityNotFoundException) {
+            openExternalUrl(context, webUrl, language, onError)
+        }
     }
 
     fun openOfficialSource(context: Context, url: String, language: Language, onError: (String) -> Unit) {

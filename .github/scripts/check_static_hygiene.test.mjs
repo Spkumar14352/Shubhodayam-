@@ -122,9 +122,17 @@ test("detects disallowed manifest permissions and allows safe ones", () => {
   assert.equal(badFindings.length, 1);
   assert.equal(badFindings[0].ruleId, "DISALLOWED_PERMISSION");
 
+  const bgLocationManifest = `<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />`;
+  const bgFindings = scanManifestPermissions("app/src/main/AndroidManifest.xml", bgLocationManifest);
+  assert.equal(bgFindings.length, 1);
+  assert.equal(bgFindings[0].ruleId, "DISALLOWED_PERMISSION");
+  assert.match(bgFindings[0].description, /ACCESS_BACKGROUND_LOCATION/);
+
   const goodManifest = `
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   `;
   assert.deepEqual(scanManifestPermissions("app/src/main/AndroidManifest.xml", goodManifest), []);
 });

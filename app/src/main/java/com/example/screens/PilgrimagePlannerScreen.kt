@@ -67,6 +67,7 @@ import com.example.data.repository.PilgrimagePlannerRepository
 import com.example.data.temple.GeoDistanceEngine
 import com.example.data.temple.PilgrimagePlannerState
 import com.example.data.temple.TempleCatalog
+import com.example.location.TempleDiscoveryOrigin
 
 @Composable
 fun PilgrimagePlannerScreen(
@@ -87,6 +88,8 @@ fun PilgrimagePlannerScreen(
     onFormatShareText: (com.example.data.temple.PilgrimagePlan, Boolean) -> String = { _, _ -> "" },
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
+    templeOrigin: TempleDiscoveryOrigin? = null,
+    onOpenLocationSelector: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -105,9 +108,14 @@ fun PilgrimagePlannerScreen(
     var newDate by remember { mutableStateOf("") }
     var newNotes by remember { mutableStateOf("") }
 
-    val totalKm = remember(activePlan, selectedCity) {
+    val effectiveOrigin = templeOrigin ?: TempleDiscoveryOrigin.ManualCity(selectedCity)
+    val originLat = effectiveOrigin.latitude ?: selectedCity.latitude
+    val originLon = effectiveOrigin.longitude ?: selectedCity.longitude
+    val originLabel = effectiveOrigin.displayLabel(language)
+
+    val totalKm = remember(activePlan, originLat, originLon) {
         if (activePlan == null) 0.0
-        else GeoDistanceEngine.totalStraightLineKm(activePlan.stops, lookup, selectedCity.latitude, selectedCity.longitude)
+        else GeoDistanceEngine.totalStraightLineKm(activePlan.stops, lookup, originLat, originLon)
     }
 
     Column(
@@ -271,15 +279,32 @@ fun PilgrimagePlannerScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             val totalStr = GeoDistanceEngine.formatDistance(totalKm, language)
-                            val cityLabel = if (isTelugu) selectedCity.nameTe else selectedCity.nameEn
                             Text(
                                 text = if (isTelugu) {
-                                    "${activePlan.visitedCount}/${activePlan.stops.size} దర్శించినవి • $cityLabel నుండి $totalStr (సరళ రేఖ)"
+                                    "${activePlan.visitedCount}/${activePlan.stops.size} దర్శించినవి • $originLabel నుండి $totalStr (సరళ రేఖ)"
                                 } else {
-                                    "${activePlan.visitedCount}/${activePlan.stops.size} visited • $totalStr straight-line from $cityLabel"
+                                    "${activePlan.visitedCount}/${activePlan.stops.size} visited • $totalStr straight-line from $originLabel"
                                 },
                                 style = MaterialTheme.typography.labelMedium
                             )
+                            if (onOpenLocationSelector != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = effectiveOrigin.sourceLabel(language),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    )
+                                    TextButton(
+                                        onClick = onOpenLocationSelector,
+                                        modifier = Modifier.testTag("planner_change_origin_btn")
+                                    ) {
+                                        Text(if (isTelugu) "స్థానం మార్చు" else "Change Origin")
+                                    }
+                                }
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -298,7 +323,7 @@ fun PilgrimagePlannerScreen(
                                 OutlinedButton(
                                     enabled = activePlan.stops.size >= 2,
                                     onClick = {
-                                        onOptimizeOrder(activePlan.id, selectedCity.latitude, selectedCity.longitude)
+                                        onOptimizeOrder(activePlan.id, originLat, originLon)
                                         onShowMessage(
                                             if (isTelugu) "సరళ రేఖ దూరం ప్రకారం క్రమం సర్దుబాటు చేయబడింది"
                                             else "Stops ordered by straight-line nearest distance"
@@ -350,8 +375,8 @@ fun PilgrimagePlannerScreen(
                 } else {
                     itemsIndexed(activePlan.stops, key = { _, stop -> stop.templeId }) { idx, stop ->
                         val temple = lookup[stop.templeId] ?: return@itemsIndexed
-                        val prevLat = if (idx == 0) selectedCity.latitude else (lookup[activePlan.stops[idx - 1].templeId]?.latitude ?: selectedCity.latitude)
-                        val prevLon = if (idx == 0) selectedCity.longitude else (lookup[activePlan.stops[idx - 1].templeId]?.longitude ?: selectedCity.longitude)
+                        val prevLat = if (idx == 0) originLat else (lookup[activePlan.stops[idx - 1].templeId]?.latitude ?: originLat)
+                        val prevLon = if (idx == 0) originLon else (lookup[activePlan.stops[idx - 1].templeId]?.longitude ?: originLon)
                         val legKm = GeoDistanceEngine.haversineKm(prevLat, prevLon, temple.latitude, temple.longitude) ?: 0.0
 
                         Card(
@@ -551,12 +576,12 @@ fun PilgrimagePlannerScreen(
     }
 
     if (showAddStopDialog && activePlan != null) {
-        val rankedTemples = remember(selectedCity, activePlan.stops) {
+        val rankedTemples = remember(originLat, originLon, activePlan.stops) {
             val existing = activePlan.stops.map { it.templeId }.toSet()
             GeoDistanceEngine.rankTemples(
                 TempleCatalog.entries.filterNot { it.id in existing },
-                selectedCity.latitude,
-                selectedCity.longitude
+                originLat,
+                originLon
             )
         }
         AlertDialog(

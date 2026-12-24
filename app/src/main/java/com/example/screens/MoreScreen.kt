@@ -226,6 +226,16 @@ fun MoreScreen(
     onClearTempleHistory: () -> Unit = {},
     onAddPilgrimagePlanReminder: (String) -> Unit = {},
     onFormatPlanShareText: (com.example.data.temple.PilgrimagePlan, Boolean) -> String = { _, _ -> "" },
+    templeOrigin: com.example.location.TempleDiscoveryOrigin? = null,
+    isFetchingTempleLocation: Boolean = false,
+    templeLocationError: com.example.location.LocationFailureReason? = null,
+    onRequestCurrentLocation: (com.example.location.LocationRequestMode) -> Unit = {},
+    onRefreshTempleLocation: () -> Unit = {},
+    onCancelTempleLocationFetch: () -> Unit = {},
+    onTempleLocationPermissionDenied: (Boolean) -> Unit = {},
+    onSelectTempleManualCity: (City) -> Unit = {},
+    onClearTempleLocationPreference: () -> Unit = {},
+    onApplyTempleCityToPanchangam: (City) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     when (currentDestination) {
@@ -343,30 +353,72 @@ fun MoreScreen(
             },
             onOpenPlanner = { onNavigate(MoreDestination.PILGRIMAGE_PLANNER) },
             onShowMessage = onShowMessage,
-            onBack = onBack
+            onBack = onBack,
+            templeOrigin = templeOrigin,
+            isFetchingLocation = isFetchingTempleLocation,
+            locationError = templeLocationError,
+            recentLocationIds = userPreferences.recentLocationIds,
+            hasLocationOverride = userPreferences.templeOriginCityId != null,
+            onRequestCurrentLocation = onRequestCurrentLocation,
+            onRefreshLocation = onRefreshTempleLocation,
+            onCancelLocationFetch = onCancelTempleLocationFetch,
+            onPermissionDenied = onTempleLocationPermissionDenied,
+            onSelectManualCity = onSelectTempleManualCity,
+            onClearLocationPreference = onClearTempleLocationPreference,
+            onApplyCityToPanchangam = onApplyTempleCityToPanchangam
         )
-        MoreDestination.PILGRIMAGE_PLANNER -> PilgrimagePlannerScreen(
-            language = language,
-            selectedCity = selectedCity,
-            plannerState = pilgrimagePlannerState,
-            onCreatePlan = onCreatePilgrimagePlan,
-            onDeletePlan = onDeletePilgrimagePlan,
-            onSelectPlan = onSelectActivePilgrimagePlan,
-            onAddStop = onAddTempleToPlan,
-            onRemoveStop = onRemoveStopFromPlan,
-            onMoveStopUp = onMovePlanStopUp,
-            onMoveStopDown = onMovePlanStopDown,
-            onToggleStopVisited = onTogglePlanStopVisited,
-            onOptimizeOrder = onOptimizePlanOrder,
-            onOpenTempleDetail = { id ->
-                onSelectTemple(id)
-                onNavigate(MoreDestination.TEMPLES)
-            },
-            onAddPlanReminder = onAddPilgrimagePlanReminder,
-            onFormatShareText = onFormatPlanShareText,
-            onShowMessage = onShowMessage,
-            onBack = onBack
-        )
+        MoreDestination.PILGRIMAGE_PLANNER -> {
+            var showPlannerLocationSelector by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(false)
+            }
+            val plannerLocationRequester = com.example.components.rememberForegroundLocationRequester(
+                language = language,
+                onRequestLocation = onRequestCurrentLocation,
+                onPermissionDenied = onTempleLocationPermissionDenied,
+                onChooseManually = { showPlannerLocationSelector = true }
+            )
+            PilgrimagePlannerScreen(
+                language = language,
+                selectedCity = selectedCity,
+                plannerState = pilgrimagePlannerState,
+                onCreatePlan = onCreatePilgrimagePlan,
+                onDeletePlan = onDeletePilgrimagePlan,
+                onSelectPlan = onSelectActivePilgrimagePlan,
+                onAddStop = onAddTempleToPlan,
+                onRemoveStop = onRemoveStopFromPlan,
+                onMoveStopUp = onMovePlanStopUp,
+                onMoveStopDown = onMovePlanStopDown,
+                onToggleStopVisited = onTogglePlanStopVisited,
+                onOptimizeOrder = onOptimizePlanOrder,
+                onOpenTempleDetail = { id ->
+                    onSelectTemple(id)
+                    onNavigate(MoreDestination.TEMPLES)
+                },
+                onAddPlanReminder = onAddPilgrimagePlanReminder,
+                onFormatShareText = onFormatPlanShareText,
+                onShowMessage = onShowMessage,
+                onBack = onBack,
+                templeOrigin = templeOrigin,
+                onOpenLocationSelector = { showPlannerLocationSelector = true }
+            )
+            if (showPlannerLocationSelector) {
+                com.example.components.SmartLocationSelectorDialog(
+                    language = language,
+                    activeOrigin = templeOrigin ?: com.example.location.TempleDiscoveryOrigin.ManualCity(selectedCity),
+                    panchangCity = selectedCity,
+                    recentLocationIds = userPreferences.recentLocationIds,
+                    isFetchingLocation = isFetchingTempleLocation,
+                    hasLocationOverride = userPreferences.templeOriginCityId != null,
+                    onRequestCurrentLocation = { mode -> plannerLocationRequester.requestWithRationale(mode) },
+                    onRefreshLocation = onRefreshTempleLocation,
+                    onCancelLocationFetch = onCancelTempleLocationFetch,
+                    onSelectManualCity = onSelectTempleManualCity,
+                    onClearLocationPreference = onClearTempleLocationPreference,
+                    onApplyCityToPanchangam = onApplyTempleCityToPanchangam,
+                    onDismiss = { showPlannerLocationSelector = false }
+                )
+            }
+        }
         MoreDestination.RADIO -> RadioScreen(
             language = language,
             selectedCategory = selectedRadioCategory,
