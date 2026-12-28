@@ -205,18 +205,23 @@ private fun EvaluationBlock(
     tagPrefix: String,
 ) {
     val isTe = language == Language.TELUGU
-    val totalLabel = when {
-        !eval.isComplete -> {
-            if (isTe) "అసంపూర్ణం (${AshtakootaCalculator.formatPts(eval.availableScoreSum)} / ${AshtakootaCalculator.formatPts(eval.computedMaxPossible)} అందుబాటులో ఉన్న కూటాలు మాత్రమే)"
-            else "Incomplete (${AshtakootaCalculator.formatPts(eval.availableScoreSum)} / ${AshtakootaCalculator.formatPts(eval.computedMaxPossible)} available Kootas only — not scaled to /36)"
+    val totalLabel = when (eval.completenessStatus) {
+        com.example.astrology.compatibility.AshtakootaCompletenessStatus.PARTIAL -> {
+            if (isTe) "పాక్షికం (${AshtakootaCalculator.formatPts(eval.availableScoreSum)} / ${AshtakootaCalculator.formatPts(eval.computedMaxPossible)} అందుబాటులో ఉన్న కూటాలు మాత్రమే)"
+            else "Partial (${AshtakootaCalculator.formatPts(eval.availableScoreSum)} / ${AshtakootaCalculator.formatPts(eval.computedMaxPossible)} available Kootas only — not scaled to /36)"
         }
-        eval.hasUncertaintyRange && eval.minTotalScore != null && eval.maxTotalScore != null -> {
-            "${AshtakootaCalculator.formatPts(eval.minTotalScore)} – ${AshtakootaCalculator.formatPts(eval.maxTotalScore)} / 36"
+        com.example.astrology.compatibility.AshtakootaCompletenessStatus.UNAVAILABLE -> {
+            if (isTe) "అందుబాటులో లేదు" else "Unavailable"
         }
-        eval.completeNominalTotal != null -> {
-            "${AshtakootaCalculator.formatPts(eval.completeNominalTotal!!)} / 36"
+        com.example.astrology.compatibility.AshtakootaCompletenessStatus.COMPLETE -> when {
+            eval.hasUncertaintyRange && eval.minTotalScore != null && eval.maxTotalScore != null -> {
+                "${AshtakootaCalculator.formatPts(eval.minTotalScore)} – ${AshtakootaCalculator.formatPts(eval.maxTotalScore)} / 36"
+            }
+            eval.completeNominalTotal != null -> {
+                "${AshtakootaCalculator.formatPts(eval.completeNominalTotal!!)} / 36"
+            }
+            else -> if (isTe) "అందుబాటులో లేదు" else "Unavailable"
         }
-        else -> if (isTe) "అందుబాటులో లేదు" else "Unavailable"
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -225,12 +230,20 @@ private fun EvaluationBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = if (isTe) eval.orderingLabelTe else eval.orderingLabelEn,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.5.sp,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isTe) eval.orderingLabelTe else eval.orderingLabelEn,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                )
+                Text(
+                    text = eval.completenessStatus.label(language),
+                    fontSize = 10.sp,
+                    color = BrandSecondaryTeal,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.testTag("compatibility_completeness_$tagPrefix"),
+                )
+            }
             Surface(
                 shape = RoundedCornerShape(8.dp),
                 color = BrandAntiqueGold.copy(alpha = 0.22f),

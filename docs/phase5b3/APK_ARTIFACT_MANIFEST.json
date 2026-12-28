@@ -1,0 +1,52 @@
+{
+  "phase": "5B.3",
+  "revision": "personalized-ai-vedic-pandit-and-astrology-intelligence",
+  "appName": "Shubhodayam",
+  "appId": "com.spk.shubhodaya",
+  "versionName": "1.0.0-rc1",
+  "versionCode": 2,
+  "baseCommitSha": "958eaede9f06decd1008210dfe1ea369e75049d4",
+  "artifactPath": "app/build/outputs/apk/debug/app-debug.apk",
+  "buildType": "debug",
+  "apkBytes": 35004960,
+  "apkMiB": 33.38,
+  "apkSha256": "0ab95c552d9141cf974d516e49f964a7303a3ca321c609599572f19b1840b8ed",
+  "minSdk": 24,
+  "targetSdk": 36,
+  "compileSdk": "36.1",
+  "tests": {
+    "suites": 58,
+    "passed": 367,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backendContracts": {
+    "passed": 44,
+    "failed": 0,
+    "skipped": 0
+  },
+  "staticHygieneFindings": 0,
+  "lint": {
+    "errors": 0,
+    "warnings": 141,
+    "hints": 2
+  },
+  "supabaseProject": {
+    "ref": "vdumcpaxmdgjzmfxeplu",
+    "url": "https://vdumcpaxmdgjzmfxeplu.supabase.co",
+    "modifiedEdgeFunctionSourceOnly": "ai-proxy",
+    "unmodifiedEdgeFunctions": [
+      "cricket-proxy",
+      "live-status",
+      "delete-account"
+    ],
+    "databaseMigrationsAdded": 0
+  },
+  "aiProxyDeploymentStatus": "NOT_DEPLOYED",
+  "liveHttpVerification": "NOT_EXECUTED",
+  "physicalDeviceQa": "NOT_EXECUTED",
+  "gitPushAndRemoteCi": "UNAVAILABLE_IN_CONTAINER",
+  "preliminaryLahiri": true,
+  "secretsIncluded": false
+}

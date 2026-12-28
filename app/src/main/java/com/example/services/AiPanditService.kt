@@ -19,10 +19,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.SocketTimeoutException
 
-/** Distinguishes genuine AI output, topic-matched offline reference info, and service errors. */
+/** Distinguishes genuine AI output, personalized AI output, verified offline data, curated guidance, and service errors. */
 enum class PanditResponseSource {
     AI,
+    AI_WITH_HOROSCOPE,
     VERIFIED_OFFLINE_INFO,
+    OFFLINE_CURATED_GUIDANCE,
     SERVICE_UNAVAILABLE
 }
 
@@ -46,7 +48,8 @@ sealed interface AiPanditResult {
 
     data class Success(
         override val text: String,
-        val modelUsed: String? = null
+        val modelUsed: String? = null,
+        val sourceKind: PanditResponseSource = PanditResponseSource.AI
     ) : AiPanditResult
 
     data class OfflineFallback(
@@ -100,23 +103,60 @@ class AiPanditService(
         userRasi: Rasi,
         panchangSummary: String = "",
         history: List<PanditHistoryTurn> = emptyList(),
-        panchangContext: PanchangPromptContext? = null
+        panchangContext: PanchangPromptContext? = null,
+        mode: PanditMode = PanditMode.GENERAL,
+        category: PanditQuestionCategory? = null,
+        astrologyContext: PanditAstrologyContext? = null,
+        consentConfirmed: Boolean = false
     ): AiPanditResult = withContext(Dispatchers.IO) {
         val trimmedQuestion = question.trim().take(MAX_QUESTION_CHARS)
         val isTelugu = language == Language.TELUGU
         val safeHistory = sanitizeHistory(history)
+        val isPersonalized = mode != PanditMode.GENERAL
+
+        // Defense-in-depth: never send personalized requests without explicit consent and clean zero-PII context.
+        if (isPersonalized && (!consentConfirmed || astrologyContext == null)) {
+            return@withContext buildOfflineResult(
+                question = trimmedQuestion,
+                language = language,
+                panchangContext = panchangContext,
+                mode = mode,
+                category = category,
+                astrologyContext = astrologyContext,
+                reason = AiPanditFallbackReason.FAILED,
+                httpCode = null,
+                errorCode = "consent_required"
+            )
+        }
+        val astroJson = if (isPersonalized) astrologyContext?.toJsonObject() else null
+        if (astroJson != null && PanditAstrologyContext.hasForbiddenPiiKeys(astroJson)) {
+            return@withContext buildOfflineResult(
+                question = trimmedQuestion,
+                language = language,
+                panchangContext = panchangContext,
+                mode = mode,
+                category = category,
+                astrologyContext = astrologyContext,
+                reason = AiPanditFallbackReason.FAILED,
+                httpCode = null,
+                errorCode = "pii_guard_blocked"
+            )
+        }
 
         val proxyUrl = resolveHttpsProxy(proxyUrlProvider())
         val authHeaders = if (proxyUrl != null) authHeadersProvider() else null
         val canUseProxy = proxyUrl != null && authHeaders != null
         val rawKey = apiKeyProvider().trim()
-        val debugKey = if (isDebugBuild && rawKey.isNotBlank() && rawKey != PLACEHOLDER_KEY) rawKey else ""
+        val debugKey = if (isDebugBuild && rawKey.isNotBlank() && rawKey != PLACEHOLDER_KEY && !isPersonalized) rawKey else ""
 
         if (!canUseProxy && debugKey.isBlank()) {
             return@withContext buildOfflineResult(
                 question = trimmedQuestion,
-                isTelugu = isTelugu,
+                language = language,
                 panchangContext = panchangContext,
+                mode = mode,
+                category = category,
+                astrologyContext = astrologyContext,
                 reason = AiPanditFallbackReason.NOT_CONFIGURED,
                 httpCode = null,
                 errorCode = "not_configured"
@@ -126,8 +166,11 @@ class AiPanditService(
         if (System.currentTimeMillis() < rateLimitedUntilMs) {
             return@withContext buildOfflineResult(
                 question = trimmedQuestion,
-                isTelugu = isTelugu,
+                language = language,
                 panchangContext = panchangContext,
+                mode = mode,
+                category = category,
+                astrologyContext = astrologyContext,
                 reason = AiPanditFallbackReason.RATE_LIMITED,
                 httpCode = 429,
                 errorCode = "rate_limited"
@@ -138,8 +181,11 @@ class AiPanditService(
             if (System.currentTimeMillis() < rateLimitedUntilMs) {
                 return@withLock buildOfflineResult(
                     question = trimmedQuestion,
-                    isTelugu = isTelugu,
+                    language = language,
                     panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
                     reason = AiPanditFallbackReason.RATE_LIMITED,
                     httpCode = 429,
                     errorCode = "rate_limited"
@@ -148,7 +194,7 @@ class AiPanditService(
 
             try {
                 val reply = if (canUseProxy) {
-                    callProxyWithAuthRetry(
+                    callProxyWithAuthAndTransientRetry(
                         proxyUrl = proxyUrl!!,
                         initialHeaders = authHeaders!!,
                         question = trimmedQuestion,
@@ -156,7 +202,11 @@ class AiPanditService(
                         userRasi = userRasi,
                         panchangSummary = panchangSummary,
                         history = safeHistory,
-                        panchangContext = panchangContext
+                        panchangContext = panchangContext,
+                        mode = mode,
+                        category = category,
+                        astrologyJson = astroJson,
+                        consentConfirmed = isPersonalized && consentConfirmed
                     )
                 } else {
                     callGeminiApi(
@@ -173,14 +223,18 @@ class AiPanditService(
                 if (cleaned.isBlank()) {
                     buildOfflineResult(
                         question = trimmedQuestion,
-                        isTelugu = isTelugu,
+                        language = language,
                         panchangContext = panchangContext,
+                        mode = mode,
+                        category = category,
+                        astrologyContext = astrologyContext,
                         reason = AiPanditFallbackReason.FAILED,
                         httpCode = 502,
                         errorCode = "empty_response"
                     )
                 } else {
-                    AiPanditResult.Success(text = cleaned, modelUsed = reply.modelUsed)
+                    val src = if (isPersonalized) PanditResponseSource.AI_WITH_HOROSCOPE else PanditResponseSource.AI
+                    AiPanditResult.Success(text = cleaned, modelUsed = reply.modelUsed, sourceKind = src)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -189,8 +243,11 @@ class AiPanditService(
                 runCatching { Log.w(TAG, "AI Pandit request rate-limited (HTTP 429)") }
                 buildOfflineResult(
                     question = trimmedQuestion,
-                    isTelugu = isTelugu,
+                    language = language,
                     panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
                     reason = AiPanditFallbackReason.RATE_LIMITED,
                     httpCode = 429,
                     errorCode = "rate_limited"
@@ -199,26 +256,32 @@ class AiPanditService(
                 runCatching { Log.w(TAG, "AI Pandit request timed out") }
                 buildOfflineResult(
                     question = trimmedQuestion,
-                    isTelugu = isTelugu,
+                    language = language,
                     panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
                     reason = AiPanditFallbackReason.FAILED,
                     httpCode = 504,
                     errorCode = "timeout"
                 )
             } catch (e: PanditHttpException) {
                 val mappedReason = when {
-                    e.code == 401 -> AiPanditFallbackReason.FAILED
-                    e.code == 404 || e.errorReason == "model_not_found" -> AiPanditFallbackReason.FAILED
+                    e.code == 401 -> AiPanditFallbackReason.AUTH_EXPIRED
+                    e.code == 404 || e.errorReason == "model_not_found" -> AiPanditFallbackReason.MODEL_NOT_FOUND
                     e.code == 503 && e.errorReason == "missing_api_key" -> AiPanditFallbackReason.NOT_CONFIGURED
                     else -> AiPanditFallbackReason.FAILED
                 }
                 runCatching {
-                    Log.w(TAG, "AI Pandit HTTP ${e.code}${e.errorReason?.let { " ($it)" }.orEmpty()}")
+                    Log.w(TAG, "AI Pandit HTTP ${e.code} mode=${mode.wireValue}${e.errorReason?.let { " ($it)" }.orEmpty()}")
                 }
                 buildOfflineResult(
                     question = trimmedQuestion,
-                    isTelugu = isTelugu,
+                    language = language,
                     panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
                     reason = mappedReason,
                     httpCode = e.code,
                     errorCode = e.errorReason ?: "http_${e.code}"
@@ -227,8 +290,11 @@ class AiPanditService(
                 runCatching { Log.w(TAG, "AI Pandit request failed (${e.javaClass.simpleName})") }
                 buildOfflineResult(
                     question = trimmedQuestion,
-                    isTelugu = isTelugu,
+                    language = language,
                     panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
                     reason = AiPanditFallbackReason.FAILED,
                     httpCode = null,
                     errorCode = e.javaClass.simpleName
@@ -239,7 +305,7 @@ class AiPanditService(
 
     private data class RawAiReply(val text: String, val modelUsed: String?)
 
-    private suspend fun callProxyWithAuthRetry(
+    private suspend fun callProxyWithAuthAndTransientRetry(
         proxyUrl: String,
         initialHeaders: ProxyAuthHeaders,
         question: String,
@@ -247,16 +313,34 @@ class AiPanditService(
         userRasi: Rasi,
         panchangSummary: String,
         history: List<PanditHistoryTurn>,
-        panchangContext: PanchangPromptContext?
+        panchangContext: PanchangPromptContext?,
+        mode: PanditMode,
+        category: PanditQuestionCategory?,
+        astrologyJson: JSONObject?,
+        consentConfirmed: Boolean
     ): RawAiReply {
         return try {
-            callProxyApi(proxyUrl, initialHeaders, question, language, userRasi, panchangSummary, history, panchangContext)
+            callProxyApi(
+                proxyUrl, initialHeaders, question, language, userRasi,
+                panchangSummary, history, panchangContext, mode, category, astrologyJson, consentConfirmed
+            )
         } catch (e: PanditHttpException) {
             if (e.code == 401) {
                 val refreshed = authRefreshProvider()
                 if (refreshed != null) {
-                    return callProxyApi(proxyUrl, refreshed, question, language, userRasi, panchangSummary, history, panchangContext)
+                    return callProxyApi(
+                        proxyUrl, refreshed, question, language, userRasi,
+                        panchangSummary, history, panchangContext, mode, category, astrologyJson, consentConfirmed
+                    )
                 }
+            }
+            // Single bounded retry ONLY on transient gateway errors (never on 400/401/403/429).
+            if (e.code == 502 || e.code == 503 || e.code == 504) {
+                kotlinx.coroutines.delay(TRANSIENT_RETRY_DELAY_MS)
+                return callProxyApi(
+                    proxyUrl, initialHeaders, question, language, userRasi,
+                    panchangSummary, history, panchangContext, mode, category, astrologyJson, consentConfirmed
+                )
             }
             throw e
         }
@@ -270,15 +354,27 @@ class AiPanditService(
         userRasi: Rasi,
         panchangSummary: String,
         history: List<PanditHistoryTurn>,
-        panchangContext: PanchangPromptContext?
+        panchangContext: PanchangPromptContext?,
+        mode: PanditMode,
+        category: PanditQuestionCategory?,
+        astrologyJson: JSONObject?,
+        consentConfirmed: Boolean
     ): RawAiReply {
         val body = JSONObject()
             .put("task", "pandit")
             .put("language", if (language == Language.TELUGU) "te" else "en")
+            .put("mode", mode.wireValue)
             .put("question", question)
             .put("rasiName", if (language == Language.TELUGU) userRasi.nameTe else userRasi.nameEn)
             .put("panchangSummary", panchangContext?.toCompactSummary() ?: panchangSummary)
             .apply {
+                if (category != null) {
+                    put("category", category.wireValue)
+                }
+                if (mode != PanditMode.GENERAL && consentConfirmed && astrologyJson != null) {
+                    put("consentConfirmed", true)
+                    put("astrologyContext", astrologyJson)
+                }
                 if (panchangContext != null) {
                     put("panchangContext", panchangContext.toJsonObject())
                 }
@@ -402,6 +498,7 @@ class AiPanditService(
         private const val TAG = "AiPanditService"
         private const val PLACEHOLDER_KEY = "MY_GEMINI_API_KEY"
         private const val RATE_LIMIT_COOLDOWN_MS = 60_000L
+        private const val TRANSIENT_RETRY_DELAY_MS = 400L
         const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
         const val MAX_QUESTION_CHARS = 800
         const val MAX_HISTORY_TURNS = 8
@@ -468,12 +565,53 @@ class AiPanditService(
 
         private fun buildOfflineResult(
             question: String,
-            isTelugu: Boolean,
+            language: Language,
             panchangContext: PanchangPromptContext?,
+            mode: PanditMode,
+            category: PanditQuestionCategory?,
+            astrologyContext: PanditAstrologyContext?,
             reason: AiPanditFallbackReason,
             httpCode: Int?,
             errorCode: String?
         ): AiPanditResult.OfflineFallback {
+            val isTelugu = language == Language.TELUGU
+            // For personalized modes, NEVER substitute an unrelated generic FAQ answer.
+            if (mode != PanditMode.GENERAL) {
+                if (astrologyContext != null) {
+                    val panchangLine = if (mode == PanditMode.DAILY_PERSONAL_GUIDANCE) {
+                        panchangContext?.toCompactSummary()?.takeIf { it.isNotBlank() }
+                    } else null
+                    val summary = astrologyContext.formatOfflineSummary(
+                        language = language,
+                        category = category,
+                        panchangSummary = panchangLine
+                    )
+                    return AiPanditResult.OfflineFallback(
+                        text = summary,
+                        reason = reason,
+                        sourceKind = PanditResponseSource.VERIFIED_OFFLINE_INFO,
+                        errorCode = errorCode,
+                        httpCode = httpCode
+                    )
+                }
+                if (category != null) {
+                    return AiPanditResult.OfflineFallback(
+                        text = category.offlineGuidance(language),
+                        reason = reason,
+                        sourceKind = PanditResponseSource.OFFLINE_CURATED_GUIDANCE,
+                        errorCode = errorCode,
+                        httpCode = httpCode
+                    )
+                }
+                return AiPanditResult.OfflineFallback(
+                    text = unavailableMessage(isTelugu, reason, httpCode, errorCode),
+                    reason = reason,
+                    sourceKind = PanditResponseSource.SERVICE_UNAVAILABLE,
+                    errorCode = errorCode,
+                    httpCode = httpCode
+                )
+            }
+
             val verifiedOffline = verifiedOfflineAnswer(question, isTelugu, panchangContext)
             if (verifiedOffline != null) {
                 return AiPanditResult.OfflineFallback(

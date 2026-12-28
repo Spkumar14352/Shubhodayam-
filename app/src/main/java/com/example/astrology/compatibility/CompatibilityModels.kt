@@ -103,9 +103,18 @@ data class KootaResult(
         get() = minScore != null && maxScore != null && minScore != maxScore
 }
 
+enum class AshtakootaCompletenessStatus(val labelEn: String, val labelTe: String) {
+    COMPLETE("Complete", "సంపూర్ణం"),
+    PARTIAL("Partial (stable Rashi factors only)", "పాక్షికం (స్థిర రాశి అంశాలు మాత్రమే)"),
+    UNAVAILABLE("Unavailable", "అందుబాటులో లేదు");
+
+    fun label(language: Language): String =
+        if (language == Language.TELUGU) labelTe else labelEn
+}
+
 /**
  * Single directional evaluation of Ashtakoota (36-point maximum).
- * When any Koota is [CompatibilityFactorStatus.UNAVAILABLE], [totalScore] is null and
+ * When any Koota is [CompatibilityFactorStatus.UNAVAILABLE], [completeNominalTotal] is null and
  * [availableScoreSum] holds only the sum of computed Kootas — NEVER inflated to /36.
  */
 data class AshtakootaEvaluation(
@@ -119,6 +128,11 @@ data class AshtakootaEvaluation(
     val maxTotalScore: Double?,
     val hasUncertaintyRange: Boolean,
     val ruleSetId: String,
+    val completenessStatus: AshtakootaCompletenessStatus = when {
+        isComplete -> AshtakootaCompletenessStatus.COMPLETE
+        kootas.any { it.status != CompatibilityFactorStatus.UNAVAILABLE } -> AshtakootaCompletenessStatus.PARTIAL
+        else -> AshtakootaCompletenessStatus.UNAVAILABLE
+    },
 ) {
     /** Exact /36 total when complete and single-valued, null otherwise. */
     val completeNominalTotal: Double?

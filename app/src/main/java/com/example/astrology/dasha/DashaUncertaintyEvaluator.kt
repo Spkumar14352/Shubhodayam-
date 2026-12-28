@@ -123,7 +123,7 @@ class DashaUncertaintyEvaluator(
                     markAllPeriodsUncertain = true,
                 )
 
-                val provenSingleLord = candidateLords.size == 1 &&
+                val sampledSingleLord = candidateLords.size == 1 &&
                     strictlyForwardMonotonic &&
                     moonReport.nakshatraStability == BoundaryStability.STABLE
 
@@ -152,15 +152,15 @@ class DashaUncertaintyEvaluator(
                     nominalTimeline.mahadashas.mapIndexed { idx, nominalM ->
                         val eM = earliestTimeline.mahadashas.getOrNull(idx) ?: nominalM
                         val lM = latestTimeline.mahadashas.getOrNull(idx) ?: nominalM
-                        val noteEn = if (provenSingleLord) {
-                            "Propagated birth-time + ±${"%.2f".format(ayMargin)}° Ayanamsa range (still preliminary pending IAE validation)."
+                        val noteEn = if (sampledSingleLord) {
+                            "Sampled birth-time + ±${"%.2f".format(ayMargin)}° Ayanamsa estimate (8 interior samples; NOT a formal mathematical proof of a complete continuous envelope)."
                         } else {
-                            "Approximate range only — strict monotonicity/boundary stability not proven."
+                            "Approximate sampled estimate only — boundary stability or monotonicity not established across the window."
                         }
-                        val noteTe = if (provenSingleLord) {
-                            "జన్మ సమయం మరియు ±${"%.2f".format(ayMargin)}° అయనాంశ అనిశ్చితితో గణించిన పరిధి."
+                        val noteTe = if (sampledSingleLord) {
+                            "జన్మ సమయం మరియు ±${"%.2f".format(ayMargin)}° అయనాంశ నమూనా అంచనా (గణితపరమైన పూర్తి హామీ పరిధి కాదు)."
                         } else {
-                            "సుమారు పరిధి మాత్రమే — ఖచ్చితమైన తేదీ హామీ కాదు."
+                            "సుమారు నమూనా అంచనా మాత్రమే — ఖచ్చితమైన తేదీ హామీ కాదు."
                         }
                         MahadashaUncertaintyRange(
                             lord = nominalM.lord,
@@ -169,7 +169,8 @@ class DashaUncertaintyEvaluator(
                             latestStartUtc = maxOf(nominalM.startUtc, eM.startUtc, lM.startUtc),
                             earliestEndUtc = minOf(nominalM.endUtc, eM.endUtc, lM.endUtc),
                             latestEndUtc = maxOf(nominalM.endUtc, eM.endUtc, lM.endUtc),
-                            isMonotonicEnvelopeProven = provenSingleLord,
+                            // Sampled checks are numerical estimates, never a formal proof of continuous bounds.
+                            isMonotonicEnvelopeProven = false,
                             ayanamsaMarginDeg = ayMargin,
                             noteEn = noteEn,
                             noteTe = noteTe,
@@ -180,18 +181,18 @@ class DashaUncertaintyEvaluator(
                 }
 
                 val warningsEn = mutableListOf(
-                    "Approximate birth time (±${input.uncertaintyMinutes} min) + ±${"%.2f".format(ayMargin)}° Mean Lahiri Ayanamsa uncertainty: Dasha dates are approximate, never exact predictions.",
+                    "Approximate birth time (±${input.uncertaintyMinutes} min) + ±${"%.2f".format(ayMargin)}° Mean Lahiri Ayanamsa uncertainty: Dasha dates are sampled estimates, never mathematically proven bounds or exact predictions.",
                     "Uses Mean Lahiri polynomial Ayanamsa (preliminary pending printed IAE table verification).",
                 )
                 val warningsTe = mutableListOf(
-                    "సుమారు జన్మ సమయం (±${input.uncertaintyMinutes} నిమి.) + అయనాంశ అనిశ్చితి: దశా తేదీలు సుమారు మాత్రమే, ఖచ్చితమైన భవిష్యవాణి కాదు.",
+                    "సుమారు జన్మ సమయం (±${input.uncertaintyMinutes} నిమి.) + అయనాంశ అనిశ్చితి: దశా తేదీలు నమూనా అంచనాలు మాత్రమే, గణిత హామీ లేదా ఖచ్చితమైన భవిష్యవాణి కాదు.",
                     "సగటు లాహిరి అయనాంశం ఉపయోగించబడింది (IAE పట్టిక ధృవీకరణ పెండింగ్‌లో ఉంది).",
                 )
                 if (candidateLords.size > 1) {
                     warningsEn.add("Starting Mahadasha lord changes inside the birth-time/Ayanamsa window (${candidateLords.joinToString { it.shortEn }}). Date ranges are withheld as unavailable.")
                     warningsTe.add("అనిశ్చితి సమయంలో ప్రారంభ మహాదశాధిపతి మారుతోంది (${candidateLords.joinToString { it.shortTe }}). తేదీ పరిధులు చూపబడవు.")
-                } else if (!provenSingleLord) {
-                    warningsEn.add("Endpoint-based date ranges are marked approximate because Nakshatra boundary stability or monotonicity was not strictly proven across the full window.")
+                } else if (!sampledSingleLord) {
+                    warningsEn.add("Sampled date ranges are approximate because Nakshatra boundary stability or interior monotonicity was not established across all sample points.")
                     warningsTe.add("నక్షత్ర సరిహద్దు స్థిరత్వం పూర్తిగా నిర్ధారించబడనందున తేదీ పరిధులు సుమారుగానే చూపబడ్డాయి.")
                 }
 
@@ -204,7 +205,7 @@ class DashaUncertaintyEvaluator(
                     warningsEn = warningsEn,
                     warningsTe = warningsTe,
                     ayanamsaUncertaintyDeg = ayMargin,
-                    areRangesProvenEnvelopes = provenSingleLord,
+                    areRangesProvenEnvelopes = false,
                 )
                 VimshottariDashaResult.Computed(
                     timeline = nominalTimeline,

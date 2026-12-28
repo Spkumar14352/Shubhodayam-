@@ -57,20 +57,86 @@ object RegionalMatchingCalculator {
     ): List<RegionalFactorResult> {
         val cA = from.candidates
         val cB = to.candidates
+        val stableRA = from.moonRashi?.takeIf { from.moonStability == com.example.astrology.kundali.BoundaryStability.STABLE }
+        val stableRB = to.moonRashi?.takeIf { to.moonStability == com.example.astrology.kundali.BoundaryStability.STABLE }
         return RegionalFactorId.entries.map { id ->
             if (cA.isEmpty() || cB.isEmpty()) {
-                RegionalFactorResult(
-                    id = id,
-                    status = RegionalMatchStatus.UNAVAILABLE,
-                    detailA = "Unavailable",
-                    detailB = "Unavailable",
-                    explanationEn = "Stable birth Moon sign/Nakshatra not available for this factor.",
-                    explanationTe = "ఈ అంశానికి స్థిరమైన చంద్ర రాశి/నక్షత్రం అందుబాటులో లేదు.",
-                )
+                val rashiOnly = id == RegionalFactorId.RASHI ||
+                    id == RegionalFactorId.RASHI_ADHIPATI ||
+                    id == RegionalFactorId.VASHYA
+                if (rashiOnly && stableRA != null && stableRB != null) {
+                    evaluateRashiOnlyFactor(id, stableRA, stableRB)
+                } else {
+                    RegionalFactorResult(
+                        id = id,
+                        status = RegionalMatchStatus.UNAVAILABLE,
+                        detailA = "Unavailable",
+                        detailB = "Unavailable",
+                        explanationEn = "Stable birth Moon Nakshatra not available for this factor.",
+                        explanationTe = "ఈ అంశానికి స్థిరమైన జన్మ నక్షత్రం అందుబాటులో లేదు.",
+                    )
+                }
             } else {
                 evaluateFactor(id, cA, cB)
             }
         }
+    }
+
+    private fun evaluateRashiOnlyFactor(
+        id: RegionalFactorId,
+        rA: com.example.astrology.vedic.RashiClassification,
+        rB: com.example.astrology.vedic.RashiClassification,
+    ): RegionalFactorResult {
+        val status = when (id) {
+            RegionalFactorId.RASHI -> {
+                val (lo, hi) = CompatibilityRuleSet.bhakootOffset(rA.index, rB.index)
+                when (lo to hi) {
+                    1 to 1, 1 to 7, 3 to 11, 4 to 10 -> RegionalMatchStatus.MATCH
+                    5 to 9 -> RegionalMatchStatus.MODERATE
+                    else -> RegionalMatchStatus.DIFFERENT_OR_NOT_MATCHED
+                }
+            }
+            RegionalFactorId.RASHI_ADHIPATI -> {
+                val s = CompatibilityRuleSet.grahaMaitriScore(rA.index, rB.index)
+                when {
+                    s >= 4.0 -> RegionalMatchStatus.MATCH
+                    s >= 3.0 -> RegionalMatchStatus.MODERATE
+                    else -> RegionalMatchStatus.DIFFERENT_OR_NOT_MATCHED
+                }
+            }
+            RegionalFactorId.VASHYA -> {
+                val vA = CompatibilityRuleSet.vashyaGroupForRashiSimplified(rA.index)
+                val vB = CompatibilityRuleSet.vashyaGroupForRashiSimplified(rB.index)
+                val s = CompatibilityRuleSet.vashyaScore(vA, vB)
+                when {
+                    s >= 1.5 -> RegionalMatchStatus.MATCH
+                    s >= 1.0 -> RegionalMatchStatus.MODERATE
+                    else -> RegionalMatchStatus.DIFFERENT_OR_NOT_MATCHED
+                }
+            }
+            else -> RegionalMatchStatus.UNAVAILABLE
+        }
+        val (dA, dB) = when (id) {
+            RegionalFactorId.RASHI -> rA.nameEn to rB.nameEn
+            RegionalFactorId.RASHI_ADHIPATI ->
+                GrahaClassificationTable.rashiLord(rA.index).nameEn to
+                    GrahaClassificationTable.rashiLord(rB.index).nameEn
+            RegionalFactorId.VASHYA ->
+                CompatibilityRuleSet.vashyaGroupForRashiSimplified(rA.index).labelEn to
+                    CompatibilityRuleSet.vashyaGroupForRashiSimplified(rB.index).labelEn
+            else -> "Unavailable" to "Unavailable"
+        }
+        val (varEn, varTe) = variationNote(id)
+        return RegionalFactorResult(
+            id = id,
+            status = status,
+            detailA = dA,
+            detailB = dB,
+            explanationEn = "Evaluated from stable Moon signs (${rA.nameEn} & ${rB.nameEn}) while Nakshatra is unavailable.",
+            explanationTe = "నక్షత్రం అనిశ్చితంగా ఉన్నా స్థిర చంద్ర రాశుల (${rA.nameTe} & ${rB.nameTe}) ఆధారంగా మూల్యాంకనం చేయబడింది.",
+            variationNoteEn = varEn,
+            variationNoteTe = varTe,
+        )
     }
 
     private fun evaluateFactor(

@@ -89,7 +89,7 @@ object AshtakootaCalculator {
         val candsB = groom.candidates
 
         val kootas = KootaId.entries.map { id ->
-            computeKoota(id, candsA, candsB)
+            computeKoota(id, bride, groom)
         }
 
         val computedKootas = kootas.filter { it.status != CompatibilityFactorStatus.UNAVAILABLE }
@@ -127,6 +127,12 @@ object AshtakootaCalculator {
             anyRange = computedKootas.any { it.variesAcrossCandidates }
         }
 
+        val completeness = when {
+            isComplete -> AshtakootaCompletenessStatus.COMPLETE
+            computedKootas.isNotEmpty() -> AshtakootaCompletenessStatus.PARTIAL
+            else -> AshtakootaCompletenessStatus.UNAVAILABLE
+        }
+
         return AshtakootaEvaluation(
             orderingLabelEn = labelEn,
             orderingLabelTe = labelTe,
@@ -138,26 +144,66 @@ object AshtakootaCalculator {
             maxTotalScore = maxTotal,
             hasUncertaintyRange = anyRange,
             ruleSetId = CompatibilityRuleSet.ASHTAKOOTA_RULE_ID,
+            completenessStatus = completeness,
         )
     }
 
     private fun computeKoota(
         id: KootaId,
-        candsA: List<CompatibilityCandidate>,
-        candsB: List<CompatibilityCandidate>,
+        personA: PersonCompatibilityInputSummary,
+        personB: PersonCompatibilityInputSummary,
     ): KootaResult {
+        val candsA = personA.candidates
+        val candsB = personB.candidates
+
+        // If full Nakshatra+Rashi candidates are missing for either person, legitimately retain
+        // ONLY factors whose required inputs are strictly stable (Rashi-only + non-dual Vashya).
         if (candsA.isEmpty() || candsB.isEmpty()) {
-            return KootaResult(
-                id = id,
-                status = CompatibilityFactorStatus.UNAVAILABLE,
-                nominalScore = null,
-                minScore = null,
-                maxScore = null,
-                factorA = "Unavailable",
-                factorB = "Unavailable",
-                explanationEn = "Required Moon sign/Nakshatra could not be confirmed for one or both profiles; withheld instead of scoring 0.",
-                explanationTe = "అవసరమైన చంద్ర రాశి/నక్షత్రం నిర్ధారించబడలేదు; 0గా చూపకుండా అందుబాటులో లేదు అని సూచించబడింది.",
-            )
+            val rA = personA.moonRashi?.takeIf { personA.moonStability == com.example.astrology.kundali.BoundaryStability.STABLE }
+            val rB = personB.moonRashi?.takeIf { personB.moonStability == com.example.astrology.kundali.BoundaryStability.STABLE }
+            val rashiOnlyAllowed = id == KootaId.VARNA || id == KootaId.GRAHA_MAITRI || id == KootaId.BHAKOOT
+            val nonDualVashyaAllowed = id == KootaId.VASHYA &&
+                rA != null && rB != null &&
+                !CompatibilityRuleSet.isDualVashyaSign(rA.index) &&
+                !CompatibilityRuleSet.isDualVashyaSign(rB.index)
+
+            if (rA != null && rB != null && (rashiOnlyAllowed || nonDualVashyaAllowed)) {
+                val score = when (id) {
+                    KootaId.VARNA -> CompatibilityRuleSet.varnaScore(rA.index, rB.index)
+                    KootaId.GRAHA_MAITRI -> CompatibilityRuleSet.grahaMaitriScore(rA.index, rB.index)
+                    KootaId.BHAKOOT -> CompatibilityRuleSet.bhakootScore(rA.index, rB.index)
+                    KootaId.VASHYA -> CompatibilityRuleSet.vashyaScore(
+                        CompatibilityRuleSet.vashyaGroupForRashiSimplified(rA.index),
+                        CompatibilityRuleSet.vashyaGroupForRashiSimplified(rB.index),
+                    )
+                    else -> return unavailableKoota(id)
+                }
+                val (fA, fB) = when (id) {
+                    KootaId.VARNA -> CompatibilityRuleSet.varnaForRashi(rA.index).labelEn to
+                        CompatibilityRuleSet.varnaForRashi(rB.index).labelEn
+                    KootaId.GRAHA_MAITRI -> GrahaClassificationTable.rashiLord(rA.index).nameEn to
+                        GrahaClassificationTable.rashiLord(rB.index).nameEn
+                    KootaId.BHAKOOT -> rA.nameEn to rB.nameEn
+                    KootaId.VASHYA -> CompatibilityRuleSet.vashyaGroupForRashiSimplified(rA.index).labelEn to
+                        CompatibilityRuleSet.vashyaGroupForRashiSimplified(rB.index).labelEn
+                    else -> rA.nameEn to rB.nameEn
+                }
+                val (noteEn, noteTe) = safeguardOrException(id, score, score)
+                return KootaResult(
+                    id = id,
+                    status = CompatibilityFactorStatus.COMPUTED,
+                    nominalScore = score,
+                    minScore = score,
+                    maxScore = score,
+                    factorA = fA,
+                    factorB = fB,
+                    explanationEn = "Computed from stable Moon sign (${rA.nameEn} & ${rB.nameEn}) even though Nakshatra is unavailable: ${formatPts(score)} / ${formatPts(id.maxScore)}.",
+                    explanationTe = "నక్షత్రం అనిశ్చితంగా ఉన్నా స్థిర చంద్ర రాశుల (${rA.nameTe} & ${rB.nameTe}) ఆధారంగా గణించబడింది: ${formatPts(score)} / ${formatPts(id.maxScore)}.",
+                    exceptionOrSafeguardNoteEn = noteEn,
+                    exceptionOrSafeguardNoteTe = noteTe,
+                )
+            }
+            return unavailableKoota(id)
         }
 
         val scores = linkedSetOf<Double>()
@@ -298,6 +344,18 @@ object AshtakootaCalculator {
         } else null to null
         else -> null to null
     }
+
+    private fun unavailableKoota(id: KootaId): KootaResult = KootaResult(
+        id = id,
+        status = CompatibilityFactorStatus.UNAVAILABLE,
+        nominalScore = null,
+        minScore = null,
+        maxScore = null,
+        factorA = "Unavailable",
+        factorB = "Unavailable",
+        explanationEn = "Insufficient stable Moon position data (e.g., Nakshatra unavailable or dual-sign 15° boundary uncertain).",
+        explanationTe = "ఈ కూటానికి స్థిరమైన చంద్ర స్థాన వివరాలు (నక్షత్రం లేదా 15° విభజన) అందుబాటులో లేవు.",
+    )
 
     fun formatPts(value: Double): String =
         if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(value)

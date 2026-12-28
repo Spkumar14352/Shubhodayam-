@@ -945,7 +945,21 @@ fun AiPanditSubScreen(
     onRetryMessage: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
     onClearConversation: () -> Unit = {},
-    onCancelRequest: () -> Unit = {}
+    onCancelRequest: () -> Unit = {},
+    panditMode: com.example.services.PanditMode = com.example.services.PanditMode.GENERAL,
+    birthProfiles: List<com.example.astrology.birthprofile.BirthProfile> = emptyList(),
+    selectedProfileId: String? = null,
+    selectedCategory: com.example.services.PanditQuestionCategory? = null,
+    astrologySummaryLine: String? = null,
+    consentGranted: Boolean = false,
+    consentPreviewLines: List<String> = emptyList(),
+    onSelectMode: (com.example.services.PanditMode) -> Unit = {},
+    onSelectProfile: (String) -> Unit = {},
+    onSelectCategoryAndSend: (com.example.services.PanditQuestionCategory, String) -> Unit = { _, q -> onSendMessage(q) },
+    onRequestConsentPreview: () -> Unit = {},
+    onGrantConsent: (com.example.services.PanditMode) -> Unit = {},
+    onRevokeConsent: () -> Unit = {},
+    onManageProfiles: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     AiPanditChatContent(
@@ -959,7 +973,21 @@ fun AiPanditSubScreen(
         onClearConversation = onClearConversation,
         onCancelRequest = onCancelRequest,
         onShowMessage = onShowMessage,
-        onBack = onBack
+        onBack = onBack,
+        panditMode = panditMode,
+        birthProfiles = birthProfiles,
+        selectedProfileId = selectedProfileId,
+        selectedCategory = selectedCategory,
+        astrologySummaryLine = astrologySummaryLine,
+        consentGranted = consentGranted,
+        consentPreviewLines = consentPreviewLines,
+        onSelectMode = onSelectMode,
+        onSelectProfile = onSelectProfile,
+        onSelectCategoryAndSend = onSelectCategoryAndSend,
+        onRequestConsentPreview = onRequestConsentPreview,
+        onGrantConsent = onGrantConsent,
+        onRevokeConsent = onRevokeConsent,
+        onManageProfiles = onManageProfiles,
     )
 }
 

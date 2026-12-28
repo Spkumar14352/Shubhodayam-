@@ -52,7 +52,8 @@ fun AiReportDialog(
     responseExcerpt: String,
     isOfflineFallback: Boolean,
     onDismiss: () -> Unit,
-    onResultMessage: (String) -> Unit
+    onResultMessage: (String) -> Unit,
+    isPersonalized: Boolean = false
 ) {
     val isTelugu = language == Language.TELUGU
     val context = LocalContext.current
@@ -93,12 +94,17 @@ fun AiReportDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = responseExcerpt.take(180),
+                        text = if (isPersonalized) {
+                            if (isTelugu) "గోప్యత కోసం మీ వ్యక్తిగత జ్యోతిష్య సమాధానం పంపబడదు (నివేదిక కారణం మరియు మీ ఐచ్ఛిక గమనిక మాత్రమే పంపబడతాయి)."
+                            else "Privacy-safe report: your personalized astrology response is redacted and NOT sent. Only the reason and any note you type are submitted."
+                        } else {
+                            responseExcerpt.take(180)
+                        },
                         fontSize = 11.5.sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(8.dp)
+                        modifier = Modifier.padding(8.dp).testTag("ai_report_excerpt_preview")
                     )
                 }
 
@@ -170,7 +176,8 @@ fun AiReportDialog(
                             excerpt = responseExcerpt,
                             note = note,
                             language = language,
-                            isOfflineFallback = isOfflineFallback
+                            isOfflineFallback = isOfflineFallback,
+                            isPersonalized = isPersonalized
                         )
                         submitting = false
                         val msg = when (result) {

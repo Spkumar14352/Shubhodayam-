@@ -234,8 +234,11 @@ class CompatibilityUncertaintyEvaluator(
         val warningsTe = mutableListOf(
             "పుట్టిన సమయం తెలియదు. మధ్యాహ్నం లేదా అర్ధరాత్రి సమయం ఊహించలేదు; లగ్న ఆధారిత అంశాలు అందుబాటులో లేవు.",
         )
-        if (usableCandidates.isEmpty()) {
-            warningsEn.add("Moon sign or Nakshatra changes (or approaches a boundary) during this civil birth date. Ashtakoota & Porutham factors are withheld as Unavailable (never scored 0).")
+        if (usableCandidates.isEmpty() && moonStable) {
+            warningsEn.add("Birth Nakshatra changes (or nears a boundary) during this civil birth date, while Moon sign (${stableRashi!!.nameEn}) stays stable. Rashi-based factors are computed; Nakshatra-based factors are withheld as Unavailable.")
+            warningsTe.add("ఆ రోజున నక్షత్రం మారుతోంది/సరిహద్దు వద్ద ఉంది, కానీ చంద్ర రాశి (${stableRashi.nameTe}) స్థిరంగా ఉంది. రాశి ఆధారిత అంశాలు మాత్రమే చూపబడతాయి; నక్షత్ర ఆధారిత అంశాలు అందుబాటులో లేవు.")
+        } else if (usableCandidates.isEmpty()) {
+            warningsEn.add("Moon sign or Nakshatra changes (or approaches a boundary) during this civil birth date. Affected Ashtakoota & Porutham factors are withheld as Unavailable (never scored 0).")
             warningsTe.add("ఆ రోజున చంద్ర రాశి లేదా నక్షత్రం మారుతోంది/సరిహద్దు వద్ద ఉంది. అష్టకూట, పొంతన అంశాలు 0గా కాకుండా 'అందుబాటులో లేదు' అని చూపబడ్డాయి.")
         } else {
             warningsEn.add("Moon sign (${stableRashi!!.nameEn}) and Nakshatra (${stableNak!!.nameEn}) remain stable across the entire civil birth date.")

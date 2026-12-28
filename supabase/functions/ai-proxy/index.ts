@@ -16,24 +16,31 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_PANDIT_MAX_TOKENS,
   DEFAULT_UPSTREAM_TIMEOUT_MS,
+  formatAstrologyContextBlock,
   formatPanchangContext,
   MAX_QUESTION_CHARS,
   resolveGeminiApiVersion,
   resolveGeminiModel,
   resolveOptionalFallbackModel,
+  resolvePanditCategory,
+  resolvePanditMode,
   sanitizeConversationHistory,
+  validateAstrologyContext,
 } from "./pandit.ts";
 
-const MAX_BODY_BYTES = 16_384; // Increased safely to accommodate bounded multi-turn history & structured Panchangam fields
+const MAX_BODY_BYTES = 20_480; // Bounded headroom for validated multi-turn history, Panchangam & optional zero-PII astrologyContext
 
 interface AiProxyRequest {
   task?: "pandit" | "baby_names" | "greeting" | "invitation" | "report";
   language?: "te" | "en";
+  mode?: string;
+  consentConfirmed?: boolean;
   question?: string;
   history?: Array<{ role?: string; text?: string }>;
   rasiName?: string;
   panchangSummary?: string;
   panchangContext?: Record<string, unknown>;
+  astrologyContext?: Record<string, unknown>;
   syllable?: string;
   gender?: string;
   category?: string;
@@ -45,6 +52,7 @@ interface AiProxyRequest {
   excerpt?: string;
   note?: string;
   sourceKind?: "ai" | "offline_fallback";
+  isPersonalized?: boolean;
   clientReportId?: string;
 }
 
@@ -88,10 +96,31 @@ function buildValidatedRequest(payload: AiProxyRequest): BuiltRequest | null {
     case "pandit": {
       const question = cleanText(payload.question, MAX_QUESTION_CHARS);
       if (question.length < 2) return null;
+      const mode = resolvePanditMode(payload.mode);
+      if (!mode) return null;
+      const category = resolvePanditCategory(payload.category);
+      if (category === null) return null;
+
+      let astrologyBlock: string | undefined;
+      if (mode !== "GENERAL") {
+        // Explicit opt-in consent + strictly validated zero-PII context are mandatory.
+        if (payload.consentConfirmed !== true) return null;
+        const validated = validateAstrologyContext(payload.astrologyContext);
+        if (!validated.ok) return null;
+        astrologyBlock = formatAstrologyContextBlock(validated.context);
+      } else if (payload.astrologyContext !== undefined) {
+        // Reject unexpected astrologyContext on GENERAL mode to prevent accidental leakage.
+        return null;
+      }
+
       const rasi = sanitizeText(payload.rasiName, 60) || "Mesha";
       const history = sanitizeConversationHistory(payload.history);
       const panchangBlock = formatPanchangContext(payload.panchangContext, payload.panchangSummary);
-      const systemText = buildPanditSystemInstruction(payload.language, rasi, panchangBlock);
+      const systemText = buildPanditSystemInstruction(payload.language, rasi, panchangBlock, {
+        mode,
+        category,
+        astrologyContextBlock: astrologyBlock,
+      });
       const contents = buildPanditContents(history, question);
       const maxTokens = clampMaxOutputTokens(
         Deno.env.get("AI_PANDIT_MAX_OUTPUT_TOKENS"),
@@ -99,7 +128,7 @@ function buildValidatedRequest(payload: AiProxyRequest): BuiltRequest | null {
       );
 
       return {
-        cacheTtlMs: 0, // Personal multi-turn Q&A is never cached or stored across users
+        cacheTtlMs: 0, // Personal multi-turn Q&A and astrology context are NEVER cached across users
         cacheInput: null,
         requestBody: {
           system_instruction: {
@@ -107,7 +136,7 @@ function buildValidatedRequest(payload: AiProxyRequest): BuiltRequest | null {
           },
           contents,
           generationConfig: {
-            temperature: 0.45,
+            temperature: mode === "GENERAL" ? 0.45 : 0.35,
             maxOutputTokens: maxTokens,
           },
         },
@@ -240,7 +269,12 @@ Deno.serve(async (req) => {
     const feature = body.feature;
     const reason = body.reason;
     const language = body.language;
-    const excerpt = sanitizeText(body.excerpt, 600);
+    const isPersonalizedReport = body.isPersonalized === true;
+    const rawExcerpt = sanitizeText(body.excerpt, 600);
+    // Defense-in-depth: never persist personalized astrology response excerpts in reports.
+    const excerpt = isPersonalizedReport
+      ? "[personalized_astrology_response_redacted]"
+      : rawExcerpt;
     const note = sanitizeText(body.note, 400);
     const sourceKind = body.sourceKind === "offline_fallback" ? "offline_fallback" : "ai";
     const rawClientReportId = typeof body.clientReportId === "string" ? body.clientReportId.trim() : "";

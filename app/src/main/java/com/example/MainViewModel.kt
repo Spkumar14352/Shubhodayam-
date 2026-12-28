@@ -57,7 +57,9 @@ data class AiPanditMessage(
     val replyToQuestion: String? = null,
     val contextLabel: String? = null,
     val modelUsed: String? = null,
-    val errorCode: String? = null
+    val errorCode: String? = null,
+    val isPersonalized: Boolean = false,
+    val categoryLabel: String? = null
 )
 
 sealed interface KundaliUiState {
@@ -152,6 +154,14 @@ data class MainUiState(
     val selectedFestival: Festival? = null,
     val aiPanditMessages: List<AiPanditMessage> = emptyList(),
     val isPanditThinking: Boolean = false,
+    val panditMode: com.example.services.PanditMode = com.example.services.PanditMode.GENERAL,
+    val panditSelectedProfileId: String? = null,
+    val panditSelectedCategory: com.example.services.PanditQuestionCategory? = null,
+    val panditConsentGranted: Boolean = false,
+    val panditConsentProfileId: String? = null,
+    val panditAstrologySummaryLine: String? = null,
+    val panditConsentPreviewLines: List<String> = emptyList(),
+    val panditContextAvailability: com.example.services.AstrologyContextAvailability? = null,
     val snackbarMessage: String? = null,
     val isShareSheetVisible: Boolean = false,
     val shareTargetDate: LocalDate = LocalDate.now(),
@@ -206,6 +216,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var transitComputeJob: kotlinx.coroutines.Job? = null
     private var transitSearchJob: kotlinx.coroutines.Job? = null
     private var compatibilityComputeJob: kotlinx.coroutines.Job? = null
+    // Ephemeral in-memory only — personalized AI conversations are NOT persisted by default.
+    private val panditConversationsByKey = mutableMapOf<String, List<AiPanditMessage>>()
+    private var cachedPanditAstrologyContext: Pair<String, com.example.services.PanditAstrologyContext>? = null
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
     private val unregisterLocalDataCleared: () -> Unit = com.example.data.repository.AccountDeletionRepository.registerOnLocalDataCleared {
         birthProfilesRepository.notifyExternalWipeCompleted()
@@ -546,24 +559,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun panditConversationKey(mode: com.example.services.PanditMode, profileId: String?): String =
+        "${mode.wireValue}:${if (mode == com.example.services.PanditMode.GENERAL) "general" else (profileId ?: "none")}"
+
+    private fun welcomeMessageFor(
+        mode: com.example.services.PanditMode,
+        language: Language,
+    ): AiPanditMessage {
+        val isTelugu = language == Language.TELUGU
+        val text = when (mode) {
+            com.example.services.PanditMode.GENERAL -> if (isTelugu) {
+                "నమస్కారం! నేను మీ శుభోదయ AI వేద పండితుడిని. వేదాలు, భగవద్గీత, పండుగలు, పూజా విధానాలు, వ్రతాలు, శ్లోకాలు, దేవాలయ చరిత్ర, మరియు నేటి పంచాంగం గురించి తెలుగు, ఇంగ్లీష్ లేదా రోమన్ తెలుగులో అడగవచ్చు."
+            } else {
+                "Namaste! I am your Shubhodayam AI Vedic Pandit. Ask me naturally in English, Telugu, or Roman Telugu about Vedas, Bhagavad Gita, festivals, pooja procedures, vrathams, slokas, temple history, or today's Panchangam."
+            }
+            com.example.services.PanditMode.PERSONALIZED_ASTROLOGY -> if (isTelugu) {
+                "వ్యక్తిగత జ్యోతిష్య మోడ్ సిద్ధంగా ఉంది. మీరు సమ్మతి ఇచ్చిన తర్వాతే మీ జాతక సారాంశం (పేరు, పుట్టిన తేదీ/సమయం, GPS లేకుండా) పంపబడుతుంది."
+            } else {
+                "Personalized Astrology mode is active. Only structured calculated chart fields (never your name, DOB, birth time, or coordinates) are shared after your opt-in consent."
+            }
+            com.example.services.PanditMode.DAILY_PERSONAL_GUIDANCE -> if (isTelugu) {
+                "దైనందిన వ్యక్తిగత మార్గదర్శన మోడ్ సిద్ధంగా ఉంది. నేటి పంచాంగం మరియు మీ స్థిర జ్యోతిష్య వివరాల ఆధారంగా శాంతమైన మార్గదర్శనం పొందండి."
+            } else {
+                "Daily Personal Guidance mode is active. Ask for calm, grounded daily reflection using today's Panchangam and your calculated horoscope summary."
+            }
+        }
+        return AiPanditMessage(
+            isUser = false,
+            text = text,
+            timestamp = "",
+            isWelcome = true,
+            sourceKind = if (mode == com.example.services.PanditMode.GENERAL) {
+                com.example.services.PanditResponseSource.AI
+            } else {
+                com.example.services.PanditResponseSource.OFFLINE_CURATED_GUIDANCE
+            },
+            isPersonalized = mode != com.example.services.PanditMode.GENERAL,
+        )
+    }
+
     private fun initializeAiPandit() {
         panditRequestJob?.cancel()
         panditRequestJob = null
-        val initialMessageTe = "నమస్కారం! నేను మీ శుభోదయ AI వేద పండితుడిని. వేదాలు, భగవద్గీత, పండుగలు, పూజా విధానాలు, వ్రతాలు, శ్లోకాలు, దేవాలయ చరిత్ర, మరియు నేటి పంచాంగం గురించి తెలుగు, ఇంగ్లీష్ లేదా రోమన్ తెలుగులో అడగవచ్చు."
-        val initialMessageEn = "Namaste! I am your Shubhodayam AI Vedic Pandit. Ask me naturally in English, Telugu, or Roman Telugu about Vedas, Bhagavad Gita, festivals, pooja procedures, vrathams, slokas, temple history, or today's Panchangam."
-
-        val isTelugu = _uiState.value.userPreferences.language == Language.TELUGU
-        _uiState.value = _uiState.value.copy(
+        val state = _uiState.value
+        val mode = state.panditMode
+        val welcome = welcomeMessageFor(mode, state.userPreferences.language)
+        val key = panditConversationKey(mode, state.panditSelectedProfileId)
+        panditConversationsByKey[key] = listOf(welcome)
+        _uiState.value = state.copy(
             isPanditThinking = false,
-            aiPanditMessages = listOf(
-                AiPanditMessage(
-                    isUser = false,
-                    text = if (isTelugu) initialMessageTe else initialMessageEn,
-                    timestamp = "",
-                    isWelcome = true,
-                    sourceKind = com.example.services.PanditResponseSource.AI
-                )
-            )
+            aiPanditMessages = listOf(welcome)
         )
     }
 
@@ -571,10 +616,164 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initializeAiPandit()
     }
 
+    fun clearAllPanditConversations() {
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+        panditConversationsByKey.clear()
+        cachedPanditAstrologyContext = null
+        val language = _uiState.value.userPreferences.language
+        val welcome = welcomeMessageFor(com.example.services.PanditMode.GENERAL, language)
+        panditConversationsByKey[panditConversationKey(com.example.services.PanditMode.GENERAL, null)] = listOf(welcome)
+        _uiState.update {
+            it.copy(
+                panditMode = com.example.services.PanditMode.GENERAL,
+                panditConsentGranted = false,
+                panditConsentProfileId = null,
+                panditAstrologySummaryLine = null,
+                panditConsentPreviewLines = emptyList(),
+                panditContextAvailability = null,
+                aiPanditMessages = listOf(welcome),
+                isPanditThinking = false,
+            )
+        }
+    }
+
     fun cancelAiPanditRequest() {
         panditRequestJob?.cancel()
         panditRequestJob = null
         _uiState.update { it.copy(isPanditThinking = false) }
+    }
+
+    fun setPanditMode(newMode: com.example.services.PanditMode) {
+        val snapshot = _uiState.value
+        if (snapshot.panditMode == newMode) return
+        // Persist current conversation in ephemeral map before switching.
+        val oldKey = panditConversationKey(snapshot.panditMode, snapshot.panditSelectedProfileId)
+        panditConversationsByKey[oldKey] = snapshot.aiPanditMessages
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+
+        val targetProfileId = snapshot.panditSelectedProfileId
+            ?: snapshot.birthProfilesState.activeProfileId
+            ?: snapshot.birthProfilesState.profiles.firstOrNull()?.id
+
+        val newKey = panditConversationKey(newMode, targetProfileId)
+        val restored = panditConversationsByKey[newKey]
+            ?: listOf(welcomeMessageFor(newMode, snapshot.userPreferences.language))
+
+        _uiState.update {
+            it.copy(
+                panditMode = newMode,
+                panditSelectedProfileId = targetProfileId,
+                aiPanditMessages = restored,
+                isPanditThinking = false,
+            )
+        }
+        if (newMode != com.example.services.PanditMode.GENERAL && targetProfileId != null) {
+            refreshPanditAstrologyContext(targetProfileId)
+        }
+    }
+
+    fun selectPanditProfile(profileId: String) {
+        val snapshot = _uiState.value
+        if (snapshot.panditSelectedProfileId == profileId && cachedPanditAstrologyContext?.first == profileId) return
+        // Isolate conversations and cancel in-flight requests on profile switch.
+        val oldKey = panditConversationKey(snapshot.panditMode, snapshot.panditSelectedProfileId)
+        panditConversationsByKey[oldKey] = snapshot.aiPanditMessages
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+        cachedPanditAstrologyContext = null
+
+        val consentStillValid = snapshot.panditConsentGranted && snapshot.panditConsentProfileId == profileId
+        val newKey = panditConversationKey(snapshot.panditMode, profileId)
+        val restored = if (snapshot.panditMode == com.example.services.PanditMode.GENERAL) {
+            snapshot.aiPanditMessages
+        } else {
+            panditConversationsByKey[newKey]
+                ?: listOf(welcomeMessageFor(snapshot.panditMode, snapshot.userPreferences.language))
+        }
+
+        _uiState.update {
+            it.copy(
+                panditSelectedProfileId = profileId,
+                panditConsentGranted = consentStillValid,
+                panditConsentProfileId = if (consentStillValid) profileId else null,
+                panditAstrologySummaryLine = null,
+                panditConsentPreviewLines = emptyList(),
+                panditContextAvailability = null,
+                aiPanditMessages = restored,
+                isPanditThinking = false,
+            )
+        }
+        refreshPanditAstrologyContext(profileId)
+    }
+
+    fun selectPanditCategory(category: com.example.services.PanditQuestionCategory?) {
+        _uiState.update { it.copy(panditSelectedCategory = category) }
+    }
+
+    fun refreshPanditAstrologyContext(profileId: String? = null) {
+        val state = _uiState.value
+        val targetId = profileId
+            ?: state.panditSelectedProfileId
+            ?: state.birthProfilesState.activeProfileId
+            ?: state.birthProfilesState.profiles.firstOrNull()?.id
+            ?: run {
+                cachedPanditAstrologyContext = null
+                _uiState.update {
+                    it.copy(
+                        panditAstrologySummaryLine = null,
+                        panditConsentPreviewLines = emptyList(),
+                        panditContextAvailability = com.example.services.AstrologyContextAvailability.UNAVAILABLE,
+                    )
+                }
+                return
+            }
+        val profile = state.birthProfilesState.profiles.firstOrNull { it.id == targetId } ?: return
+        val language = state.userPreferences.language
+        viewModelScope.launch {
+            val ctx = withContext(Dispatchers.Default) {
+                com.example.services.PanditAstrologyContext.buildFromProfile(
+                    profile = profile,
+                    referenceInstantUtc = java.time.Instant.now(),
+                    yearConvention = _uiState.value.dashaYearConvention,
+                    kundaliEngine = janmaKundaliEngine,
+                    dashaEvaluator = dashaEvaluator,
+                    transitEngine = transitEngine,
+                )
+            }
+            if (_uiState.value.panditSelectedProfileId == targetId || _uiState.value.panditSelectedProfileId == null) {
+                cachedPanditAstrologyContext = targetId to ctx
+                _uiState.update {
+                    it.copy(
+                        panditSelectedProfileId = targetId,
+                        panditAstrologySummaryLine = ctx.toCompactBadgeLine(language),
+                        panditConsentPreviewLines = ctx.toPreviewLines(language),
+                        panditContextAvailability = ctx.availabilityStatus,
+                    )
+                }
+            }
+        }
+    }
+
+    fun grantPersonalizedPanditConsent(targetMode: com.example.services.PanditMode = com.example.services.PanditMode.PERSONALIZED_ASTROLOGY) {
+        val state = _uiState.value
+        val targetProfileId = state.panditSelectedProfileId
+            ?: state.birthProfilesState.activeProfileId
+            ?: state.birthProfilesState.profiles.firstOrNull()?.id
+            ?: return
+        _uiState.update {
+            it.copy(
+                panditConsentGranted = true,
+                panditConsentProfileId = targetProfileId,
+                panditSelectedProfileId = targetProfileId,
+            )
+        }
+        setPanditMode(targetMode)
+    }
+
+    fun revokePersonalizedPanditConsent() {
+        clearAllPanditConversations()
     }
 
     fun setLanguage(language: Language) {
@@ -1080,12 +1279,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         transitComputeJob?.cancel()
         transitSearchJob?.cancel()
         compatibilityComputeJob?.cancel()
+        // Phase 5B.3: Invalidate personalized AI context, cancel in-flight requests,
+        // revoke stale consent, and clear isolated personalized chat history on profile mutation/lock/wipe.
+        panditRequestJob?.cancel()
+        panditRequestJob = null
+        cachedPanditAstrologyContext = null
+        panditConversationsByKey.keys
+            .filter { !it.startsWith("${com.example.services.PanditMode.GENERAL.wireValue}:") }
+            .toList()
+            .forEach { panditConversationsByKey.remove(it) }
+        val wasPersonalized = _uiState.value.panditMode != com.example.services.PanditMode.GENERAL
+        val generalFallback = panditConversationsByKey[panditConversationKey(com.example.services.PanditMode.GENERAL, null)]
+            ?: listOf(welcomeMessageFor(com.example.services.PanditMode.GENERAL, _uiState.value.userPreferences.language))
         _uiState.value = _uiState.value.copy(
             kundaliUiState = KundaliUiState.Idle,
             dashaUiState = DashaUiState.Idle,
             transitUiState = TransitUiState.Idle,
             transitEventsUiState = TransitEventsUiState.Idle,
             compatibilityUiState = CompatibilityUiState.Idle,
+            panditConsentGranted = false,
+            panditConsentProfileId = null,
+            panditAstrologySummaryLine = null,
+            panditConsentPreviewLines = emptyList(),
+            panditContextAvailability = null,
+            panditMode = if (wasPersonalized) com.example.services.PanditMode.GENERAL else _uiState.value.panditMode,
+            aiPanditMessages = if (wasPersonalized) generalFallback else _uiState.value.aiPanditMessages,
+            isPanditThinking = if (wasPersonalized) false else _uiState.value.isPanditThinking,
         )
     }
 
@@ -1525,28 +1744,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.toggleBabyNameShortlist(item)
     }
 
-    fun askAiPandit(question: String) {
+    fun askAiPandit(
+        question: String,
+        categoryOverride: com.example.services.PanditQuestionCategory? = null,
+    ) {
         val trimmed = question.trim()
         if (trimmed.isEmpty() || _uiState.value.isPanditThinking) return
 
         val snapshot = _uiState.value
         val language = snapshot.userPreferences.language
+        val mode = snapshot.panditMode
+        val category = categoryOverride ?: snapshot.panditSelectedCategory
         val priorHistory = buildPanditHistory(snapshot.aiPanditMessages)
         val userMsg = AiPanditMessage(
             isUser = true,
-            text = trimmed.take(com.example.services.AiPanditService.MAX_QUESTION_CHARS)
+            text = trimmed.take(com.example.services.AiPanditService.MAX_QUESTION_CHARS),
+            isPersonalized = mode != com.example.services.PanditMode.GENERAL,
+            categoryLabel = category?.label(language),
         )
         _uiState.update {
+            val updated = it.aiPanditMessages + userMsg
+            panditConversationsByKey[panditConversationKey(mode, it.panditSelectedProfileId)] = updated
             it.copy(
-                aiPanditMessages = it.aiPanditMessages + userMsg,
-                isPanditThinking = true
+                aiPanditMessages = updated,
+                isPanditThinking = true,
+                panditSelectedCategory = category,
             )
         }
         launchPanditRequest(
             question = userMsg.text,
             history = priorHistory,
             language = language,
-            replaceMessageId = null
+            replaceMessageId = null,
+            mode = mode,
+            category = category,
+            profileId = snapshot.panditSelectedProfileId,
+            consentConfirmed = snapshot.panditConsentGranted &&
+                snapshot.panditConsentProfileId != null &&
+                snapshot.panditConsentProfileId == snapshot.panditSelectedProfileId,
         )
     }
 
@@ -1557,7 +1792,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (idx < 0) return
         val target = snapshot.aiPanditMessages[idx]
         val question = target.replyToQuestion?.takeIf { it.isNotBlank() } ?: return
-        // Exclude the target turn and its immediate user prompt from prior history so the prompt isn't duplicated.
         val beforeMessages = snapshot.aiPanditMessages.take(idx).dropLastWhile { it.isUser && it.text == question }
         val priorHistory = buildPanditHistory(beforeMessages)
         _uiState.update { it.copy(isPanditThinking = true) }
@@ -1565,7 +1799,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             question = question,
             history = priorHistory,
             language = snapshot.userPreferences.language,
-            replaceMessageId = messageId
+            replaceMessageId = messageId,
+            mode = snapshot.panditMode,
+            category = snapshot.panditSelectedCategory,
+            profileId = snapshot.panditSelectedProfileId,
+            consentConfirmed = snapshot.panditConsentGranted &&
+                snapshot.panditConsentProfileId != null &&
+                snapshot.panditConsentProfileId == snapshot.panditSelectedProfileId,
         )
     }
 
@@ -1577,8 +1817,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val turns = messages.mapNotNull { msg ->
             when {
                 msg.isUser -> com.example.services.PanditHistoryTurn("user", msg.text)
-                !msg.isWelcome && msg.sourceKind == com.example.services.PanditResponseSource.AI ->
-                    com.example.services.PanditHistoryTurn("model", msg.text)
+                !msg.isWelcome && (
+                    msg.sourceKind == com.example.services.PanditResponseSource.AI ||
+                        msg.sourceKind == com.example.services.PanditResponseSource.AI_WITH_HOROSCOPE
+                    ) -> com.example.services.PanditHistoryTurn("model", msg.text)
                 else -> null
             }
         }
@@ -1589,7 +1831,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         question: String,
         history: List<com.example.services.PanditHistoryTurn>,
         language: Language,
-        replaceMessageId: String?
+        replaceMessageId: String?,
+        mode: com.example.services.PanditMode,
+        category: com.example.services.PanditQuestionCategory?,
+        profileId: String?,
+        consentConfirmed: Boolean,
     ) {
         panditRequestJob?.cancel()
         panditRequestJob = viewModelScope.launch {
@@ -1600,6 +1846,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 language = language
             )
             val contextLabel = panchangContext.displayLabel(language)
+
+            val astrologyContext = if (mode != com.example.services.PanditMode.GENERAL && profileId != null) {
+                val cached = cachedPanditAstrologyContext?.takeIf { it.first == profileId }?.second
+                if (cached != null) {
+                    cached
+                } else {
+                    val profile = snapshot.birthProfilesState.profiles.firstOrNull { it.id == profileId }
+                    if (profile != null) {
+                        withContext(Dispatchers.Default) {
+                            com.example.services.PanditAstrologyContext.buildFromProfile(
+                                profile = profile,
+                                referenceInstantUtc = java.time.Instant.now(),
+                                yearConvention = snapshot.dashaYearConvention,
+                                kundaliEngine = janmaKundaliEngine,
+                                dashaEvaluator = dashaEvaluator,
+                                transitEngine = transitEngine,
+                            )
+                        }.also { built ->
+                            cachedPanditAstrologyContext = profileId to built
+                        }
+                    } else null
+                }
+            } else null
+
             val result = try {
                 aiPanditService.ask(
                     question = question,
@@ -1607,15 +1877,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     userRasi = snapshot.userPreferences.selectedRasi,
                     panchangSummary = panchangContext.toCompactSummary(),
                     history = history,
-                    panchangContext = panchangContext
+                    panchangContext = panchangContext,
+                    mode = mode,
+                    category = category,
+                    astrologyContext = astrologyContext,
+                    consentConfirmed = consentConfirmed,
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 _uiState.update { it.copy(isPanditThinking = false) }
                 throw e
             }
 
+            // Discard stale reply if user switched mode or profile while request was in flight.
+            val current = _uiState.value
+            if (current.panditMode != mode || current.panditSelectedProfileId != profileId) {
+                return@launch
+            }
+
             val sourceKind = when (result) {
-                is com.example.services.AiPanditResult.Success -> com.example.services.PanditResponseSource.AI
+                is com.example.services.AiPanditResult.Success -> result.sourceKind
                 is com.example.services.AiPanditResult.OfflineFallback -> result.sourceKind
             }
             val modelUsed = (result as? com.example.services.AiPanditResult.Success)?.modelUsed
@@ -1627,9 +1907,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isOfflineFallback = result is com.example.services.AiPanditResult.OfflineFallback,
                 sourceKind = sourceKind,
                 replyToQuestion = question,
-                contextLabel = contextLabel,
+                contextLabel = if (mode != com.example.services.PanditMode.GENERAL) {
+                    astrologyContext?.toCompactBadgeLine(language) ?: contextLabel
+                } else contextLabel,
                 modelUsed = modelUsed,
-                errorCode = errorCode
+                errorCode = errorCode,
+                isPersonalized = mode != com.example.services.PanditMode.GENERAL,
+                categoryLabel = category?.label(language),
             )
             _uiState.update { state ->
                 val updated = if (replaceMessageId != null) {
@@ -1637,6 +1921,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     state.aiPanditMessages + panditMsg
                 }
+                panditConversationsByKey[panditConversationKey(mode, profileId)] = updated
                 state.copy(
                     aiPanditMessages = updated,
                     isPanditThinking = false

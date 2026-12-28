@@ -91,7 +91,21 @@ internal fun AiPanditChatContent(
     onClearConversation: () -> Unit,
     onCancelRequest: () -> Unit,
     onShowMessage: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    panditMode: com.example.services.PanditMode = com.example.services.PanditMode.GENERAL,
+    birthProfiles: List<com.example.astrology.birthprofile.BirthProfile> = emptyList(),
+    selectedProfileId: String? = null,
+    selectedCategory: com.example.services.PanditQuestionCategory? = null,
+    astrologySummaryLine: String? = null,
+    consentGranted: Boolean = false,
+    consentPreviewLines: List<String> = emptyList(),
+    onSelectMode: (com.example.services.PanditMode) -> Unit = {},
+    onSelectProfile: (String) -> Unit = {},
+    onSelectCategoryAndSend: (com.example.services.PanditQuestionCategory, String) -> Unit = { _, q -> onSendMessage(q) },
+    onRequestConsentPreview: () -> Unit = {},
+    onGrantConsent: (com.example.services.PanditMode) -> Unit = {},
+    onRevokeConsent: () -> Unit = {},
+    onManageProfiles: () -> Unit = {},
 ) {
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
@@ -102,6 +116,8 @@ internal fun AiPanditChatContent(
     var inputText by remember { mutableStateOf("") }
     var reportingMessage by remember { mutableStateOf<AiPanditMessage?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showProfilePicker by remember { mutableStateOf(false) }
+    var pendingConsentMode by remember { mutableStateOf<com.example.services.PanditMode?>(null) }
 
     val quickPrompts = remember {
         listOf(
@@ -155,6 +171,39 @@ internal fun AiPanditChatContent(
                     )
                 }
             }
+        }
+
+        // Mode Selector (General / Personalized / Daily Guidance)
+        PanditModeSelectorBar(
+            currentMode = panditMode,
+            language = language,
+            onSelectMode = { target ->
+                if (target.requiresConsent && !consentGranted && birthProfiles.isNotEmpty()) {
+                    onSelectMode(target)
+                    onRequestConsentPreview()
+                    pendingConsentMode = target
+                } else {
+                    onSelectMode(target)
+                }
+            },
+        )
+
+        // Personalized profile indicator & horoscope summary card
+        if (panditMode != com.example.services.PanditMode.GENERAL) {
+            PanditPersonalizedHeaderCard(
+                language = language,
+                profiles = birthProfiles,
+                selectedProfileId = selectedProfileId,
+                summaryLine = astrologySummaryLine,
+                consentGranted = consentGranted,
+                onChangeProfile = { showProfilePicker = true },
+                onManageProfiles = onManageProfiles,
+                onReviewConsent = {
+                    onRequestConsentPreview()
+                    pendingConsentMode = panditMode
+                },
+                onRevokeConsent = onRevokeConsent,
+            )
         }
 
         // Active Panchangam context strip
@@ -218,14 +267,24 @@ internal fun AiPanditChatContent(
                         )
                     }
 
-                    Text(
-                        text = Translations.tr("pandit_suggested_questions", language),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if (panditMode != com.example.services.PanditMode.GENERAL) {
+                        PanditCategoryChipsSection(
+                            selectedCategory = selectedCategory,
+                            language = language,
+                            isThinking = isThinking,
+                            onSelectCategoryAndAsk = { cat, prompt ->
+                                onSelectCategoryAndSend(cat, prompt)
+                            },
+                        )
+                    } else {
+                        Text(
+                            text = Translations.tr("pandit_suggested_questions", language),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
 
-                    quickPrompts.chunked(2).forEach { pairRow ->
+                        quickPrompts.chunked(2).forEach { pairRow ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -267,6 +326,7 @@ internal fun AiPanditChatContent(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -430,14 +490,43 @@ internal fun AiPanditChatContent(
         )
     }
 
+    pendingConsentMode?.let { targetMode ->
+        PanditConsentPreviewDialog(
+            language = language,
+            previewLines = consentPreviewLines,
+            onAccept = {
+                pendingConsentMode = null
+                onGrantConsent(targetMode)
+            },
+            onDecline = {
+                pendingConsentMode = null
+            },
+        )
+    }
+
+    if (showProfilePicker) {
+        PanditProfilePickerDialog(
+            language = language,
+            profiles = birthProfiles,
+            selectedProfileId = selectedProfileId,
+            onSelect = { id ->
+                showProfilePicker = false
+                onSelectProfile(id)
+            },
+            onDismiss = { showProfilePicker = false },
+        )
+    }
+
     reportingMessage?.let { msg ->
         AiReportDialog(
             language = language,
             feature = AiReportFeature.PANDIT,
             responseExcerpt = msg.text,
-            isOfflineFallback = msg.sourceKind != PanditResponseSource.AI,
+            isOfflineFallback = msg.sourceKind != PanditResponseSource.AI &&
+                msg.sourceKind != PanditResponseSource.AI_WITH_HOROSCOPE,
             onDismiss = { reportingMessage = null },
-            onResultMessage = onShowMessage
+            onResultMessage = onShowMessage,
+            isPersonalized = msg.isPersonalized
         )
     }
 }
@@ -517,12 +606,16 @@ private fun PanditMessageBubble(
                 if (!isUser && !message.isWelcome) {
                     val badgeText = when (message.sourceKind) {
                         PanditResponseSource.AI -> Translations.tr("pandit_badge_ai", language)
+                        PanditResponseSource.AI_WITH_HOROSCOPE -> Translations.tr("pandit_badge_ai_horoscope", language)
                         PanditResponseSource.VERIFIED_OFFLINE_INFO -> Translations.tr("pandit_badge_verified_offline", language)
+                        PanditResponseSource.OFFLINE_CURATED_GUIDANCE -> Translations.tr("pandit_badge_offline_curated", language)
                         PanditResponseSource.SERVICE_UNAVAILABLE -> Translations.tr("pandit_badge_unavailable", language)
                     }
                     val badgeColor = when (message.sourceKind) {
-                        PanditResponseSource.AI -> MaterialTheme.colorScheme.primary
-                        PanditResponseSource.VERIFIED_OFFLINE_INFO -> muhurtham.goldAccent
+                        PanditResponseSource.AI,
+                        PanditResponseSource.AI_WITH_HOROSCOPE -> MaterialTheme.colorScheme.primary
+                        PanditResponseSource.VERIFIED_OFFLINE_INFO,
+                        PanditResponseSource.OFFLINE_CURATED_GUIDANCE -> muhurtham.goldAccent
                         PanditResponseSource.SERVICE_UNAVAILABLE -> MaterialTheme.colorScheme.error
                     }
                     Row(
@@ -580,9 +673,11 @@ private fun PanditMessageBubble(
                             )
                         }
                         if (message.replyToQuestion != null) {
+                            val isAi = message.sourceKind == PanditResponseSource.AI ||
+                                message.sourceKind == PanditResponseSource.AI_WITH_HOROSCOPE
                             ActionChip(
                                 icon = Icons.Default.Refresh,
-                                label = if (message.sourceKind == PanditResponseSource.AI) {
+                                label = if (isAi) {
                                     Translations.tr("pandit_regenerate", language)
                                 } else {
                                     Translations.tr("pandit_retry", language)
@@ -590,7 +685,7 @@ private fun PanditMessageBubble(
                                 enabled = !isThinking,
                                 testTag = "ai_pandit_retry_btn_${message.id}",
                                 onClick = {
-                                    if (message.sourceKind == PanditResponseSource.AI) onRegenerate() else onRetry()
+                                    if (isAi) onRegenerate() else onRetry()
                                 }
                             )
                         }

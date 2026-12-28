@@ -79,7 +79,8 @@ data class PendingAiReport(
     val attemptCount: Int = 0,
     val lastAttemptAtMs: Long = 0L,
     val lastError: String? = null,
-    val serverReportId: String? = null
+    val serverReportId: String? = null,
+    val isPersonalized: Boolean = false
 )
 
 data class AiReportSyncOutcome(
@@ -132,9 +133,14 @@ class AiReportService(
         excerpt: String,
         note: String,
         language: Language,
-        isOfflineFallback: Boolean
+        isOfflineFallback: Boolean,
+        isPersonalized: Boolean = false
     ): AiReportResult = withContext(Dispatchers.IO) {
-        val cleanExcerpt = excerpt.replace(CONTROL_CHARS_REGEX, " ").trim().take(MAX_EXCERPT_LEN)
+        val cleanExcerpt = if (isPersonalized) {
+            REDACTED_PERSONALIZED_EXCERPT
+        } else {
+            excerpt.replace(CONTROL_CHARS_REGEX, " ").trim().take(MAX_EXCERPT_LEN)
+        }
         val cleanNote = note.replace(CONTROL_CHARS_REGEX, " ").trim().take(MAX_NOTE_LEN)
         if (cleanExcerpt.isEmpty()) {
             return@withContext AiReportResult.Invalid("Cannot submit an empty response report.")
@@ -152,7 +158,8 @@ class AiReportService(
             sourceKind = sourceKind,
             createdAtMs = now,
             idempotencyKey = UUID.randomUUID().toString(),
-            status = AiReportStatus.PENDING
+            status = AiReportStatus.PENDING,
+            isPersonalized = isPersonalized
         )
 
         val proxyUrl = AiPanditService.resolveHttpsProxy(proxyUrlProvider())
@@ -334,10 +341,11 @@ class AiReportService(
                 .put("clientReportId", report.idempotencyKey)
                 .put("feature", report.feature)
                 .put("reason", report.reason)
-                .put("excerpt", report.excerpt)
+                .put("excerpt", if (report.isPersonalized) REDACTED_PERSONALIZED_EXCERPT else report.excerpt)
                 .put("note", report.note)
                 .put("language", report.language)
                 .put("sourceKind", report.sourceKind)
+                .put("isPersonalized", report.isPersonalized)
 
             val request = Request.Builder()
                 .url(proxyUrl)
@@ -452,6 +460,7 @@ class AiReportService(
                     .put("status", r.status.name)
                     .put("attemptCount", r.attemptCount)
                     .put("lastAttemptAtMs", r.lastAttemptAtMs)
+                    .put("isPersonalized", r.isPersonalized)
                     .apply {
                         r.lastError?.let { put("lastError", it) }
                         r.serverReportId?.let { put("serverReportId", it) }
@@ -493,6 +502,7 @@ class AiReportService(
                     idempotencyKey = key,
                     status = status,
                     attemptCount = obj.optInt("attemptCount", 0),
+                    isPersonalized = obj.optBoolean("isPersonalized", false),
                     lastAttemptAtMs = obj.optLong("lastAttemptAtMs", 0L),
                     lastError = obj.optString("lastError").takeIf { it.isNotBlank() },
                     serverReportId = obj.optString("serverReportId").takeIf { it.isNotBlank() }
@@ -535,6 +545,7 @@ class AiReportService(
         const val KEY_LEGACY_QUEUE = "pending_reports_json"
         const val MAX_EXCERPT_LEN = 600
         const val MAX_NOTE_LEN = 400
+        const val REDACTED_PERSONALIZED_EXCERPT = "[personalized_astrology_response_redacted]"
         const val MAX_QUEUE_SIZE = 25
         const val MAX_RETRY_ATTEMPTS = 8
         const val SUBMITTED_RETENTION_MS = 7L * 24L * 60L * 60L * 1000L

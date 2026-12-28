@@ -37,6 +37,20 @@ node --test supabase/tests/backend_contracts.test.mjs
 
 All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`, `delete-account`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
 
+## Phase 5B.3 Documentation — Personalized AI Vedic Pandit & Astrology Intelligence
+
+Latest verified Phase 5B.3 build (`1.0.0-rc1`, `versionCode = 2`, baseline commit `958eaede9f06decd1008210dfe1ea369e75049d4`): **58 suites / 367 Android tests passed**, **44/44 Node backend & hygiene tests passed**, **static hygiene 0 findings**, **0 lint errors / 141 warnings / 2 hints**, **35,004,960 bytes (33.38 MiB) debug APK** (`0ab95c552d9141cf974d516e49f964a7303a3ca321c609599572f19b1840b8ed`). Adds partial Rashi-only compatibility & honest sampled Dasha uncertainty updates, opt-in zero-PII personalized AI Vedic Pandit modes (`5b3-astro-ctx-v1`), ephemeral session consent with preview dialog, 12 EN/TE/Roman Telugu categories, client+server personalized report redaction, and hardened `supabase/functions/ai-proxy/` source. **Live `ai-proxy` deployment, live endpoint smoke tests, git push/remote CI, and physical device screenshots are NOT executed / unavailable in container** (`GO` for internal review; `NO-GO` for public production).
+
+- `docs/phase5b3/IMPLEMENTATION_SUMMARY.md`
+- `docs/phase5b3/AI_ARCHITECTURE.md`
+- `docs/phase5b3/ASTROLOGY_CONTEXT_CONTRACT.md`
+- `docs/phase5b3/PRIVACY_AND_SECURITY_REPORT.md`
+- `docs/phase5b3/QA_TEST_REPORT.md`
+- `docs/phase5b3/BACKEND_DEPLOYMENT_GUIDE.md`
+- `docs/phase5b3/KNOWN_LIMITATIONS.md`
+- `docs/phase5b3/RELEASE_READINESS_REPORT.md`
+- `docs/phase5b3/APK_ARTIFACT_MANIFEST.json`
+
 ## Phase 5A.1 Documentation — Connected QA, Backend Security & Production Readiness
 
 Latest verified Phase 5A.1 baseline (`1.0.0-rc1`, `versionCode = 2`): **45 suites / 238 Android tests passed**, **9/9 backend contract tests passed**, **0 lint errors / 128 warnings / 1 hint**, **35,040,135 bytes (33.42 MiB) debug APK** (`be15c92aefd9c50b8fc350d6dcd0dec41c76aeda81390c1c9584e812268a565b`), **1 Activity (`.MainActivity`)**, **0 disallowed permissions**, **8/8 uncompressed `.so` entries**. Includes atomic cleanup-before-Auth account deletion gate and seamless Temple Sunrise splash visibility fix. Live Supabase deployment (`20261223000000_phase5a1_account_deletion.sql`, `live-status`, `delete-account`), public `SUPABASE_ANON_KEY` in AI Studio Secrets panel, live HTTP smoke tests, signed release artifacts, physical device QA/screenshots, Play Console Data Safety, and remote GitHub CI remain **Pending / Not Executed** (`NO-GO` for public production until completed).

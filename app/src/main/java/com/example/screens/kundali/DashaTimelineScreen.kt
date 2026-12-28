@@ -609,8 +609,8 @@ private fun ExpandableMahadashaCard(
                             if (isTe) "అంచనా పరిధి (అయనాంశ ±${"%.2f".format(range.ayanamsaMarginDeg)}°): "
                             else "Range (incl. ±${"%.2f".format(range.ayanamsaMarginDeg)}° ayanamsa): "
                         } else {
-                            if (isTe) "సుమారు పరిధి మాత్రమే: "
-                            else "Approximate range only: "
+                            if (isTe) "నమూనా అంచనా పరిధి మాత్రమే (సంపూర్ణ నిరూపణ కాదు, ±${"%.2f".format(range.ayanamsaMarginDeg)}°): "
+                            else "Sampled estimate range only (not a proven continuous bound, ±${"%.2f".format(range.ayanamsaMarginDeg)}°): "
                         }
                         Text(
                             text = "$prefix${formatDashaDate(range.earliestStartUtc, zoneId)}–${formatDashaDate(range.latestStartUtc, zoneId)} → ${formatDashaDate(range.earliestEndUtc, zoneId)}–${formatDashaDate(range.latestEndUtc, zoneId)}",
