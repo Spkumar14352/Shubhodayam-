@@ -60,6 +60,10 @@ sealed interface ResetStorageResult {
     data object Recovered : ResetStorageResult
     data object NotConfirmed : ResetStorageResult
     data class PrefsClearFailed(val error: StorageError = StorageError.PERSISTENCE_FAILED) : ResetStorageResult
+    data class MarkerPersistFailed(
+        val prefsCleared: Boolean,
+        val error: StorageError = StorageError.PERSISTENCE_FAILED,
+    ) : ResetStorageResult
     data class PartialKeyFailure(
         val prefsCleared: Boolean,
         val recoveryResult: KeyRecoveryResult,
@@ -162,9 +166,10 @@ class BirthProfilesRepository(
                         recovered
                     }
                     is KeyRecoveryResult.AliasDeleteFailed -> {
-                        persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+                        val markerOk = persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+                        val err = if (markerOk) StorageError.KEY_RESET_FAILED else StorageError.PERSISTENCE_FAILED
                         val failed = BirthProfilesState(
-                            storageError = StorageError.KEY_RESET_FAILED,
+                            storageError = err,
                             hasLockedEncryptedData = true,
                         )
                         _state.value = failed
@@ -173,9 +178,10 @@ class BirthProfilesRepository(
                     is KeyRecoveryResult.KeyRecreationFailed,
                     is KeyRecoveryResult.KeyVerificationFailed,
                     -> {
-                        persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
+                        val markerOk = persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
+                        val err = if (markerOk) StorageError.KEY_RECREATION_FAILED else StorageError.PERSISTENCE_FAILED
                         val failed = BirthProfilesState(
-                            storageError = StorageError.KEY_RECREATION_FAILED,
+                            storageError = err,
                             hasLockedEncryptedData = true,
                         )
                         _state.value = failed
@@ -388,6 +394,9 @@ class BirthProfilesRepository(
                     CoordinatePrecision.valueOf(bpObj.optString("precision", CoordinatePrecision.CITY_CENTROID.name))
                 }.getOrDefault(CoordinatePrecision.CITY_CENTROID)
 
+                val radiusKm = if (bpObj.has("uncertaintyRadiusKm") && !bpObj.isNull("uncertaintyRadiusKm")) {
+                    bpObj.optDouble("uncertaintyRadiusKm", Double.NaN).takeIf { it.isFinite() && it > 0.0 }
+                } else null
                 val birthplace = SelectedBirthplace(
                     catalogId = bpObj.optString("catalogId").takeIf { it.isNotBlank() },
                     name = bpName,
@@ -401,6 +410,7 @@ class BirthProfilesRepository(
                     precision = precision,
                     sourceRef = bpObj.optString("sourceRef", ""),
                     isManual = bpObj.optBoolean("isManual", false),
+                    uncertaintyRadiusKm = radiusKm,
                 )
 
                 val explicitOffset = if (obj.has("explicitUtcOffsetSeconds") && !obj.isNull("explicitUtcOffsetSeconds")) {
@@ -460,6 +470,9 @@ class BirthProfilesRepository(
                 .put("precision", p.birthplace.precision.name)
                 .put("sourceRef", p.birthplace.sourceRef)
                 .put("isManual", p.birthplace.isManual)
+            p.birthplace.uncertaintyRadiusKm?.takeIf { it.isFinite() && it > 0.0 }?.let {
+                bpObj.put("uncertaintyRadiusKm", it)
+            }
 
             val obj = JSONObject()
                 .put("id", p.id)
@@ -708,8 +721,21 @@ class BirthProfilesRepository(
         }
 
         if (shouldResetKey) {
-            // Persist marker before mutating Keystore so process death / reboot stays locked until Ready.
-            persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+            // Persist marker BEFORE mutating Keystore so process death / reboot stays locked until Ready.
+            // If marker persistence fails, abort immediately without touching the Keystore alias.
+            if (!persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)) {
+                _state.value = _state.value.copy(
+                    profiles = emptyList(),
+                    activeProfileId = null,
+                    storageError = StorageError.PERSISTENCE_FAILED,
+                    hasLockedEncryptedData = true,
+                    recoveredFromCorruption = false,
+                )
+                return ResetStorageResult.MarkerPersistFailed(
+                    prefsCleared = true,
+                    error = StorageError.PERSISTENCE_FAILED,
+                )
+            }
             when (val recovery = profileCipher.resetKeyAndVerify()) {
                 KeyRecoveryResult.Ready -> {
                     if (!clearPendingKeystoreResetMarker()) {
@@ -720,48 +746,61 @@ class BirthProfilesRepository(
                             hasLockedEncryptedData = true,
                             recoveredFromCorruption = false,
                         )
-                        return ResetStorageResult.PartialKeyFailure(
+                        return ResetStorageResult.MarkerPersistFailed(
                             prefsCleared = true,
-                            recoveryResult = recovery,
                             error = StorageError.PERSISTENCE_FAILED,
                         )
                     }
                 }
                 is KeyRecoveryResult.AliasDeleteFailed -> {
-                    persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+                    val markerOk = persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+                    val err = if (markerOk) StorageError.KEY_RESET_FAILED else StorageError.PERSISTENCE_FAILED
                     _state.value = _state.value.copy(
                         profiles = emptyList(),
                         activeProfileId = null,
-                        storageError = StorageError.KEY_RESET_FAILED,
+                        storageError = err,
                         hasLockedEncryptedData = true,
                         recoveredFromCorruption = false,
                     )
                     return ResetStorageResult.PartialKeyFailure(
                         prefsCleared = true,
                         recoveryResult = recovery,
-                        error = StorageError.KEY_RESET_FAILED,
+                        error = err,
                     )
                 }
                 is KeyRecoveryResult.KeyRecreationFailed,
                 is KeyRecoveryResult.KeyVerificationFailed,
                 -> {
-                    persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
+                    val markerOk = persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
+                    val err = if (markerOk) StorageError.KEY_RECREATION_FAILED else StorageError.PERSISTENCE_FAILED
                     _state.value = _state.value.copy(
                         profiles = emptyList(),
                         activeProfileId = null,
-                        storageError = StorageError.KEY_RECREATION_FAILED,
+                        storageError = err,
                         hasLockedEncryptedData = true,
                         recoveredFromCorruption = false,
                     )
                     return ResetStorageResult.PartialKeyFailure(
                         prefsCleared = true,
                         recoveryResult = recovery,
-                        error = StorageError.KEY_RECREATION_FAILED,
+                        error = err,
                     )
                 }
             }
         } else {
-            clearPendingKeystoreResetMarker()
+            if (!clearPendingKeystoreResetMarker()) {
+                _state.value = _state.value.copy(
+                    profiles = emptyList(),
+                    activeProfileId = null,
+                    storageError = StorageError.PERSISTENCE_FAILED,
+                    hasLockedEncryptedData = true,
+                    recoveredFromCorruption = false,
+                )
+                return ResetStorageResult.MarkerPersistFailed(
+                    prefsCleared = true,
+                    error = StorageError.PERSISTENCE_FAILED,
+                )
+            }
         }
 
         _state.value = BirthProfilesState(

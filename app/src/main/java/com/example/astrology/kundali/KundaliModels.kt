@@ -165,7 +165,10 @@ data class UncertaintyAssessment(
     val d9LagnaStability: BoundaryStability = BoundaryStability.UNCERTAIN,
     val d9MoonStability: BoundaryStability = BoundaryStability.UNCERTAIN,
     val d9PlanetInstabilities: List<GrahaId> = emptyList(),
+    val d9PlanetStabilities: Map<GrahaId, BoundaryStability> = emptyMap(),
+    val d9PlanetMotionStatuses: Map<GrahaId, GrahaMotionStatus> = emptyMap(),
     val coordinateSensitiveD9Lagna: Boolean = false,
+    val birthplaceUncertaintyRadiusKm: Double? = null,
     val candidateLagnaRashis: List<RashiClassification> = emptyList(),
     val candidateD9LagnaRashis: List<RashiClassification> = emptyList(),
     val candidateMoonRashis: List<RashiClassification> = emptyList(),
@@ -216,7 +219,7 @@ data class KundaliMethodInfo(
     val validationStatus: String = "PRELIMINARY — Printed IAE Lahiri table sign-off & Sripati unequal cusps remain pending",
 ) {
     companion object {
-        const val CONVENTION_VERSION = "5b2d-v1"
+        const val CONVENTION_VERSION = "5b2e-v1"
     }
 }
 

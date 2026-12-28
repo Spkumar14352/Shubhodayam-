@@ -193,4 +193,6 @@ data class BirthChartInput(
     val uncertaintyMinutes: Int?,
     val julianDayUt: Double,
     val requiresHistoricalReview: Boolean = false,
+    /** Documented heuristic centroid radius in km (not a guaranteed street-level accuracy bound). */
+    val birthplaceUncertaintyRadiusKm: Double? = null,
 )

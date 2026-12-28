@@ -1,8 +1,10 @@
 package com.example.astrology.kundali
 
+import com.example.astrology.birthplace.BirthplaceInputValidator
 import com.example.astrology.engine.EphemerisBody
 import com.example.astrology.engine.EphemerisProvider
 import com.example.astrology.vedic.LahiriAyanamsaCalculator
+import com.example.astrology.vedic.MeanLunarNodeCalculator
 import com.example.astrology.vedic.NakshatraClassification
 import com.example.astrology.vedic.RashiClassification
 import com.example.astrology.vedic.VedicAngleMath
@@ -51,17 +53,34 @@ class IntervalBoundaryAnalyzer(
         val transitions: List<BoundaryTransition>,
         val coordinateSensitiveLagna: Boolean,
         val stepSeconds: Long,
+        val planetStabilities: Map<GrahaId, BoundaryStability> = emptyMap(),
+        val planetMotionStatuses: Map<GrahaId, GrahaMotionStatus> = emptyMap(),
+        val appliedCentroidRadiusKm: Double? = null,
     )
 
     /**
-     * Checks whether a city/town centroid coordinate offset (`±0.05°` ≈ ±5.5 km) can shift
-     * the **D9 Navamsa Lagna** even for an exact birth time.
+     * Checks whether documented birthplace centroid uncertainty (converted from km via WGS-84
+     * spherical scaling, NOT a blind fixed ±0.05° guarantee) can shift **D9 Navamsa Lagna**.
+     */
+    fun isD9LagnaCoordinateSensitiveKm(
+        instant: Instant,
+        latitudeDeg: Double,
+        longitudeDeg: Double,
+        radiusKm: Double,
+    ): Boolean {
+        val (dLat, dLon) = BirthplaceInputValidator.coordinateOffsetDeg(latitudeDeg, radiusKm)
+        return isD9LagnaCoordinateSensitive(instant, latitudeDeg, longitudeDeg, dLat, dLon)
+    }
+
+    /**
+     * Checks whether cardinal coordinate offsets `(±deltaLatDeg, ±deltaLonDeg)` shift D9 Lagna.
      */
     fun isD9LagnaCoordinateSensitive(
         instant: Instant,
         latitudeDeg: Double,
         longitudeDeg: Double,
         deltaDeg: Double = CENTROID_COORD_UNCERTAINTY_DEG,
+        deltaLonDeg: Double = deltaDeg,
     ): Boolean {
         val base = lagnaResult(instant, latitudeDeg, longitudeDeg) as? AscendantCalculationResult.Computed
             ?: return false
@@ -69,8 +88,8 @@ class IntervalBoundaryAnalyzer(
         val offsets = listOf(
             deltaDeg to 0.0,
             -deltaDeg to 0.0,
-            0.0 to deltaDeg,
-            0.0 to -deltaDeg,
+            0.0 to deltaLonDeg,
+            0.0 to -deltaLonDeg,
         )
         return offsets.any { (dLat, dLon) ->
             val lat = (latitudeDeg + dLat).coerceIn(-89.8, 89.8)
@@ -82,9 +101,44 @@ class IntervalBoundaryAnalyzer(
     }
 
     /**
-     * Evaluates D9 Navamsa Lagna & Moon stability over `[startUtc, endUtc]`.
+     * Evaluates D9 Navamsa stability across `[startUtc, endUtc]` for ALL 9 Grahas
+     * (distinguishing direct, retrograde, stationary, and mean-node motion) plus Lagna.
+     */
+    private fun grahaLongitudesAndMotion(instant: Instant): Map<GrahaId, Pair<Double, GrahaMotionStatus>> {
+        val snap = ephemerisProvider.computeSnapshot(instant)
+        val ay = LahiriAyanamsaCalculator.calculateDegrees(snap.julianDayTt)
+        val out = linkedMapOf<GrahaId, Pair<Double, GrahaMotionStatus>>()
+        val mapping = listOf(
+            EphemerisBody.SUN to GrahaId.SUN,
+            EphemerisBody.MOON to GrahaId.MOON,
+            EphemerisBody.MARS to GrahaId.MARS,
+            EphemerisBody.MERCURY to GrahaId.MERCURY,
+            EphemerisBody.JUPITER to GrahaId.JUPITER,
+            EphemerisBody.VENUS to GrahaId.VENUS,
+            EphemerisBody.SATURN to GrahaId.SATURN,
+        )
+        for ((body, gid) in mapping) {
+            val pos = snap.positions.getValue(body)
+            val sid = LahiriAyanamsaCalculator.tropicalToSidereal(pos.tropicalLongitudeDeg, ay)
+            val motion = when {
+                !body.supportsRetrograde -> GrahaMotionStatus.DIRECT
+                abs(pos.speedDegPerDay) < JanmaKundaliEngine.STATIONARY_SPEED_THRESHOLD_DEG_PER_DAY -> GrahaMotionStatus.STATIONARY
+                pos.isRetrograde -> GrahaMotionStatus.RETROGRADE
+                else -> GrahaMotionStatus.DIRECT
+            }
+            out[gid] = sid to motion
+        }
+        val nodes = MeanLunarNodeCalculator.calculate(snap.julianDayTt, ay)
+        out[GrahaId.RAHU] = nodes.rahuSiderealDeg to GrahaMotionStatus.MEAN_RETROGRADE_NODE
+        out[GrahaId.KETU] = nodes.ketuSiderealDeg to GrahaMotionStatus.MEAN_RETROGRADE_NODE
+        return out
+    }
+
+    /**
+     * Evaluates D9 Navamsa Lagna, Moon, and ALL 9 Grahas over `[startUtc, endUtc]`.
      * Uses tighter stepping (`<= 60 s` for Lagna, `<= 180 s` for Moon) and explicit
-     * `3°20′` Navamsa boundary margins — never infers D9 stability from D1 stability.
+     * `3°20′` Navamsa boundary margins — never infers D9 stability from D1 stability
+     * or nominal proximity alone.
      */
     fun analyzeNavamsaInterval(
         startUtc: Instant,
@@ -92,10 +146,19 @@ class IntervalBoundaryAnalyzer(
         latitudeDeg: Double,
         longitudeDeg: Double,
         isApproximateBirthplace: Boolean,
+        birthplaceUncertaintyRadiusKm: Double? = null,
     ): NavamsaIntervalReport {
         val totalSeconds = Duration.between(startUtc, endUtc).seconds.coerceAtLeast(0L)
-        val coordSensitive = isApproximateBirthplace &&
-            isD9LagnaCoordinateSensitive(startUtc.plusSeconds(totalSeconds / 2), latitudeDeg, longitudeDeg)
+        val effectiveRadiusKm = if (isApproximateBirthplace) {
+            birthplaceUncertaintyRadiusKm?.takeIf { it.isFinite() && it > 0.0 } ?: DEFAULT_CENTROID_FALLBACK_KM
+        } else null
+        val coordSensitive = effectiveRadiusKm != null &&
+            isD9LagnaCoordinateSensitiveKm(
+                startUtc.plusSeconds(totalSeconds / 2),
+                latitudeDeg,
+                longitudeDeg,
+                effectiveRadiusKm,
+            )
 
         if (totalSeconds == 0L) {
             val mDeg = moonSiderealDeg(startUtc)
@@ -109,6 +172,15 @@ class IntervalBoundaryAnalyzer(
                     s to listOf(lD9.d9Rashi)
                 }
             }
+            val allAtExact = grahaLongitudesAndMotion(startUtc)
+            val pStabilities = linkedMapOf<GrahaId, BoundaryStability>()
+            val pMotions = linkedMapOf<GrahaId, GrahaMotionStatus>()
+            for ((gid, pair) in allAtExact) {
+                val (deg, motion) = pair
+                val d9 = NavamsaCalculator.classify(deg, gid, boundaryThresholdDeg = D9_EXACT_MARGIN_DEG)
+                pMotions[gid] = motion
+                pStabilities[gid] = if (d9.nearBoundary) BoundaryStability.UNCERTAIN else BoundaryStability.STABLE
+            }
             return NavamsaIntervalReport(
                 d9LagnaStability = lStab,
                 d9MoonStability = if (mD9.nearBoundary) BoundaryStability.UNCERTAIN else BoundaryStability.STABLE,
@@ -117,6 +189,9 @@ class IntervalBoundaryAnalyzer(
                 transitions = emptyList(),
                 coordinateSensitiveLagna = coordSensitive,
                 stepSeconds = 0L,
+                planetStabilities = pStabilities,
+                planetMotionStatuses = pMotions,
+                appliedCentroidRadiusKm = effectiveRadiusKm,
             )
         }
 
@@ -211,6 +286,57 @@ class IntervalBoundaryAnalyzer(
             prevLagnaD9 = curLagnaD9
         }
 
+        // Evaluate ALL 9 Grahas across the full interval using conservative upper-bound steps
+        // (Moon already scanned tightly above; scan Sun/Mercury/Venus/Mars/Jupiter/Saturn/Rahu/Ketu).
+        val planetSampleSteps = minOf(steps, MAX_PLANET_D9_STEPS).coerceAtLeast(12)
+        val planetSigns = GrahaId.entries.associateWith { linkedSetOf<Int>() }
+        val planetUncertain = GrahaId.entries.associateWith { false }.toMutableMap()
+        val planetMotion = linkedMapOf<GrahaId, GrahaMotionStatus>()
+        var prevGrahas = grahaLongitudesAndMotion(startUtc)
+        for ((gid, pair) in prevGrahas) {
+            val d9 = NavamsaCalculator.classify(pair.first, gid, D9_INTERVAL_MARGIN_DEG)
+            planetSigns.getValue(gid).add(d9.d9Rashi.index)
+            planetMotion[gid] = pair.second
+            if (d9.nearBoundary) planetUncertain[gid] = true
+        }
+        var prevPlanetTime = startUtc
+        for (i in 1..planetSampleSteps) {
+            val curT = if (i == planetSampleSteps) endUtc else startUtc.plusSeconds((totalSeconds * i) / planetSampleSteps)
+            val dtDays = Duration.between(prevPlanetTime, curT).seconds.coerceAtLeast(1L) / 86_400.0
+            val curGrahas = grahaLongitudesAndMotion(curT)
+            for ((gid, pair) in curGrahas) {
+                val (curDeg, curMotion) = pair
+                val (prevDeg, prevMotion) = prevGrahas.getValue(gid)
+                val prevD9 = NavamsaCalculator.classify(prevDeg, gid, D9_INTERVAL_MARGIN_DEG)
+                val curD9 = NavamsaCalculator.classify(curDeg, gid, D9_INTERVAL_MARGIN_DEG)
+                planetSigns.getValue(gid).add(curD9.d9Rashi.index)
+                // Record stationary/retrograde transition if motion changed inside window.
+                if (prevMotion != curMotion && prevMotion != GrahaMotionStatus.MEAN_RETROGRADE_NODE) {
+                    planetMotion[gid] = GrahaMotionStatus.STATIONARY
+                }
+                val maxSpeed = maxDailySpeedDeg(gid)
+                val maxReach = maxSpeed * dtDays + D9_INTERVAL_MARGIN_DEG
+                if (curD9.nearBoundary || (prevD9.d9Rashi.index == curD9.d9Rashi.index && maxReach >= prevD9.distanceToBoundaryDeg)) {
+                    planetUncertain[gid] = true
+                }
+                if (prevD9.globalNavamsaIndex != curD9.globalNavamsaIndex && gid != GrahaId.MOON) {
+                    transitions.add(
+                        BoundaryTransition(
+                            category = "D9_${gid.name}",
+                            fromLabelEn = prevD9.d9Rashi.nameEn,
+                            toLabelEn = curD9.d9Rashi.nameEn,
+                            fromLabelTe = prevD9.d9Rashi.nameTe,
+                            toLabelTe = curD9.d9Rashi.nameTe,
+                            windowStartUtc = prevPlanetTime,
+                            windowEndUtc = curT,
+                        ),
+                    )
+                }
+            }
+            prevPlanetTime = curT
+            prevGrahas = curGrahas
+        }
+
         val lStab = when {
             lagnaSawUndefined -> BoundaryStability.UNAVAILABLE
             d9LagnaRashis.size > 1 -> BoundaryStability.CHANGES
@@ -222,6 +348,18 @@ class IntervalBoundaryAnalyzer(
             moonUncertain -> BoundaryStability.UNCERTAIN
             else -> BoundaryStability.STABLE
         }
+        val pStabilities = linkedMapOf<GrahaId, BoundaryStability>()
+        for (gid in GrahaId.entries) {
+            pStabilities[gid] = if (gid == GrahaId.MOON) {
+                mStab
+            } else {
+                when {
+                    planetSigns.getValue(gid).size > 1 -> BoundaryStability.CHANGES
+                    planetUncertain.getValue(gid) -> BoundaryStability.UNCERTAIN
+                    else -> BoundaryStability.STABLE
+                }
+            }
+        }
         return NavamsaIntervalReport(
             d9LagnaStability = lStab,
             d9MoonStability = mStab,
@@ -230,7 +368,21 @@ class IntervalBoundaryAnalyzer(
             transitions = transitions,
             coordinateSensitiveLagna = coordSensitive,
             stepSeconds = effectiveStepSec,
+            planetStabilities = pStabilities,
+            planetMotionStatuses = planetMotion,
+            appliedCentroidRadiusKm = effectiveRadiusKm,
         )
+    }
+
+    private fun maxDailySpeedDeg(gid: GrahaId): Double = when (gid) {
+        GrahaId.MOON -> MAX_MOON_DEG_PER_DAY
+        GrahaId.MERCURY -> 2.3
+        GrahaId.VENUS -> 1.4
+        GrahaId.SUN -> 1.05
+        GrahaId.MARS -> 0.85
+        GrahaId.JUPITER -> 0.25
+        GrahaId.SATURN -> 0.14
+        GrahaId.RAHU, GrahaId.KETU -> 0.06
     }
 
     private fun bisectD9LagnaTransition(
@@ -723,7 +875,9 @@ class IntervalBoundaryAnalyzer(
         const val MAX_LAGNA_STEPS = 1200
         const val MAX_BISECTION_STEPS = 10
         const val BISECTION_TOLERANCE_SECONDS = 15L
-        const val CENTROID_COORD_UNCERTAINTY_DEG = 0.05 // ~5.5 km city/town centroid sensitivity check
+        const val CENTROID_COORD_UNCERTAINTY_DEG = 0.05 // Fallback only when km radius absent
+        const val DEFAULT_CENTROID_FALLBACK_KM = 10.0 // Heuristic city-centroid radius fallback
+        const val MAX_PLANET_D9_STEPS = 48
         const val D9_EXACT_MARGIN_DEG = 0.05 // 3′ Navamsa boundary guard for exact inputs
         const val D9_INTERVAL_MARGIN_DEG = 0.05 // 3′ Navamsa boundary guard across intervals
     }

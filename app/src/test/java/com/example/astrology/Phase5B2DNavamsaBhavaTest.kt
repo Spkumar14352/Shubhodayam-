@@ -441,7 +441,8 @@ class Phase5B2DNavamsaBhavaTest {
             result = result,
             conventionVersion = KundaliMethodInfo.CONVENTION_VERSION,
         )
-        assertEquals("5b2d-v1", loaded.conventionVersion)
+        assertEquals(KundaliMethodInfo.CONVENTION_VERSION, loaded.conventionVersion)
+        assertTrue(loaded.conventionVersion != "5b2d-v1")
         assertTrue(loaded.conventionVersion != "5b2c1-legacy")
         assertTrue(loaded.profileUpdatedAtMs != 200L)
     }

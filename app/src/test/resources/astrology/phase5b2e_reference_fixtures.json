@@ -1,0 +1,4360 @@
+{
+  "schemaVersion": "5b2e-ref-v1",
+  "source": "Independent Python Decimal Vimshottari reference implementation (textbook Parashari 120-year sequence)",
+  "yearConventions": {
+    "MEAN_JULIAN_365_25": 31557600,
+    "SAVANA_360": 31104000,
+    "MEAN_TROPICAL_365_2422": 31556926
+  },
+  "nakshatraMidpoints": [
+    {
+      "number": 1,
+      "name": "Ashwini",
+      "midpointDeg": 6.666666666666667,
+      "expectedLord": "KETU",
+      "expectedYears": 7
+    },
+    {
+      "number": 2,
+      "name": "Bharani",
+      "midpointDeg": 20.0,
+      "expectedLord": "VENUS",
+      "expectedYears": 20
+    },
+    {
+      "number": 3,
+      "name": "Krittika",
+      "midpointDeg": 33.333333333333336,
+      "expectedLord": "SUN",
+      "expectedYears": 6
+    },
+    {
+      "number": 4,
+      "name": "Rohini",
+      "midpointDeg": 46.666666666666664,
+      "expectedLord": "MOON",
+      "expectedYears": 10
+    },
+    {
+      "number": 5,
+      "name": "Mrigashira",
+      "midpointDeg": 60.0,
+      "expectedLord": "MARS",
+      "expectedYears": 7
+    },
+    {
+      "number": 6,
+      "name": "Ardra",
+      "midpointDeg": 73.33333333333333,
+      "expectedLord": "RAHU",
+      "expectedYears": 18
+    },
+    {
+      "number": 7,
+      "name": "Punarvasu",
+      "midpointDeg": 86.66666666666667,
+      "expectedLord": "JUPITER",
+      "expectedYears": 16
+    },
+    {
+      "number": 8,
+      "name": "Pushya",
+      "midpointDeg": 100.0,
+      "expectedLord": "SATURN",
+      "expectedYears": 19
+    },
+    {
+      "number": 9,
+      "name": "Ashlesha",
+      "midpointDeg": 113.33333333333333,
+      "expectedLord": "MERCURY",
+      "expectedYears": 17
+    },
+    {
+      "number": 10,
+      "name": "Magha",
+      "midpointDeg": 126.66666666666667,
+      "expectedLord": "KETU",
+      "expectedYears": 7
+    },
+    {
+      "number": 11,
+      "name": "Purva Phalguni",
+      "midpointDeg": 140.0,
+      "expectedLord": "VENUS",
+      "expectedYears": 20
+    },
+    {
+      "number": 12,
+      "name": "Uttara Phalguni",
+      "midpointDeg": 153.33333333333334,
+      "expectedLord": "SUN",
+      "expectedYears": 6
+    },
+    {
+      "number": 13,
+      "name": "Hasta",
+      "midpointDeg": 166.66666666666666,
+      "expectedLord": "MOON",
+      "expectedYears": 10
+    },
+    {
+      "number": 14,
+      "name": "Chitra",
+      "midpointDeg": 180.0,
+      "expectedLord": "MARS",
+      "expectedYears": 7
+    },
+    {
+      "number": 15,
+      "name": "Swati",
+      "midpointDeg": 193.33333333333334,
+      "expectedLord": "RAHU",
+      "expectedYears": 18
+    },
+    {
+      "number": 16,
+      "name": "Vishakha",
+      "midpointDeg": 206.66666666666666,
+      "expectedLord": "JUPITER",
+      "expectedYears": 16
+    },
+    {
+      "number": 17,
+      "name": "Anuradha",
+      "midpointDeg": 220.0,
+      "expectedLord": "SATURN",
+      "expectedYears": 19
+    },
+    {
+      "number": 18,
+      "name": "Jyeshtha",
+      "midpointDeg": 233.33333333333334,
+      "expectedLord": "MERCURY",
+      "expectedYears": 17
+    },
+    {
+      "number": 19,
+      "name": "Mula",
+      "midpointDeg": 246.66666666666666,
+      "expectedLord": "KETU",
+      "expectedYears": 7
+    },
+    {
+      "number": 20,
+      "name": "Purva Ashadha",
+      "midpointDeg": 260.0,
+      "expectedLord": "VENUS",
+      "expectedYears": 20
+    },
+    {
+      "number": 21,
+      "name": "Uttara Ashadha",
+      "midpointDeg": 273.3333333333333,
+      "expectedLord": "SUN",
+      "expectedYears": 6
+    },
+    {
+      "number": 22,
+      "name": "Shravana",
+      "midpointDeg": 286.6666666666667,
+      "expectedLord": "MOON",
+      "expectedYears": 10
+    },
+    {
+      "number": 23,
+      "name": "Dhanishta",
+      "midpointDeg": 300.0,
+      "expectedLord": "MARS",
+      "expectedYears": 7
+    },
+    {
+      "number": 24,
+      "name": "Shatabhisha",
+      "midpointDeg": 313.3333333333333,
+      "expectedLord": "RAHU",
+      "expectedYears": 18
+    },
+    {
+      "number": 25,
+      "name": "Purva Bhadrapada",
+      "midpointDeg": 326.6666666666667,
+      "expectedLord": "JUPITER",
+      "expectedYears": 16
+    },
+    {
+      "number": 26,
+      "name": "Uttara Bhadrapada",
+      "midpointDeg": 340.0,
+      "expectedLord": "SATURN",
+      "expectedYears": 19
+    },
+    {
+      "number": 27,
+      "name": "Revati",
+      "midpointDeg": 353.3333333333333,
+      "expectedLord": "MERCURY",
+      "expectedYears": 17
+    }
+  ],
+  "profiles": [
+    {
+      "birthIsoUtc": "1990-01-15T06:00:00Z",
+      "moonSiderealDeg": 0.0,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 1,
+      "expectedNakshatraName": "Ashwini",
+      "expectedStartingLord": "KETU",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 0,
+      "remainingSeconds": 220903200,
+      "theoreticalFullStartSec": 632383200,
+      "firstMahadashaEndSec": 853286400,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "KETU",
+          "startSec": 632383200,
+          "endSec": 853286400,
+          "theoreticalFullStartSec": 632383200,
+          "theoreticalFullEndSec": 853286400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 853286400,
+          "endSec": 1484438400,
+          "theoreticalFullStartSec": 853286400,
+          "theoreticalFullEndSec": 1484438400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1484438400,
+          "endSec": 1673784000,
+          "theoreticalFullStartSec": 1484438400,
+          "theoreticalFullEndSec": 1673784000,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1673784000,
+          "endSec": 1989360000,
+          "theoreticalFullStartSec": 1673784000,
+          "theoreticalFullEndSec": 1989360000,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1989360000,
+          "endSec": 2210263200,
+          "theoreticalFullStartSec": 1989360000,
+          "theoreticalFullEndSec": 2210263200,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2210263200,
+          "endSec": 2778300000,
+          "theoreticalFullStartSec": 2210263200,
+          "theoreticalFullEndSec": 2778300000,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2778300000,
+          "endSec": 3283221600,
+          "theoreticalFullStartSec": 2778300000,
+          "theoreticalFullEndSec": 3283221600,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 3283221600,
+          "endSec": 3882816000,
+          "theoreticalFullStartSec": 3283221600,
+          "theoreticalFullEndSec": 3882816000,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3882816000,
+          "endSec": 4419295200,
+          "theoreticalFullStartSec": 3882816000,
+          "theoreticalFullEndSec": 4419295200,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "KETU",
+          "startSec": 632383200,
+          "endSec": 645269220,
+          "theoreticalFullStartSec": 632383200,
+          "theoreticalFullEndSec": 645269220,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 645269220,
+          "endSec": 682086420,
+          "theoreticalFullStartSec": 645269220,
+          "theoreticalFullEndSec": 682086420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 682086420,
+          "endSec": 693131580,
+          "theoreticalFullStartSec": 682086420,
+          "theoreticalFullEndSec": 693131580,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 693131580,
+          "endSec": 711540180,
+          "theoreticalFullStartSec": 693131580,
+          "theoreticalFullEndSec": 711540180,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 711540180,
+          "endSec": 724426200,
+          "theoreticalFullStartSec": 711540180,
+          "theoreticalFullEndSec": 724426200,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 724426200,
+          "endSec": 757561680,
+          "theoreticalFullStartSec": 724426200,
+          "theoreticalFullEndSec": 757561680,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 757561680,
+          "endSec": 787015440,
+          "theoreticalFullStartSec": 757561680,
+          "theoreticalFullEndSec": 787015440,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 787015440,
+          "endSec": 821991780,
+          "theoreticalFullStartSec": 787015440,
+          "theoreticalFullEndSec": 821991780,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 821991780,
+          "endSec": 853286400,
+          "theoreticalFullStartSec": 821991780,
+          "theoreticalFullEndSec": 853286400,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "KETU",
+          "startSec": 632383200,
+          "endSec": 633134885,
+          "theoreticalFullStartSec": 632383200,
+          "theoreticalFullEndSec": 633134885,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 633134885,
+          "endSec": 635282555,
+          "theoreticalFullStartSec": 633134885,
+          "theoreticalFullEndSec": 635282555,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 635282555,
+          "endSec": 635926856,
+          "theoreticalFullStartSec": 635282555,
+          "theoreticalFullEndSec": 635926856,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 635926856,
+          "endSec": 637000691,
+          "theoreticalFullStartSec": 635926856,
+          "theoreticalFullEndSec": 637000691,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 637000691,
+          "endSec": 637752376,
+          "theoreticalFullStartSec": 637000691,
+          "theoreticalFullEndSec": 637752376,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 637752376,
+          "endSec": 639685279,
+          "theoreticalFullStartSec": 637752376,
+          "theoreticalFullEndSec": 639685279,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 639685279,
+          "endSec": 641403415,
+          "theoreticalFullStartSec": 639685279,
+          "theoreticalFullEndSec": 641403415,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 641403415,
+          "endSec": 643443702,
+          "theoreticalFullStartSec": 641403415,
+          "theoreticalFullEndSec": 643443702,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 643443702,
+          "endSec": 645269220,
+          "theoreticalFullStartSec": 643443702,
+          "theoreticalFullEndSec": 645269220,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p01_ketu_exact_start",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1985-05-10T12:30:00Z",
+      "moonSiderealDeg": 6.666666666666667,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 1,
+      "expectedNakshatraName": "Ashwini",
+      "expectedStartingLord": "KETU",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 110451600,
+      "remainingSeconds": 110451600,
+      "theoreticalFullStartSec": 374124600,
+      "firstMahadashaEndSec": 595027800,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "KETU",
+          "startSec": 484576200,
+          "endSec": 595027800,
+          "theoreticalFullStartSec": 374124600,
+          "theoreticalFullEndSec": 595027800,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 595027800,
+          "endSec": 1226179800,
+          "theoreticalFullStartSec": 595027800,
+          "theoreticalFullEndSec": 1226179800,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1226179800,
+          "endSec": 1415525400,
+          "theoreticalFullStartSec": 1226179800,
+          "theoreticalFullEndSec": 1415525400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1415525400,
+          "endSec": 1731101400,
+          "theoreticalFullStartSec": 1415525400,
+          "theoreticalFullEndSec": 1731101400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1731101400,
+          "endSec": 1952004600,
+          "theoreticalFullStartSec": 1731101400,
+          "theoreticalFullEndSec": 1952004600,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1952004600,
+          "endSec": 2520041400,
+          "theoreticalFullStartSec": 1952004600,
+          "theoreticalFullEndSec": 2520041400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2520041400,
+          "endSec": 3024963000,
+          "theoreticalFullStartSec": 2520041400,
+          "theoreticalFullEndSec": 3024963000,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 3024963000,
+          "endSec": 3624557400,
+          "theoreticalFullStartSec": 3024963000,
+          "theoreticalFullEndSec": 3624557400,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3624557400,
+          "endSec": 4161036600,
+          "theoreticalFullStartSec": 3624557400,
+          "theoreticalFullEndSec": 4161036600,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 4161036600,
+          "endSec": 4271488200,
+          "theoreticalFullStartSec": 4161036600,
+          "theoreticalFullEndSec": 4381939800,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "RAHU",
+          "startSec": 484576200,
+          "endSec": 499303080,
+          "theoreticalFullStartSec": 466167600,
+          "theoreticalFullEndSec": 499303080,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 499303080,
+          "endSec": 528756840,
+          "theoreticalFullStartSec": 499303080,
+          "theoreticalFullEndSec": 528756840,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 528756840,
+          "endSec": 563733180,
+          "theoreticalFullStartSec": 528756840,
+          "theoreticalFullEndSec": 563733180,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 563733180,
+          "endSec": 595027800,
+          "theoreticalFullStartSec": 563733180,
+          "theoreticalFullEndSec": 595027800,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 484576200,
+          "endSec": 485496630,
+          "theoreticalFullStartSec": 480802437,
+          "theoreticalFullEndSec": 485496630,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 485496630,
+          "endSec": 487429533,
+          "theoreticalFullStartSec": 485496630,
+          "theoreticalFullEndSec": 487429533,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 487429533,
+          "endSec": 492952113,
+          "theoreticalFullStartSec": 487429533,
+          "theoreticalFullEndSec": 492952113,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 492952113,
+          "endSec": 494608887,
+          "theoreticalFullStartSec": 492952113,
+          "theoreticalFullEndSec": 494608887,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 494608887,
+          "endSec": 497370177,
+          "theoreticalFullStartSec": 494608887,
+          "theoreticalFullEndSec": 497370177,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 497370177,
+          "endSec": 499303080,
+          "theoreticalFullStartSec": 497370177,
+          "theoreticalFullEndSec": 499303080,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p02_ketu_mid_ashwini",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1992-08-21T03:15:00Z",
+      "moonSiderealDeg": 18.5,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 2,
+      "expectedNakshatraName": "Bharani",
+      "expectedStartingLord": "VENUS",
+      "expectedFullYears": 20,
+      "elapsedSeconds": 244571400,
+      "remainingSeconds": 386580600,
+      "theoreticalFullStartSec": 469795500,
+      "firstMahadashaEndSec": 1100947500,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "VENUS",
+          "startSec": 714366900,
+          "endSec": 1100947500,
+          "theoreticalFullStartSec": 469795500,
+          "theoreticalFullEndSec": 1100947500,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1100947500,
+          "endSec": 1290293100,
+          "theoreticalFullStartSec": 1100947500,
+          "theoreticalFullEndSec": 1290293100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1290293100,
+          "endSec": 1605869100,
+          "theoreticalFullStartSec": 1290293100,
+          "theoreticalFullEndSec": 1605869100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1605869100,
+          "endSec": 1826772300,
+          "theoreticalFullStartSec": 1605869100,
+          "theoreticalFullEndSec": 1826772300,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1826772300,
+          "endSec": 2394809100,
+          "theoreticalFullStartSec": 1826772300,
+          "theoreticalFullEndSec": 2394809100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2394809100,
+          "endSec": 2899730700,
+          "theoreticalFullStartSec": 2394809100,
+          "theoreticalFullEndSec": 2899730700,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2899730700,
+          "endSec": 3499325100,
+          "theoreticalFullStartSec": 2899730700,
+          "theoreticalFullEndSec": 3499325100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3499325100,
+          "endSec": 4035804300,
+          "theoreticalFullStartSec": 3499325100,
+          "theoreticalFullEndSec": 4035804300,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 4035804300,
+          "endSec": 4256707500,
+          "theoreticalFullStartSec": 4035804300,
+          "theoreticalFullEndSec": 4256707500,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4256707500,
+          "endSec": 4501278900,
+          "theoreticalFullStartSec": 4256707500,
+          "theoreticalFullEndSec": 4887859500,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "RAHU",
+          "startSec": 714366900,
+          "endSec": 790631100,
+          "theoreticalFullStartSec": 695958300,
+          "theoreticalFullEndSec": 790631100,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 790631100,
+          "endSec": 874784700,
+          "theoreticalFullStartSec": 790631100,
+          "theoreticalFullEndSec": 874784700,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 874784700,
+          "endSec": 974717100,
+          "theoreticalFullStartSec": 874784700,
+          "theoreticalFullEndSec": 974717100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 974717100,
+          "endSec": 1064130300,
+          "theoreticalFullStartSec": 974717100,
+          "theoreticalFullEndSec": 1064130300,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1064130300,
+          "endSec": 1100947500,
+          "theoreticalFullStartSec": 1064130300,
+          "theoreticalFullEndSec": 1100947500,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 714366900,
+          "endSec": 722782260,
+          "theoreticalFullStartSec": 710159220,
+          "theoreticalFullEndSec": 722782260,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 722782260,
+          "endSec": 737772120,
+          "theoreticalFullStartSec": 722782260,
+          "theoreticalFullEndSec": 737772120,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 737772120,
+          "endSec": 751184100,
+          "theoreticalFullStartSec": 737772120,
+          "theoreticalFullEndSec": 751184100,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 751184100,
+          "endSec": 756706680,
+          "theoreticalFullStartSec": 751184100,
+          "theoreticalFullEndSec": 756706680,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 756706680,
+          "endSec": 772485480,
+          "theoreticalFullStartSec": 756706680,
+          "theoreticalFullEndSec": 772485480,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 772485480,
+          "endSec": 777219120,
+          "theoreticalFullStartSec": 772485480,
+          "theoreticalFullEndSec": 777219120,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 777219120,
+          "endSec": 785108520,
+          "theoreticalFullStartSec": 777219120,
+          "theoreticalFullEndSec": 785108520,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 785108520,
+          "endSec": 790631100,
+          "theoreticalFullStartSec": 785108520,
+          "theoreticalFullEndSec": 790631100,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p03_venus_bharani",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1978-11-04T18:45:00Z",
+      "moonSiderealDeg": 31.25,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 3,
+      "expectedNakshatraName": "Krittika",
+      "expectedStartingLord": "SUN",
+      "expectedFullYears": 6,
+      "elapsedSeconds": 65087550,
+      "remainingSeconds": 124258050,
+      "theoreticalFullStartSec": 213965550,
+      "firstMahadashaEndSec": 403311150,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "SUN",
+          "startSec": 279053100,
+          "endSec": 403311150,
+          "theoreticalFullStartSec": 213965550,
+          "theoreticalFullEndSec": 403311150,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MOON",
+          "startSec": 403311150,
+          "endSec": 718887150,
+          "theoreticalFullStartSec": 403311150,
+          "theoreticalFullEndSec": 718887150,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 718887150,
+          "endSec": 939790350,
+          "theoreticalFullStartSec": 718887150,
+          "theoreticalFullEndSec": 939790350,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 939790350,
+          "endSec": 1507827150,
+          "theoreticalFullStartSec": 939790350,
+          "theoreticalFullEndSec": 1507827150,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1507827150,
+          "endSec": 2012748750,
+          "theoreticalFullStartSec": 1507827150,
+          "theoreticalFullEndSec": 2012748750,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2012748750,
+          "endSec": 2612343150,
+          "theoreticalFullStartSec": 2012748750,
+          "theoreticalFullEndSec": 2612343150,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 2612343150,
+          "endSec": 3148822350,
+          "theoreticalFullStartSec": 2612343150,
+          "theoreticalFullEndSec": 3148822350,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3148822350,
+          "endSec": 3369725550,
+          "theoreticalFullStartSec": 3148822350,
+          "theoreticalFullEndSec": 3369725550,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 3369725550,
+          "endSec": 4000877550,
+          "theoreticalFullStartSec": 3369725550,
+          "theoreticalFullEndSec": 4000877550,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4000877550,
+          "endSec": 4065965100,
+          "theoreticalFullStartSec": 4000877550,
+          "theoreticalFullEndSec": 4190223150,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 279053100,
+          "endSec": 303904710,
+          "theoreticalFullStartSec": 278658630,
+          "theoreticalFullEndSec": 303904710,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 303904710,
+          "endSec": 333884430,
+          "theoreticalFullStartSec": 303904710,
+          "theoreticalFullEndSec": 333884430,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 333884430,
+          "endSec": 360708390,
+          "theoreticalFullStartSec": 333884430,
+          "theoreticalFullEndSec": 360708390,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 360708390,
+          "endSec": 371753550,
+          "theoreticalFullStartSec": 360708390,
+          "theoreticalFullEndSec": 371753550,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 371753550,
+          "endSec": 403311150,
+          "theoreticalFullStartSec": 371753550,
+          "theoreticalFullEndSec": 403311150,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 279053100,
+          "endSec": 282024774,
+          "theoreticalFullStartSec": 278658630,
+          "theoreticalFullEndSec": 282024774,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 282024774,
+          "endSec": 286022070,
+          "theoreticalFullStartSec": 282024774,
+          "theoreticalFullEndSec": 286022070,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 286022070,
+          "endSec": 289598598,
+          "theoreticalFullStartSec": 286022070,
+          "theoreticalFullEndSec": 289598598,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 289598598,
+          "endSec": 291071286,
+          "theoreticalFullStartSec": 289598598,
+          "theoreticalFullEndSec": 291071286,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 291071286,
+          "endSec": 295278966,
+          "theoreticalFullStartSec": 291071286,
+          "theoreticalFullEndSec": 295278966,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 295278966,
+          "endSec": 296541270,
+          "theoreticalFullStartSec": 295278966,
+          "theoreticalFullEndSec": 296541270,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 296541270,
+          "endSec": 298645110,
+          "theoreticalFullStartSec": 296541270,
+          "theoreticalFullEndSec": 298645110,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 298645110,
+          "endSec": 300117798,
+          "theoreticalFullStartSec": 298645110,
+          "theoreticalFullEndSec": 300117798,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 300117798,
+          "endSec": 303904710,
+          "theoreticalFullStartSec": 300117798,
+          "theoreticalFullEndSec": 303904710,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p04_sun_krittika",
+      "displayTimeZoneId": "America/New_York"
+    },
+    {
+      "birthIsoUtc": "2000-02-29T00:00:00Z",
+      "moonSiderealDeg": 45.75,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 4,
+      "expectedNakshatraName": "Rohini",
+      "expectedStartingLord": "MOON",
+      "expectedFullYears": 10,
+      "elapsedSeconds": 136092150,
+      "remainingSeconds": 179483850,
+      "theoreticalFullStartSec": 815690250,
+      "firstMahadashaEndSec": 1131266250,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MOON",
+          "startSec": 951782400,
+          "endSec": 1131266250,
+          "theoreticalFullStartSec": 815690250,
+          "theoreticalFullEndSec": 1131266250,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1131266250,
+          "endSec": 1352169450,
+          "theoreticalFullStartSec": 1131266250,
+          "theoreticalFullEndSec": 1352169450,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1352169450,
+          "endSec": 1920206250,
+          "theoreticalFullStartSec": 1352169450,
+          "theoreticalFullEndSec": 1920206250,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1920206250,
+          "endSec": 2425127850,
+          "theoreticalFullStartSec": 1920206250,
+          "theoreticalFullEndSec": 2425127850,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2425127850,
+          "endSec": 3024722250,
+          "theoreticalFullStartSec": 2425127850,
+          "theoreticalFullEndSec": 3024722250,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3024722250,
+          "endSec": 3561201450,
+          "theoreticalFullStartSec": 3024722250,
+          "theoreticalFullEndSec": 3561201450,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3561201450,
+          "endSec": 3782104650,
+          "theoreticalFullStartSec": 3561201450,
+          "theoreticalFullEndSec": 3782104650,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 3782104650,
+          "endSec": 4413256650,
+          "theoreticalFullStartSec": 3782104650,
+          "theoreticalFullEndSec": 4413256650,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4413256650,
+          "endSec": 4602602250,
+          "theoreticalFullStartSec": 4413256650,
+          "theoreticalFullEndSec": 4602602250,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 4602602250,
+          "endSec": 4738694400,
+          "theoreticalFullStartSec": 4602602250,
+          "theoreticalFullEndSec": 4918178250,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 951782400,
+          "endSec": 999776250,
+          "theoreticalFullStartSec": 949810050,
+          "theoreticalFullEndSec": 999776250,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 999776250,
+          "endSec": 1044482850,
+          "theoreticalFullStartSec": 999776250,
+          "theoreticalFullEndSec": 1044482850,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1044482850,
+          "endSec": 1062891450,
+          "theoreticalFullStartSec": 1044482850,
+          "theoreticalFullEndSec": 1062891450,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1062891450,
+          "endSec": 1115487450,
+          "theoreticalFullStartSec": 1062891450,
+          "theoreticalFullEndSec": 1115487450,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1115487450,
+          "endSec": 1131266250,
+          "theoreticalFullStartSec": 1115487450,
+          "theoreticalFullEndSec": 1131266250,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 951782400,
+          "endSec": 957721365,
+          "theoreticalFullStartSec": 949810050,
+          "theoreticalFullEndSec": 957721365,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 957721365,
+          "endSec": 964799910,
+          "theoreticalFullStartSec": 957721365,
+          "theoreticalFullEndSec": 964799910,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 964799910,
+          "endSec": 967714605,
+          "theoreticalFullStartSec": 964799910,
+          "theoreticalFullEndSec": 967714605,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 967714605,
+          "endSec": 976042305,
+          "theoreticalFullStartSec": 967714605,
+          "theoreticalFullEndSec": 976042305,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 976042305,
+          "endSec": 978540615,
+          "theoreticalFullStartSec": 976042305,
+          "theoreticalFullEndSec": 978540615,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 978540615,
+          "endSec": 982704465,
+          "theoreticalFullStartSec": 978540615,
+          "theoreticalFullEndSec": 982704465,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 982704465,
+          "endSec": 985619160,
+          "theoreticalFullStartSec": 982704465,
+          "theoreticalFullEndSec": 985619160,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 985619160,
+          "endSec": 993114090,
+          "theoreticalFullStartSec": 985619160,
+          "theoreticalFullEndSec": 993114090,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 993114090,
+          "endSec": 999776250,
+          "theoreticalFullStartSec": 993114090,
+          "theoreticalFullEndSec": 999776250,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p05_moon_rohini",
+      "displayTimeZoneId": "UTC"
+    },
+    {
+      "birthIsoUtc": "2024-02-29T23:59:00Z",
+      "moonSiderealDeg": 58.125,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 5,
+      "expectedNakshatraName": "Mrigashira",
+      "expectedStartingLord": "MARS",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 79387088,
+      "remainingSeconds": 141516112,
+      "theoreticalFullStartSec": 1629864052,
+      "firstMahadashaEndSec": 1850767252,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MARS",
+          "startSec": 1709251140,
+          "endSec": 1850767252,
+          "theoreticalFullStartSec": 1629864052,
+          "theoreticalFullEndSec": 1850767252,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1850767252,
+          "endSec": 2418804052,
+          "theoreticalFullStartSec": 1850767252,
+          "theoreticalFullEndSec": 2418804052,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2418804052,
+          "endSec": 2923725652,
+          "theoreticalFullStartSec": 2418804052,
+          "theoreticalFullEndSec": 2923725652,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2923725652,
+          "endSec": 3523320052,
+          "theoreticalFullStartSec": 2923725652,
+          "theoreticalFullEndSec": 3523320052,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3523320052,
+          "endSec": 4059799252,
+          "theoreticalFullStartSec": 3523320052,
+          "theoreticalFullEndSec": 4059799252,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 4059799252,
+          "endSec": 4280702452,
+          "theoreticalFullStartSec": 4059799252,
+          "theoreticalFullEndSec": 4280702452,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4280702452,
+          "endSec": 4911854452,
+          "theoreticalFullStartSec": 4280702452,
+          "theoreticalFullEndSec": 4911854452,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4911854452,
+          "endSec": 5101200052,
+          "theoreticalFullStartSec": 4911854452,
+          "theoreticalFullEndSec": 5101200052,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 5101200052,
+          "endSec": 5416776052,
+          "theoreticalFullStartSec": 5101200052,
+          "theoreticalFullEndSec": 5416776052,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 5416776052,
+          "endSec": 5496163140,
+          "theoreticalFullStartSec": 5416776052,
+          "theoreticalFullEndSec": 5637679252,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 1709251140,
+          "endSec": 1740315652,
+          "theoreticalFullStartSec": 1705339312,
+          "theoreticalFullEndSec": 1740315652,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1740315652,
+          "endSec": 1771610272,
+          "theoreticalFullStartSec": 1740315652,
+          "theoreticalFullEndSec": 1771610272,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1771610272,
+          "endSec": 1784496292,
+          "theoreticalFullStartSec": 1771610272,
+          "theoreticalFullEndSec": 1784496292,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1784496292,
+          "endSec": 1821313492,
+          "theoreticalFullStartSec": 1784496292,
+          "theoreticalFullEndSec": 1821313492,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1821313492,
+          "endSec": 1832358652,
+          "theoreticalFullStartSec": 1821313492,
+          "theoreticalFullEndSec": 1832358652,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1832358652,
+          "endSec": 1850767252,
+          "theoreticalFullStartSec": 1832358652,
+          "theoreticalFullEndSec": 1850767252,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 1709251140,
+          "endSec": 1710877233,
+          "theoreticalFullStartSec": 1705339312,
+          "theoreticalFullEndSec": 1710877233,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1710877233,
+          "endSec": 1715832215,
+          "theoreticalFullStartSec": 1710877233,
+          "theoreticalFullEndSec": 1715832215,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1715832215,
+          "endSec": 1717872502,
+          "theoreticalFullStartSec": 1715832215,
+          "theoreticalFullEndSec": 1717872502,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1717872502,
+          "endSec": 1723701892,
+          "theoreticalFullStartSec": 1717872502,
+          "theoreticalFullEndSec": 1723701892,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1723701892,
+          "endSec": 1725450709,
+          "theoreticalFullStartSec": 1723701892,
+          "theoreticalFullEndSec": 1725450709,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1725450709,
+          "endSec": 1728365404,
+          "theoreticalFullStartSec": 1725450709,
+          "theoreticalFullEndSec": 1728365404,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1728365404,
+          "endSec": 1730405691,
+          "theoreticalFullStartSec": 1728365404,
+          "theoreticalFullEndSec": 1730405691,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1730405691,
+          "endSec": 1735652142,
+          "theoreticalFullStartSec": 1730405691,
+          "theoreticalFullEndSec": 1735652142,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1735652142,
+          "endSec": 1740315652,
+          "theoreticalFullStartSec": 1735652142,
+          "theoreticalFullEndSec": 1740315652,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p06_mars_mrigashira",
+      "displayTimeZoneId": "Europe/London"
+    },
+    {
+      "birthIsoUtc": "1969-07-20T20:17:00Z",
+      "moonSiderealDeg": 73.33333333333333,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 6,
+      "expectedNakshatraName": "Ardra",
+      "expectedStartingLord": "RAHU",
+      "expectedFullYears": 18,
+      "elapsedSeconds": 284018400,
+      "remainingSeconds": 284018400,
+      "theoreticalFullStartSec": -298201380,
+      "firstMahadashaEndSec": 269835420,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "RAHU",
+          "startSec": -14182980,
+          "endSec": 269835420,
+          "theoreticalFullStartSec": -298201380,
+          "theoreticalFullEndSec": 269835420,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 269835420,
+          "endSec": 774757020,
+          "theoreticalFullStartSec": 269835420,
+          "theoreticalFullEndSec": 774757020,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 774757020,
+          "endSec": 1374351420,
+          "theoreticalFullStartSec": 774757020,
+          "theoreticalFullEndSec": 1374351420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1374351420,
+          "endSec": 1910830620,
+          "theoreticalFullStartSec": 1374351420,
+          "theoreticalFullEndSec": 1910830620,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1910830620,
+          "endSec": 2131733820,
+          "theoreticalFullStartSec": 1910830620,
+          "theoreticalFullEndSec": 2131733820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2131733820,
+          "endSec": 2762885820,
+          "theoreticalFullStartSec": 2131733820,
+          "theoreticalFullEndSec": 2762885820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2762885820,
+          "endSec": 2952231420,
+          "theoreticalFullStartSec": 2762885820,
+          "theoreticalFullEndSec": 2952231420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2952231420,
+          "endSec": 3267807420,
+          "theoreticalFullStartSec": 2952231420,
+          "theoreticalFullEndSec": 3267807420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3267807420,
+          "endSec": 3488710620,
+          "theoreticalFullStartSec": 3267807420,
+          "theoreticalFullEndSec": 3488710620,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 3488710620,
+          "endSec": 3772729020,
+          "theoreticalFullStartSec": 3488710620,
+          "theoreticalFullEndSec": 4056747420,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": -14182980,
+          "endSec": 33153420,
+          "theoreticalFullStartSec": -47318460,
+          "theoreticalFullEndSec": 33153420,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 33153420,
+          "endSec": 66288900,
+          "theoreticalFullStartSec": 33153420,
+          "theoreticalFullEndSec": 66288900,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 66288900,
+          "endSec": 160961700,
+          "theoreticalFullStartSec": 66288900,
+          "theoreticalFullEndSec": 160961700,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 160961700,
+          "endSec": 189363540,
+          "theoreticalFullStartSec": 160961700,
+          "theoreticalFullEndSec": 189363540,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 189363540,
+          "endSec": 236699940,
+          "theoreticalFullStartSec": 189363540,
+          "theoreticalFullEndSec": 236699940,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 236699940,
+          "endSec": 269835420,
+          "theoreticalFullStartSec": 236699940,
+          "theoreticalFullEndSec": 269835420,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "SUN",
+          "startSec": -14182980,
+          "endSec": -13788510,
+          "theoreticalFullStartSec": -17812104,
+          "theoreticalFullEndSec": -13788510,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MOON",
+          "startSec": -13788510,
+          "endSec": -7082520,
+          "theoreticalFullStartSec": -13788510,
+          "theoreticalFullEndSec": -7082520,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": -7082520,
+          "endSec": -2388327,
+          "theoreticalFullStartSec": -7082520,
+          "theoreticalFullEndSec": -2388327,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": -2388327,
+          "endSec": 9682455,
+          "theoreticalFullStartSec": -2388327,
+          "theoreticalFullEndSec": 9682455,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 9682455,
+          "endSec": 20412039,
+          "theoreticalFullStartSec": 9682455,
+          "theoreticalFullEndSec": 20412039,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 20412039,
+          "endSec": 33153420,
+          "theoreticalFullStartSec": 20412039,
+          "theoreticalFullEndSec": 33153420,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p07_rahu_ardra",
+      "displayTimeZoneId": "America/New_York"
+    },
+    {
+      "birthIsoUtc": "1995-03-14T09:20:00Z",
+      "moonSiderealDeg": 86.0,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 7,
+      "expectedNakshatraName": "Punarvasu",
+      "expectedStartingLord": "JUPITER",
+      "expectedFullYears": 16,
+      "elapsedSeconds": 227214720,
+      "remainingSeconds": 277706880,
+      "theoreticalFullStartSec": 567958080,
+      "firstMahadashaEndSec": 1072879680,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 795172800,
+          "endSec": 1072879680,
+          "theoreticalFullStartSec": 567958080,
+          "theoreticalFullEndSec": 1072879680,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1072879680,
+          "endSec": 1672474080,
+          "theoreticalFullStartSec": 1072879680,
+          "theoreticalFullEndSec": 1672474080,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1672474080,
+          "endSec": 2208953280,
+          "theoreticalFullStartSec": 1672474080,
+          "theoreticalFullEndSec": 2208953280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 2208953280,
+          "endSec": 2429856480,
+          "theoreticalFullStartSec": 2208953280,
+          "theoreticalFullEndSec": 2429856480,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2429856480,
+          "endSec": 3061008480,
+          "theoreticalFullStartSec": 2429856480,
+          "theoreticalFullEndSec": 3061008480,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 3061008480,
+          "endSec": 3250354080,
+          "theoreticalFullStartSec": 3061008480,
+          "theoreticalFullEndSec": 3250354080,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 3250354080,
+          "endSec": 3565930080,
+          "theoreticalFullStartSec": 3250354080,
+          "theoreticalFullEndSec": 3565930080,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3565930080,
+          "endSec": 3786833280,
+          "theoreticalFullStartSec": 3565930080,
+          "theoreticalFullEndSec": 3786833280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 3786833280,
+          "endSec": 4354870080,
+          "theoreticalFullStartSec": 3786833280,
+          "theoreticalFullEndSec": 4354870080,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 4354870080,
+          "endSec": 4582084800,
+          "theoreticalFullStartSec": 4354870080,
+          "theoreticalFullEndSec": 4859791680,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "KETU",
+          "startSec": 795172800,
+          "endSec": 816211200,
+          "theoreticalFullStartSec": 786757440,
+          "theoreticalFullEndSec": 816211200,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 816211200,
+          "endSec": 900364800,
+          "theoreticalFullStartSec": 816211200,
+          "theoreticalFullEndSec": 900364800,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 900364800,
+          "endSec": 925610880,
+          "theoreticalFullStartSec": 900364800,
+          "theoreticalFullEndSec": 925610880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 925610880,
+          "endSec": 967687680,
+          "theoreticalFullStartSec": 925610880,
+          "theoreticalFullEndSec": 967687680,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 967687680,
+          "endSec": 997141440,
+          "theoreticalFullStartSec": 967687680,
+          "theoreticalFullEndSec": 997141440,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 997141440,
+          "endSec": 1072879680,
+          "theoreticalFullStartSec": 997141440,
+          "theoreticalFullEndSec": 1072879680,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "MOON",
+          "startSec": 795172800,
+          "endSec": 797311704,
+          "theoreticalFullStartSec": 794857224,
+          "theoreticalFullEndSec": 797311704,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 797311704,
+          "endSec": 799029840,
+          "theoreticalFullStartSec": 797311704,
+          "theoreticalFullEndSec": 799029840,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 799029840,
+          "endSec": 803447904,
+          "theoreticalFullStartSec": 799029840,
+          "theoreticalFullEndSec": 803447904,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 803447904,
+          "endSec": 807375072,
+          "theoreticalFullStartSec": 803447904,
+          "theoreticalFullEndSec": 807375072,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 807375072,
+          "endSec": 812038584,
+          "theoreticalFullStartSec": 807375072,
+          "theoreticalFullEndSec": 812038584,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 812038584,
+          "endSec": 816211200,
+          "theoreticalFullStartSec": 812038584,
+          "theoreticalFullEndSec": 816211200,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p08_jupiter_punarvasu",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1988-12-31T23:30:00Z",
+      "moonSiderealDeg": 100.4,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 8,
+      "expectedNakshatraName": "Pushya",
+      "expectedStartingLord": "SATURN",
+      "expectedFullYears": 19,
+      "elapsedSeconds": 317785032,
+      "remainingSeconds": 281809368,
+      "theoreticalFullStartSec": 281829168,
+      "firstMahadashaEndSec": 881423568,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 599614200,
+          "endSec": 881423568,
+          "theoreticalFullStartSec": 281829168,
+          "theoreticalFullEndSec": 881423568,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 881423568,
+          "endSec": 1417902768,
+          "theoreticalFullStartSec": 881423568,
+          "theoreticalFullEndSec": 1417902768,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1417902768,
+          "endSec": 1638805968,
+          "theoreticalFullStartSec": 1417902768,
+          "theoreticalFullEndSec": 1638805968,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1638805968,
+          "endSec": 2269957968,
+          "theoreticalFullStartSec": 1638805968,
+          "theoreticalFullEndSec": 2269957968,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2269957968,
+          "endSec": 2459303568,
+          "theoreticalFullStartSec": 2269957968,
+          "theoreticalFullEndSec": 2459303568,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2459303568,
+          "endSec": 2774879568,
+          "theoreticalFullStartSec": 2459303568,
+          "theoreticalFullEndSec": 2774879568,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 2774879568,
+          "endSec": 2995782768,
+          "theoreticalFullStartSec": 2774879568,
+          "theoreticalFullEndSec": 2995782768,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2995782768,
+          "endSec": 3563819568,
+          "theoreticalFullStartSec": 2995782768,
+          "theoreticalFullEndSec": 3563819568,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 3563819568,
+          "endSec": 4068741168,
+          "theoreticalFullStartSec": 3563819568,
+          "theoreticalFullEndSec": 4068741168,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4068741168,
+          "endSec": 4386526200,
+          "theoreticalFullStartSec": 4068741168,
+          "theoreticalFullEndSec": 4668335568,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "SUN",
+          "startSec": 599614200,
+          "endSec": 626595948,
+          "theoreticalFullStartSec": 596616228,
+          "theoreticalFullEndSec": 626595948,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MOON",
+          "startSec": 626595948,
+          "endSec": 676562148,
+          "theoreticalFullStartSec": 626595948,
+          "theoreticalFullEndSec": 676562148,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 676562148,
+          "endSec": 711538488,
+          "theoreticalFullStartSec": 676562148,
+          "theoreticalFullEndSec": 711538488,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 711538488,
+          "endSec": 801477648,
+          "theoreticalFullStartSec": 711538488,
+          "theoreticalFullEndSec": 801477648,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 801477648,
+          "endSec": 881423568,
+          "theoreticalFullStartSec": 801477648,
+          "theoreticalFullEndSec": 881423568,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "MOON",
+          "startSec": 599614200,
+          "endSec": 600613524,
+          "theoreticalFullStartSec": 598115214,
+          "theoreticalFullEndSec": 600613524,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 600613524,
+          "endSec": 602362341,
+          "theoreticalFullStartSec": 600613524,
+          "theoreticalFullEndSec": 602362341,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 602362341,
+          "endSec": 606859299,
+          "theoreticalFullStartSec": 602362341,
+          "theoreticalFullEndSec": 606859299,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 606859299,
+          "endSec": 610856595,
+          "theoreticalFullStartSec": 606859299,
+          "theoreticalFullEndSec": 610856595,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 610856595,
+          "endSec": 615603384,
+          "theoreticalFullStartSec": 610856595,
+          "theoreticalFullEndSec": 615603384,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 615603384,
+          "endSec": 619850511,
+          "theoreticalFullStartSec": 615603384,
+          "theoreticalFullEndSec": 619850511,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 619850511,
+          "endSec": 621599328,
+          "theoreticalFullStartSec": 619850511,
+          "theoreticalFullEndSec": 621599328,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 621599328,
+          "endSec": 626595948,
+          "theoreticalFullStartSec": 621599328,
+          "theoreticalFullEndSec": 626595948,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p09_saturn_pushya",
+      "displayTimeZoneId": "Australia/Sydney"
+    },
+    {
+      "birthIsoUtc": "2005-06-07T04:10:00Z",
+      "moonSiderealDeg": 112.9,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 9,
+      "expectedNakshatraName": "Ashlesha",
+      "expectedStartingLord": "MERCURY",
+      "expectedFullYears": 17,
+      "elapsedSeconds": 250804026,
+      "remainingSeconds": 285675174,
+      "theoreticalFullStartSec": 867313374,
+      "firstMahadashaEndSec": 1403792574,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 1118117400,
+          "endSec": 1403792574,
+          "theoreticalFullStartSec": 867313374,
+          "theoreticalFullEndSec": 1403792574,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1403792574,
+          "endSec": 1624695774,
+          "theoreticalFullStartSec": 1403792574,
+          "theoreticalFullEndSec": 1624695774,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1624695774,
+          "endSec": 2255847774,
+          "theoreticalFullStartSec": 1624695774,
+          "theoreticalFullEndSec": 2255847774,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2255847774,
+          "endSec": 2445193374,
+          "theoreticalFullStartSec": 2255847774,
+          "theoreticalFullEndSec": 2445193374,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2445193374,
+          "endSec": 2760769374,
+          "theoreticalFullStartSec": 2445193374,
+          "theoreticalFullEndSec": 2760769374,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 2760769374,
+          "endSec": 2981672574,
+          "theoreticalFullStartSec": 2760769374,
+          "theoreticalFullEndSec": 2981672574,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2981672574,
+          "endSec": 3549709374,
+          "theoreticalFullStartSec": 2981672574,
+          "theoreticalFullEndSec": 3549709374,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 3549709374,
+          "endSec": 4054630974,
+          "theoreticalFullStartSec": 3549709374,
+          "theoreticalFullEndSec": 4054630974,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4054630974,
+          "endSec": 4654225374,
+          "theoreticalFullStartSec": 4054630974,
+          "theoreticalFullEndSec": 4654225374,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 4654225374,
+          "endSec": 4905029400,
+          "theoreticalFullStartSec": 4654225374,
+          "theoreticalFullEndSec": 5190704574,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "MOON",
+          "startSec": 1118117400,
+          "endSec": 1135552974,
+          "theoreticalFullStartSec": 1090846374,
+          "theoreticalFullEndSec": 1135552974,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1135552974,
+          "endSec": 1166847594,
+          "theoreticalFullStartSec": 1135552974,
+          "theoreticalFullEndSec": 1166847594,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1166847594,
+          "endSec": 1247319474,
+          "theoreticalFullStartSec": 1166847594,
+          "theoreticalFullEndSec": 1247319474,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1247319474,
+          "endSec": 1318850034,
+          "theoreticalFullStartSec": 1247319474,
+          "theoreticalFullEndSec": 1318850034,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1318850034,
+          "endSec": 1403792574,
+          "theoreticalFullStartSec": 1318850034,
+          "theoreticalFullEndSec": 1403792574,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 1118117400,
+          "endSec": 1123258659,
+          "theoreticalFullStartSec": 1116925224,
+          "theoreticalFullEndSec": 1123258659,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1123258659,
+          "endSec": 1125866544,
+          "theoreticalFullStartSec": 1123258659,
+          "theoreticalFullEndSec": 1125866544,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1125866544,
+          "endSec": 1133317644,
+          "theoreticalFullStartSec": 1125866544,
+          "theoreticalFullEndSec": 1133317644,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1133317644,
+          "endSec": 1135552974,
+          "theoreticalFullStartSec": 1133317644,
+          "theoreticalFullEndSec": 1135552974,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p10_mercury_ashlesha",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1974-09-09T11:11:00Z",
+      "moonSiderealDeg": 125.0,
+      "yearConvention": "SAVANA_360",
+      "expectedNakshatraNumber": 10,
+      "expectedNakshatraName": "Magha",
+      "expectedStartingLord": "KETU",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 81648000,
+      "remainingSeconds": 136080000,
+      "theoreticalFullStartSec": 66309060,
+      "firstMahadashaEndSec": 284037060,
+      "expectedTotalTimelineSeconds": 3732480000,
+      "mahadashas": [
+        {
+          "lord": "KETU",
+          "startSec": 147957060,
+          "endSec": 284037060,
+          "theoreticalFullStartSec": 66309060,
+          "theoreticalFullEndSec": 284037060,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 284037060,
+          "endSec": 906117060,
+          "theoreticalFullStartSec": 284037060,
+          "theoreticalFullEndSec": 906117060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 906117060,
+          "endSec": 1092741060,
+          "theoreticalFullStartSec": 906117060,
+          "theoreticalFullEndSec": 1092741060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1092741060,
+          "endSec": 1403781060,
+          "theoreticalFullStartSec": 1092741060,
+          "theoreticalFullEndSec": 1403781060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1403781060,
+          "endSec": 1621509060,
+          "theoreticalFullStartSec": 1403781060,
+          "theoreticalFullEndSec": 1621509060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1621509060,
+          "endSec": 2181381060,
+          "theoreticalFullStartSec": 1621509060,
+          "theoreticalFullEndSec": 2181381060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2181381060,
+          "endSec": 2679045060,
+          "theoreticalFullStartSec": 2181381060,
+          "theoreticalFullEndSec": 2679045060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2679045060,
+          "endSec": 3270021060,
+          "theoreticalFullStartSec": 2679045060,
+          "theoreticalFullEndSec": 3270021060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3270021060,
+          "endSec": 3798789060,
+          "theoreticalFullStartSec": 3270021060,
+          "theoreticalFullEndSec": 3798789060,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3798789060,
+          "endSec": 3880437060,
+          "theoreticalFullStartSec": 3798789060,
+          "theoreticalFullEndSec": 4016517060,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "MARS",
+          "startSec": 147957060,
+          "endSec": 157029060,
+          "theoreticalFullStartSec": 144328260,
+          "theoreticalFullEndSec": 157029060,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 157029060,
+          "endSec": 189688260,
+          "theoreticalFullStartSec": 157029060,
+          "theoreticalFullEndSec": 189688260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 189688260,
+          "endSec": 218718660,
+          "theoreticalFullStartSec": 189688260,
+          "theoreticalFullEndSec": 218718660,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 218718660,
+          "endSec": 253192260,
+          "theoreticalFullStartSec": 218718660,
+          "theoreticalFullEndSec": 253192260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 253192260,
+          "endSec": 284037060,
+          "theoreticalFullStartSec": 253192260,
+          "theoreticalFullEndSec": 284037060,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 147957060,
+          "endSec": 148667700,
+          "theoreticalFullStartSec": 146974260,
+          "theoreticalFullEndSec": 148667700,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 148667700,
+          "endSec": 150678660,
+          "theoreticalFullStartSec": 148667700,
+          "theoreticalFullEndSec": 150678660,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 150678660,
+          "endSec": 152477940,
+          "theoreticalFullStartSec": 150678660,
+          "theoreticalFullEndSec": 152477940,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 152477940,
+          "endSec": 153218820,
+          "theoreticalFullStartSec": 152477940,
+          "theoreticalFullEndSec": 153218820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 153218820,
+          "endSec": 155335620,
+          "theoreticalFullStartSec": 153218820,
+          "theoreticalFullEndSec": 155335620,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 155335620,
+          "endSec": 155970660,
+          "theoreticalFullStartSec": 155335620,
+          "theoreticalFullEndSec": 155970660,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 155970660,
+          "endSec": 157029060,
+          "theoreticalFullStartSec": 155970660,
+          "theoreticalFullEndSec": 157029060,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p11_ketu_magha",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1999-12-31T18:29:59Z",
+      "moonSiderealDeg": 141.75,
+      "yearConvention": "SAVANA_360",
+      "expectedNakshatraNumber": 11,
+      "expectedNakshatraName": "Purva Phalguni",
+      "expectedStartingLord": "VENUS",
+      "expectedFullYears": 20,
+      "elapsedSeconds": 392688000,
+      "remainingSeconds": 229392000,
+      "theoreticalFullStartSec": 553976999,
+      "firstMahadashaEndSec": 1176056999,
+      "expectedTotalTimelineSeconds": 3732480000,
+      "mahadashas": [
+        {
+          "lord": "VENUS",
+          "startSec": 946664999,
+          "endSec": 1176056999,
+          "theoreticalFullStartSec": 553976999,
+          "theoreticalFullEndSec": 1176056999,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1176056999,
+          "endSec": 1362680999,
+          "theoreticalFullStartSec": 1176056999,
+          "theoreticalFullEndSec": 1362680999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1362680999,
+          "endSec": 1673720999,
+          "theoreticalFullStartSec": 1362680999,
+          "theoreticalFullEndSec": 1673720999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1673720999,
+          "endSec": 1891448999,
+          "theoreticalFullStartSec": 1673720999,
+          "theoreticalFullEndSec": 1891448999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1891448999,
+          "endSec": 2451320999,
+          "theoreticalFullStartSec": 1891448999,
+          "theoreticalFullEndSec": 2451320999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2451320999,
+          "endSec": 2948984999,
+          "theoreticalFullStartSec": 2451320999,
+          "theoreticalFullEndSec": 2948984999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2948984999,
+          "endSec": 3539960999,
+          "theoreticalFullStartSec": 2948984999,
+          "theoreticalFullEndSec": 3539960999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3539960999,
+          "endSec": 4068728999,
+          "theoreticalFullStartSec": 3539960999,
+          "theoreticalFullEndSec": 4068728999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 4068728999,
+          "endSec": 4286456999,
+          "theoreticalFullStartSec": 4068728999,
+          "theoreticalFullEndSec": 4286456999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4286456999,
+          "endSec": 4679144999,
+          "theoreticalFullStartSec": 4286456999,
+          "theoreticalFullEndSec": 4908536999,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 946664999,
+          "endSec": 953144999,
+          "theoreticalFullStartSec": 870200999,
+          "theoreticalFullEndSec": 953144999,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 953144999,
+          "endSec": 1051640999,
+          "theoreticalFullStartSec": 953144999,
+          "theoreticalFullEndSec": 1051640999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1051640999,
+          "endSec": 1139768999,
+          "theoreticalFullStartSec": 1051640999,
+          "theoreticalFullEndSec": 1139768999,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1139768999,
+          "endSec": 1176056999,
+          "theoreticalFullStartSec": 1139768999,
+          "theoreticalFullEndSec": 1176056999,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "RAHU",
+          "startSec": 946664999,
+          "endSec": 953144999,
+          "theoreticalFullStartSec": 940703399,
+          "theoreticalFullEndSec": 953144999,
+          "isPartialBirthPeriod": true
+        }
+      ],
+      "id": "p12_venus_pphalguni",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1950-01-26T04:30:00Z",
+      "moonSiderealDeg": 152.5,
+      "yearConvention": "MEAN_TROPICAL_365_2422",
+      "expectedNakshatraNumber": 12,
+      "expectedNakshatraName": "Uttara Phalguni",
+      "expectedStartingLord": "SUN",
+      "expectedFullYears": 6,
+      "elapsedSeconds": 82836931,
+      "remainingSeconds": 106504625,
+      "theoreticalFullStartSec": -711812731,
+      "firstMahadashaEndSec": -522471175,
+      "expectedTotalTimelineSeconds": 3786831120,
+      "mahadashas": [
+        {
+          "lord": "SUN",
+          "startSec": -628975800,
+          "endSec": -522471175,
+          "theoreticalFullStartSec": -711812731,
+          "theoreticalFullEndSec": -522471175,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MOON",
+          "startSec": -522471175,
+          "endSec": -206901915,
+          "theoreticalFullStartSec": -522471175,
+          "theoreticalFullEndSec": -206901915,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": -206901915,
+          "endSec": 13996567,
+          "theoreticalFullStartSec": -206901915,
+          "theoreticalFullEndSec": 13996567,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 13996567,
+          "endSec": 582021235,
+          "theoreticalFullStartSec": 13996567,
+          "theoreticalFullEndSec": 582021235,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 582021235,
+          "endSec": 1086932051,
+          "theoreticalFullStartSec": 582021235,
+          "theoreticalFullEndSec": 1086932051,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1086932051,
+          "endSec": 1686513645,
+          "theoreticalFullStartSec": 1086932051,
+          "theoreticalFullEndSec": 1686513645,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1686513645,
+          "endSec": 2222981387,
+          "theoreticalFullStartSec": 1686513645,
+          "theoreticalFullEndSec": 2222981387,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 2222981387,
+          "endSec": 2443879869,
+          "theoreticalFullStartSec": 2222981387,
+          "theoreticalFullEndSec": 2443879869,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2443879869,
+          "endSec": 3075018389,
+          "theoreticalFullStartSec": 2443879869,
+          "theoreticalFullEndSec": 3075018389,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 3075018389,
+          "endSec": 3157855320,
+          "theoreticalFullStartSec": 3075018389,
+          "theoreticalFullEndSec": 3264359945,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": -628975800,
+          "endSec": -621875492,
+          "theoreticalFullStartSec": -647121033,
+          "theoreticalFullEndSec": -621875492,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": -621875492,
+          "endSec": -591896412,
+          "theoreticalFullStartSec": -621875492,
+          "theoreticalFullEndSec": -591896412,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": -591896412,
+          "endSec": -565073025,
+          "theoreticalFullStartSec": -591896412,
+          "theoreticalFullEndSec": -565073025,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": -565073025,
+          "endSec": -554028101,
+          "theoreticalFullStartSec": -565073025,
+          "theoreticalFullEndSec": -554028101,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": -554028101,
+          "endSec": -522471175,
+          "theoreticalFullStartSec": -554028101,
+          "theoreticalFullEndSec": -522471175,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "MOON",
+          "startSec": -628975800,
+          "endSec": -627134979,
+          "theoreticalFullStartSec": -629238774,
+          "theoreticalFullEndSec": -627134979,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": -627134979,
+          "endSec": -625662322,
+          "theoreticalFullStartSec": -627134979,
+          "theoreticalFullEndSec": -625662322,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": -625662322,
+          "endSec": -621875492,
+          "theoreticalFullStartSec": -625662322,
+          "theoreticalFullEndSec": -621875492,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p13_sun_uphalguni",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "2010-10-10T10:10:10Z",
+      "moonSiderealDeg": 168.2,
+      "yearConvention": "MEAN_TROPICAL_365_2422",
+      "expectedNakshatraNumber": 13,
+      "expectedNakshatraName": "Hasta",
+      "expectedStartingLord": "MOON",
+      "expectedFullYears": 10,
+      "elapsedSeconds": 194075095,
+      "remainingSeconds": 121494165,
+      "theoreticalFullStartSec": 1092630315,
+      "firstMahadashaEndSec": 1408199575,
+      "expectedTotalTimelineSeconds": 3786831120,
+      "mahadashas": [
+        {
+          "lord": "MOON",
+          "startSec": 1286705410,
+          "endSec": 1408199575,
+          "theoreticalFullStartSec": 1092630315,
+          "theoreticalFullEndSec": 1408199575,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1408199575,
+          "endSec": 1629098057,
+          "theoreticalFullStartSec": 1408199575,
+          "theoreticalFullEndSec": 1629098057,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1629098057,
+          "endSec": 2197122725,
+          "theoreticalFullStartSec": 1629098057,
+          "theoreticalFullEndSec": 2197122725,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2197122725,
+          "endSec": 2702033541,
+          "theoreticalFullStartSec": 2197122725,
+          "theoreticalFullEndSec": 2702033541,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2702033541,
+          "endSec": 3301615135,
+          "theoreticalFullStartSec": 2702033541,
+          "theoreticalFullEndSec": 3301615135,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3301615135,
+          "endSec": 3838082877,
+          "theoreticalFullStartSec": 3301615135,
+          "theoreticalFullEndSec": 3838082877,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3838082877,
+          "endSec": 4058981359,
+          "theoreticalFullStartSec": 3838082877,
+          "theoreticalFullEndSec": 4058981359,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4058981359,
+          "endSec": 4690119879,
+          "theoreticalFullStartSec": 4058981359,
+          "theoreticalFullEndSec": 4690119879,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4690119879,
+          "endSec": 4879461435,
+          "theoreticalFullStartSec": 4690119879,
+          "theoreticalFullEndSec": 4879461435,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 4879461435,
+          "endSec": 5073536530,
+          "theoreticalFullStartSec": 4879461435,
+          "theoreticalFullEndSec": 5195030695,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 1286705410,
+          "endSec": 1321418028,
+          "theoreticalFullStartSec": 1276712383,
+          "theoreticalFullEndSec": 1321418028,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1321418028,
+          "endSec": 1339826235,
+          "theoreticalFullStartSec": 1321418028,
+          "theoreticalFullEndSec": 1339826235,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1339826235,
+          "endSec": 1392421112,
+          "theoreticalFullStartSec": 1339826235,
+          "theoreticalFullEndSec": 1392421112,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1392421112,
+          "endSec": 1408199575,
+          "theoreticalFullStartSec": 1392421112,
+          "theoreticalFullEndSec": 1408199575,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "VENUS",
+          "startSec": 1286705410,
+          "endSec": 1293104453,
+          "theoreticalFullStartSec": 1285653512,
+          "theoreticalFullEndSec": 1293104453,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1293104453,
+          "endSec": 1295339735,
+          "theoreticalFullStartSec": 1293104453,
+          "theoreticalFullEndSec": 1295339735,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1295339735,
+          "endSec": 1299065205,
+          "theoreticalFullStartSec": 1295339735,
+          "theoreticalFullEndSec": 1299065205,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1299065205,
+          "endSec": 1301673034,
+          "theoreticalFullStartSec": 1299065205,
+          "theoreticalFullEndSec": 1301673034,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1301673034,
+          "endSec": 1308378881,
+          "theoreticalFullStartSec": 1301673034,
+          "theoreticalFullEndSec": 1308378881,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1308378881,
+          "endSec": 1314339634,
+          "theoreticalFullStartSec": 1308378881,
+          "theoreticalFullEndSec": 1314339634,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1314339634,
+          "endSec": 1321418028,
+          "theoreticalFullStartSec": 1314339634,
+          "theoreticalFullEndSec": 1321418028,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "id": "p14_moon_hasta",
+      "displayTimeZoneId": "Europe/London"
+    },
+    {
+      "birthIsoUtc": "1982-04-02T14:22:00Z",
+      "moonSiderealDeg": 180.0,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 14,
+      "expectedNakshatraName": "Chitra",
+      "expectedStartingLord": "MARS",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 110451600,
+      "remainingSeconds": 110451600,
+      "theoreticalFullStartSec": 276153720,
+      "firstMahadashaEndSec": 497056920,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MARS",
+          "startSec": 386605320,
+          "endSec": 497056920,
+          "theoreticalFullStartSec": 276153720,
+          "theoreticalFullEndSec": 497056920,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 497056920,
+          "endSec": 1065093720,
+          "theoreticalFullStartSec": 497056920,
+          "theoreticalFullEndSec": 1065093720,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1065093720,
+          "endSec": 1570015320,
+          "theoreticalFullStartSec": 1065093720,
+          "theoreticalFullEndSec": 1570015320,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1570015320,
+          "endSec": 2169609720,
+          "theoreticalFullStartSec": 1570015320,
+          "theoreticalFullEndSec": 2169609720,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 2169609720,
+          "endSec": 2706088920,
+          "theoreticalFullStartSec": 2169609720,
+          "theoreticalFullEndSec": 2706088920,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 2706088920,
+          "endSec": 2926992120,
+          "theoreticalFullStartSec": 2706088920,
+          "theoreticalFullEndSec": 2926992120,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2926992120,
+          "endSec": 3558144120,
+          "theoreticalFullStartSec": 2926992120,
+          "theoreticalFullEndSec": 3558144120,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 3558144120,
+          "endSec": 3747489720,
+          "theoreticalFullStartSec": 3558144120,
+          "theoreticalFullEndSec": 3747489720,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 3747489720,
+          "endSec": 4063065720,
+          "theoreticalFullStartSec": 3747489720,
+          "theoreticalFullEndSec": 4063065720,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 4063065720,
+          "endSec": 4173517320,
+          "theoreticalFullStartSec": 4063065720,
+          "theoreticalFullEndSec": 4283968920,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p15_mars_chitra",
+      "displayTimeZoneId": "UTC"
+    },
+    {
+      "birthIsoUtc": "1997-08-15T00:00:00Z",
+      "moonSiderealDeg": 195.8,
+      "yearConvention": "SAVANA_360",
+      "expectedNakshatraNumber": 15,
+      "expectedNakshatraName": "Swati",
+      "expectedStartingLord": "RAHU",
+      "expectedFullYears": 18,
+      "elapsedSeconds": 383512320,
+      "remainingSeconds": 176359680,
+      "theoreticalFullStartSec": 488090880,
+      "firstMahadashaEndSec": 1047962880,
+      "expectedTotalTimelineSeconds": 3732480000,
+      "mahadashas": [
+        {
+          "lord": "RAHU",
+          "startSec": 871603200,
+          "endSec": 1047962880,
+          "theoreticalFullStartSec": 488090880,
+          "theoreticalFullEndSec": 1047962880,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1047962880,
+          "endSec": 1545626880,
+          "theoreticalFullStartSec": 1047962880,
+          "theoreticalFullEndSec": 1545626880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 1545626880,
+          "endSec": 2136602880,
+          "theoreticalFullStartSec": 1545626880,
+          "theoreticalFullEndSec": 2136602880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 2136602880,
+          "endSec": 2665370880,
+          "theoreticalFullStartSec": 2136602880,
+          "theoreticalFullEndSec": 2665370880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 2665370880,
+          "endSec": 2883098880,
+          "theoreticalFullStartSec": 2665370880,
+          "theoreticalFullEndSec": 2883098880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2883098880,
+          "endSec": 3505178880,
+          "theoreticalFullStartSec": 2883098880,
+          "theoreticalFullEndSec": 3505178880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 3505178880,
+          "endSec": 3691802880,
+          "theoreticalFullStartSec": 3505178880,
+          "theoreticalFullEndSec": 3691802880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 3691802880,
+          "endSec": 4002842880,
+          "theoreticalFullStartSec": 3691802880,
+          "theoreticalFullEndSec": 4002842880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 4002842880,
+          "endSec": 4220570880,
+          "theoreticalFullStartSec": 4002842880,
+          "theoreticalFullEndSec": 4220570880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 4220570880,
+          "endSec": 4604083200,
+          "theoreticalFullStartSec": 4220570880,
+          "theoreticalFullEndSec": 4780442880,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p16_rahu_swati",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1964-02-18T06:45:00Z",
+      "moonSiderealDeg": 209.1,
+      "yearConvention": "MEAN_TROPICAL_365_2422",
+      "expectedNakshatraNumber": 16,
+      "expectedNakshatraName": "Vishakha",
+      "expectedStartingLord": "JUPITER",
+      "expectedFullYears": 16,
+      "elapsedSeconds": 344601632,
+      "remainingSeconds": 160309184,
+      "theoreticalFullStartSec": -529818932,
+      "firstMahadashaEndSec": -24908116,
+      "expectedTotalTimelineSeconds": 3786831120,
+      "mahadashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": -185217300,
+          "endSec": -24908116,
+          "theoreticalFullStartSec": -529818932,
+          "theoreticalFullEndSec": -24908116,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": -24908116,
+          "endSec": 574673478,
+          "theoreticalFullStartSec": -24908116,
+          "theoreticalFullEndSec": 574673478,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 574673478,
+          "endSec": 1111141220,
+          "theoreticalFullStartSec": 574673478,
+          "theoreticalFullEndSec": 1111141220,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1111141220,
+          "endSec": 1332039702,
+          "theoreticalFullStartSec": 1111141220,
+          "theoreticalFullEndSec": 1332039702,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1332039702,
+          "endSec": 1963178222,
+          "theoreticalFullStartSec": 1332039702,
+          "theoreticalFullEndSec": 1963178222,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1963178222,
+          "endSec": 2152519778,
+          "theoreticalFullStartSec": 1963178222,
+          "theoreticalFullEndSec": 2152519778,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2152519778,
+          "endSec": 2468089038,
+          "theoreticalFullStartSec": 2152519778,
+          "theoreticalFullEndSec": 2468089038,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 2468089038,
+          "endSec": 2688987520,
+          "theoreticalFullStartSec": 2468089038,
+          "theoreticalFullEndSec": 2688987520,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2688987520,
+          "endSec": 3257012188,
+          "theoreticalFullStartSec": 2688987520,
+          "theoreticalFullEndSec": 3257012188,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 3257012188,
+          "endSec": 3601613820,
+          "theoreticalFullStartSec": 3257012188,
+          "theoreticalFullEndSec": 3761923004,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p17_jupiter_vishakha",
+      "displayTimeZoneId": "America/New_York"
+    },
+    {
+      "birthIsoUtc": "2003-07-04T15:00:00Z",
+      "moonSiderealDeg": 220.6,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 17,
+      "expectedNakshatraName": "Anuradha",
+      "expectedStartingLord": "SATURN",
+      "expectedFullYears": 19,
+      "elapsedSeconds": 326778948,
+      "remainingSeconds": 272815452,
+      "theoreticalFullStartSec": 730551852,
+      "firstMahadashaEndSec": 1330146252,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 1057330800,
+          "endSec": 1330146252,
+          "theoreticalFullStartSec": 730551852,
+          "theoreticalFullEndSec": 1330146252,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1330146252,
+          "endSec": 1866625452,
+          "theoreticalFullStartSec": 1330146252,
+          "theoreticalFullEndSec": 1866625452,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1866625452,
+          "endSec": 2087528652,
+          "theoreticalFullStartSec": 1866625452,
+          "theoreticalFullEndSec": 2087528652,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2087528652,
+          "endSec": 2718680652,
+          "theoreticalFullStartSec": 2087528652,
+          "theoreticalFullEndSec": 2718680652,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2718680652,
+          "endSec": 2908026252,
+          "theoreticalFullStartSec": 2718680652,
+          "theoreticalFullEndSec": 2908026252,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2908026252,
+          "endSec": 3223602252,
+          "theoreticalFullStartSec": 2908026252,
+          "theoreticalFullEndSec": 3223602252,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3223602252,
+          "endSec": 3444505452,
+          "theoreticalFullStartSec": 3223602252,
+          "theoreticalFullEndSec": 3444505452,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 3444505452,
+          "endSec": 4012542252,
+          "theoreticalFullStartSec": 3444505452,
+          "theoreticalFullEndSec": 4012542252,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 4012542252,
+          "endSec": 4517463852,
+          "theoreticalFullStartSec": 4012542252,
+          "theoreticalFullEndSec": 4517463852,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4517463852,
+          "endSec": 4844242800,
+          "theoreticalFullStartSec": 4517463852,
+          "theoreticalFullEndSec": 5117058252,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p18_saturn_anuradha",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1976-11-28T07:55:00Z",
+      "moonSiderealDeg": 233.25,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 18,
+      "expectedNakshatraName": "Jyeshtha",
+      "expectedStartingLord": "MERCURY",
+      "expectedFullYears": 17,
+      "elapsedSeconds": 264886605,
+      "remainingSeconds": 271592595,
+      "theoreticalFullStartSec": -46870905,
+      "firstMahadashaEndSec": 489608295,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 218015700,
+          "endSec": 489608295,
+          "theoreticalFullStartSec": -46870905,
+          "theoreticalFullEndSec": 489608295,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 489608295,
+          "endSec": 710511495,
+          "theoreticalFullStartSec": 489608295,
+          "theoreticalFullEndSec": 710511495,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 710511495,
+          "endSec": 1341663495,
+          "theoreticalFullStartSec": 710511495,
+          "theoreticalFullEndSec": 1341663495,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1341663495,
+          "endSec": 1531009095,
+          "theoreticalFullStartSec": 1341663495,
+          "theoreticalFullEndSec": 1531009095,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1531009095,
+          "endSec": 1846585095,
+          "theoreticalFullStartSec": 1531009095,
+          "theoreticalFullEndSec": 1846585095,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1846585095,
+          "endSec": 2067488295,
+          "theoreticalFullStartSec": 1846585095,
+          "theoreticalFullEndSec": 2067488295,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2067488295,
+          "endSec": 2635525095,
+          "theoreticalFullStartSec": 2067488295,
+          "theoreticalFullEndSec": 2635525095,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2635525095,
+          "endSec": 3140446695,
+          "theoreticalFullStartSec": 2635525095,
+          "theoreticalFullEndSec": 3140446695,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 3140446695,
+          "endSec": 3740041095,
+          "theoreticalFullStartSec": 3140446695,
+          "theoreticalFullEndSec": 3740041095,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3740041095,
+          "endSec": 4004927700,
+          "theoreticalFullStartSec": 3740041095,
+          "theoreticalFullEndSec": 4276520295,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p19_mercury_jyeshtha",
+      "displayTimeZoneId": "Australia/Sydney"
+    },
+    {
+      "birthIsoUtc": "2015-01-01T00:01:00Z",
+      "moonSiderealDeg": 240.0,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 19,
+      "expectedNakshatraName": "Mula",
+      "expectedStartingLord": "KETU",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 0,
+      "remainingSeconds": 220903200,
+      "theoreticalFullStartSec": 1420070460,
+      "firstMahadashaEndSec": 1640973660,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "KETU",
+          "startSec": 1420070460,
+          "endSec": 1640973660,
+          "theoreticalFullStartSec": 1420070460,
+          "theoreticalFullEndSec": 1640973660,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1640973660,
+          "endSec": 2272125660,
+          "theoreticalFullStartSec": 1640973660,
+          "theoreticalFullEndSec": 2272125660,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2272125660,
+          "endSec": 2461471260,
+          "theoreticalFullStartSec": 2272125660,
+          "theoreticalFullEndSec": 2461471260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2461471260,
+          "endSec": 2777047260,
+          "theoreticalFullStartSec": 2461471260,
+          "theoreticalFullEndSec": 2777047260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 2777047260,
+          "endSec": 2997950460,
+          "theoreticalFullStartSec": 2777047260,
+          "theoreticalFullEndSec": 2997950460,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2997950460,
+          "endSec": 3565987260,
+          "theoreticalFullStartSec": 2997950460,
+          "theoreticalFullEndSec": 3565987260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 3565987260,
+          "endSec": 4070908860,
+          "theoreticalFullStartSec": 3565987260,
+          "theoreticalFullEndSec": 4070908860,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4070908860,
+          "endSec": 4670503260,
+          "theoreticalFullStartSec": 4070908860,
+          "theoreticalFullEndSec": 4670503260,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 4670503260,
+          "endSec": 5206982460,
+          "theoreticalFullStartSec": 4670503260,
+          "theoreticalFullEndSec": 5206982460,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p20_ketu_mula",
+      "displayTimeZoneId": "UTC"
+    },
+    {
+      "birthIsoUtc": "1991-06-21T12:00:00Z",
+      "moonSiderealDeg": 260.45,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 20,
+      "expectedNakshatraName": "Purva Ashadha",
+      "expectedStartingLord": "VENUS",
+      "expectedFullYears": 20,
+      "elapsedSeconds": 336877380,
+      "remainingSeconds": 294274620,
+      "theoreticalFullStartSec": 340628220,
+      "firstMahadashaEndSec": 971780220,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "VENUS",
+          "startSec": 677505600,
+          "endSec": 971780220,
+          "theoreticalFullStartSec": 340628220,
+          "theoreticalFullEndSec": 971780220,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SUN",
+          "startSec": 971780220,
+          "endSec": 1161125820,
+          "theoreticalFullStartSec": 971780220,
+          "theoreticalFullEndSec": 1161125820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1161125820,
+          "endSec": 1476701820,
+          "theoreticalFullStartSec": 1161125820,
+          "theoreticalFullEndSec": 1476701820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1476701820,
+          "endSec": 1697605020,
+          "theoreticalFullStartSec": 1476701820,
+          "theoreticalFullEndSec": 1697605020,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1697605020,
+          "endSec": 2265641820,
+          "theoreticalFullStartSec": 1697605020,
+          "theoreticalFullEndSec": 2265641820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2265641820,
+          "endSec": 2770563420,
+          "theoreticalFullStartSec": 2265641820,
+          "theoreticalFullEndSec": 2770563420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2770563420,
+          "endSec": 3370157820,
+          "theoreticalFullStartSec": 2770563420,
+          "theoreticalFullEndSec": 3370157820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3370157820,
+          "endSec": 3906637020,
+          "theoreticalFullStartSec": 3370157820,
+          "theoreticalFullEndSec": 3906637020,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3906637020,
+          "endSec": 4127540220,
+          "theoreticalFullStartSec": 3906637020,
+          "theoreticalFullEndSec": 4127540220,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4127540220,
+          "endSec": 4464417600,
+          "theoreticalFullStartSec": 4127540220,
+          "theoreticalFullEndSec": 4758692220,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p21_venus_pashadha",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1980-09-22T21:05:00Z",
+      "moonSiderealDeg": 271.15,
+      "yearConvention": "SAVANA_360",
+      "expectedNakshatraNumber": 21,
+      "expectedNakshatraName": "Uttara Ashadha",
+      "expectedStartingLord": "SUN",
+      "expectedFullYears": 6,
+      "elapsedSeconds": 62752320,
+      "remainingSeconds": 123871680,
+      "theoreticalFullStartSec": 275752380,
+      "firstMahadashaEndSec": 462376380,
+      "expectedTotalTimelineSeconds": 3732480000,
+      "mahadashas": [
+        {
+          "lord": "SUN",
+          "startSec": 338504700,
+          "endSec": 462376380,
+          "theoreticalFullStartSec": 275752380,
+          "theoreticalFullEndSec": 462376380,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MOON",
+          "startSec": 462376380,
+          "endSec": 773416380,
+          "theoreticalFullStartSec": 462376380,
+          "theoreticalFullEndSec": 773416380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 773416380,
+          "endSec": 991144380,
+          "theoreticalFullStartSec": 773416380,
+          "theoreticalFullEndSec": 991144380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 991144380,
+          "endSec": 1551016380,
+          "theoreticalFullStartSec": 991144380,
+          "theoreticalFullEndSec": 1551016380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 1551016380,
+          "endSec": 2048680380,
+          "theoreticalFullStartSec": 1551016380,
+          "theoreticalFullEndSec": 2048680380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2048680380,
+          "endSec": 2639656380,
+          "theoreticalFullStartSec": 2048680380,
+          "theoreticalFullEndSec": 2639656380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 2639656380,
+          "endSec": 3168424380,
+          "theoreticalFullStartSec": 2639656380,
+          "theoreticalFullEndSec": 3168424380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3168424380,
+          "endSec": 3386152380,
+          "theoreticalFullStartSec": 3168424380,
+          "theoreticalFullEndSec": 3386152380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 3386152380,
+          "endSec": 4008232380,
+          "theoreticalFullStartSec": 3386152380,
+          "theoreticalFullEndSec": 4008232380,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4008232380,
+          "endSec": 4070984700,
+          "theoreticalFullStartSec": 4008232380,
+          "theoreticalFullEndSec": 4194856380,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p22_sun_uashadha",
+      "displayTimeZoneId": "Europe/London"
+    },
+    {
+      "birthIsoUtc": "2020-03-20T03:50:00Z",
+      "moonSiderealDeg": 285.9,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 22,
+      "expectedNakshatraName": "Shravana",
+      "expectedStartingLord": "MOON",
+      "expectedFullYears": 10,
+      "elapsedSeconds": 139642380,
+      "remainingSeconds": 175933620,
+      "theoreticalFullStartSec": 1445033820,
+      "firstMahadashaEndSec": 1760609820,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MOON",
+          "startSec": 1584676200,
+          "endSec": 1760609820,
+          "theoreticalFullStartSec": 1445033820,
+          "theoreticalFullEndSec": 1760609820,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MARS",
+          "startSec": 1760609820,
+          "endSec": 1981513020,
+          "theoreticalFullStartSec": 1760609820,
+          "theoreticalFullEndSec": 1981513020,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 1981513020,
+          "endSec": 2549549820,
+          "theoreticalFullStartSec": 1981513020,
+          "theoreticalFullEndSec": 2549549820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2549549820,
+          "endSec": 3054471420,
+          "theoreticalFullStartSec": 2549549820,
+          "theoreticalFullEndSec": 3054471420,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 3054471420,
+          "endSec": 3654065820,
+          "theoreticalFullStartSec": 3054471420,
+          "theoreticalFullEndSec": 3654065820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3654065820,
+          "endSec": 4190545020,
+          "theoreticalFullStartSec": 3654065820,
+          "theoreticalFullEndSec": 4190545020,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 4190545020,
+          "endSec": 4411448220,
+          "theoreticalFullStartSec": 4190545020,
+          "theoreticalFullEndSec": 4411448220,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4411448220,
+          "endSec": 5042600220,
+          "theoreticalFullStartSec": 4411448220,
+          "theoreticalFullEndSec": 5042600220,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 5042600220,
+          "endSec": 5231945820,
+          "theoreticalFullStartSec": 5042600220,
+          "theoreticalFullEndSec": 5231945820,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 5231945820,
+          "endSec": 5371588200,
+          "theoreticalFullStartSec": 5231945820,
+          "theoreticalFullEndSec": 5547521820,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p23_moon_shravana",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1958-10-12T17:15:00Z",
+      "moonSiderealDeg": 299.95,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 23,
+      "expectedNakshatraName": "Dhanishta",
+      "expectedStartingLord": "MARS",
+      "expectedFullYears": 7,
+      "elapsedSeconds": 109623213,
+      "remainingSeconds": 111279987,
+      "theoreticalFullStartSec": -463714713,
+      "firstMahadashaEndSec": -242811513,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MARS",
+          "startSec": -354091500,
+          "endSec": -242811513,
+          "theoreticalFullStartSec": -463714713,
+          "theoreticalFullEndSec": -242811513,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "RAHU",
+          "startSec": -242811513,
+          "endSec": 325225287,
+          "theoreticalFullStartSec": -242811513,
+          "theoreticalFullEndSec": 325225287,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 325225287,
+          "endSec": 830146887,
+          "theoreticalFullStartSec": 325225287,
+          "theoreticalFullEndSec": 830146887,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 830146887,
+          "endSec": 1429741287,
+          "theoreticalFullStartSec": 830146887,
+          "theoreticalFullEndSec": 1429741287,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1429741287,
+          "endSec": 1966220487,
+          "theoreticalFullStartSec": 1429741287,
+          "theoreticalFullEndSec": 1966220487,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1966220487,
+          "endSec": 2187123687,
+          "theoreticalFullStartSec": 1966220487,
+          "theoreticalFullEndSec": 2187123687,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2187123687,
+          "endSec": 2818275687,
+          "theoreticalFullStartSec": 2187123687,
+          "theoreticalFullEndSec": 2818275687,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2818275687,
+          "endSec": 3007621287,
+          "theoreticalFullStartSec": 2818275687,
+          "theoreticalFullEndSec": 3007621287,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 3007621287,
+          "endSec": 3323197287,
+          "theoreticalFullStartSec": 3007621287,
+          "theoreticalFullEndSec": 3323197287,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3323197287,
+          "endSec": 3432820500,
+          "theoreticalFullStartSec": 3323197287,
+          "theoreticalFullEndSec": 3544100487,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p24_mars_dhanishta",
+      "displayTimeZoneId": "America/New_York"
+    },
+    {
+      "birthIsoUtc": "2030-05-05T08:08:00Z",
+      "moonSiderealDeg": 312.3,
+      "yearConvention": "MEAN_TROPICAL_365_2422",
+      "expectedNakshatraNumber": 24,
+      "expectedNakshatraName": "Shatabhisha",
+      "expectedStartingLord": "RAHU",
+      "expectedFullYears": 18,
+      "elapsedSeconds": 239990422,
+      "remainingSeconds": 328034246,
+      "theoreticalFullStartSec": 1664208458,
+      "firstMahadashaEndSec": 2232233126,
+      "expectedTotalTimelineSeconds": 3786831120,
+      "mahadashas": [
+        {
+          "lord": "RAHU",
+          "startSec": 1904198880,
+          "endSec": 2232233126,
+          "theoreticalFullStartSec": 1664208458,
+          "theoreticalFullEndSec": 2232233126,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2232233126,
+          "endSec": 2737143942,
+          "theoreticalFullStartSec": 2232233126,
+          "theoreticalFullEndSec": 2737143942,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 2737143942,
+          "endSec": 3336725536,
+          "theoreticalFullStartSec": 2737143942,
+          "theoreticalFullEndSec": 3336725536,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 3336725536,
+          "endSec": 3873193278,
+          "theoreticalFullStartSec": 3336725536,
+          "theoreticalFullEndSec": 3873193278,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 3873193278,
+          "endSec": 4094091760,
+          "theoreticalFullStartSec": 3873193278,
+          "theoreticalFullEndSec": 4094091760,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 4094091760,
+          "endSec": 4725230280,
+          "theoreticalFullStartSec": 4094091760,
+          "theoreticalFullEndSec": 4725230280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 4725230280,
+          "endSec": 4914571836,
+          "theoreticalFullStartSec": 4725230280,
+          "theoreticalFullEndSec": 4914571836,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 4914571836,
+          "endSec": 5230141096,
+          "theoreticalFullStartSec": 4914571836,
+          "theoreticalFullEndSec": 5230141096,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 5230141096,
+          "endSec": 5451039578,
+          "theoreticalFullStartSec": 5230141096,
+          "theoreticalFullEndSec": 5451039578,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 5451039578,
+          "endSec": 5691030000,
+          "theoreticalFullStartSec": 5451039578,
+          "theoreticalFullEndSec": 6019064246,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p25_rahu_shatabhisha",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "1947-08-14T18:30:00Z",
+      "moonSiderealDeg": 327.0,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 25,
+      "expectedNakshatraName": "Purva Bhadrapada",
+      "expectedStartingLord": "JUPITER",
+      "expectedFullYears": 16,
+      "elapsedSeconds": 265083840,
+      "remainingSeconds": 239837760,
+      "theoreticalFullStartSec": -971423640,
+      "firstMahadashaEndSec": -466502040,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": -706339800,
+          "endSec": -466502040,
+          "theoreticalFullStartSec": -971423640,
+          "theoreticalFullEndSec": -466502040,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "SATURN",
+          "startSec": -466502040,
+          "endSec": 133092360,
+          "theoreticalFullStartSec": -466502040,
+          "theoreticalFullEndSec": 133092360,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 133092360,
+          "endSec": 669571560,
+          "theoreticalFullStartSec": 133092360,
+          "theoreticalFullEndSec": 669571560,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 669571560,
+          "endSec": 890474760,
+          "theoreticalFullStartSec": 669571560,
+          "theoreticalFullEndSec": 890474760,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 890474760,
+          "endSec": 1521626760,
+          "theoreticalFullStartSec": 890474760,
+          "theoreticalFullEndSec": 1521626760,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 1521626760,
+          "endSec": 1710972360,
+          "theoreticalFullStartSec": 1521626760,
+          "theoreticalFullEndSec": 1710972360,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 1710972360,
+          "endSec": 2026548360,
+          "theoreticalFullStartSec": 1710972360,
+          "theoreticalFullEndSec": 2026548360,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 2026548360,
+          "endSec": 2247451560,
+          "theoreticalFullStartSec": 2026548360,
+          "theoreticalFullEndSec": 2247451560,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 2247451560,
+          "endSec": 2815488360,
+          "theoreticalFullStartSec": 2247451560,
+          "theoreticalFullEndSec": 2815488360,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 2815488360,
+          "endSec": 3080572200,
+          "theoreticalFullStartSec": 2815488360,
+          "theoreticalFullEndSec": 3320409960,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p26_jupiter_pbhadra",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "2008-12-25T05:30:00Z",
+      "moonSiderealDeg": 340.5,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 26,
+      "expectedNakshatraName": "Uttara Bhadrapada",
+      "expectedStartingLord": "SATURN",
+      "expectedFullYears": 19,
+      "elapsedSeconds": 322281990,
+      "remainingSeconds": 277312410,
+      "theoreticalFullStartSec": 907901010,
+      "firstMahadashaEndSec": 1507495410,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 1230183000,
+          "endSec": 1507495410,
+          "theoreticalFullStartSec": 907901010,
+          "theoreticalFullEndSec": 1507495410,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 1507495410,
+          "endSec": 2043974610,
+          "theoreticalFullStartSec": 1507495410,
+          "theoreticalFullEndSec": 2043974610,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "KETU",
+          "startSec": 2043974610,
+          "endSec": 2264877810,
+          "theoreticalFullStartSec": 2043974610,
+          "theoreticalFullEndSec": 2264877810,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 2264877810,
+          "endSec": 2896029810,
+          "theoreticalFullStartSec": 2264877810,
+          "theoreticalFullEndSec": 2896029810,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2896029810,
+          "endSec": 3085375410,
+          "theoreticalFullStartSec": 2896029810,
+          "theoreticalFullEndSec": 3085375410,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 3085375410,
+          "endSec": 3400951410,
+          "theoreticalFullStartSec": 3085375410,
+          "theoreticalFullEndSec": 3400951410,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3400951410,
+          "endSec": 3621854610,
+          "theoreticalFullStartSec": 3400951410,
+          "theoreticalFullEndSec": 3621854610,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 3621854610,
+          "endSec": 4189891410,
+          "theoreticalFullStartSec": 3621854610,
+          "theoreticalFullEndSec": 4189891410,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 4189891410,
+          "endSec": 4694813010,
+          "theoreticalFullStartSec": 4189891410,
+          "theoreticalFullEndSec": 4694813010,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4694813010,
+          "endSec": 5017095000,
+          "theoreticalFullStartSec": 4694813010,
+          "theoreticalFullEndSec": 5294407410,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [],
+      "birthAntardashaPratyantardashas": [],
+      "id": "p27_saturn_ubhadra",
+      "displayTimeZoneId": "Asia/Kolkata"
+    },
+    {
+      "birthIsoUtc": "2022-09-18T19:45:00Z",
+      "moonSiderealDeg": 359.995,
+      "yearConvention": "MEAN_JULIAN_365_25",
+      "expectedNakshatraNumber": 27,
+      "expectedNakshatraName": "Revati",
+      "expectedStartingLord": "MERCURY",
+      "expectedFullYears": 17,
+      "elapsedSeconds": 536278020,
+      "remainingSeconds": 201180,
+      "theoreticalFullStartSec": 1127252280,
+      "firstMahadashaEndSec": 1663731480,
+      "expectedTotalTimelineSeconds": 3786912000,
+      "mahadashas": [
+        {
+          "lord": "MERCURY",
+          "startSec": 1663530300,
+          "endSec": 1663731480,
+          "theoreticalFullStartSec": 1127252280,
+          "theoreticalFullEndSec": 1663731480,
+          "isPartialBirthPeriod": true
+        },
+        {
+          "lord": "KETU",
+          "startSec": 1663731480,
+          "endSec": 1884634680,
+          "theoreticalFullStartSec": 1663731480,
+          "theoreticalFullEndSec": 1884634680,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "VENUS",
+          "startSec": 1884634680,
+          "endSec": 2515786680,
+          "theoreticalFullStartSec": 1884634680,
+          "theoreticalFullEndSec": 2515786680,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SUN",
+          "startSec": 2515786680,
+          "endSec": 2705132280,
+          "theoreticalFullStartSec": 2515786680,
+          "theoreticalFullEndSec": 2705132280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MOON",
+          "startSec": 2705132280,
+          "endSec": 3020708280,
+          "theoreticalFullStartSec": 2705132280,
+          "theoreticalFullEndSec": 3020708280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MARS",
+          "startSec": 3020708280,
+          "endSec": 3241611480,
+          "theoreticalFullStartSec": 3020708280,
+          "theoreticalFullEndSec": 3241611480,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "RAHU",
+          "startSec": 3241611480,
+          "endSec": 3809648280,
+          "theoreticalFullStartSec": 3241611480,
+          "theoreticalFullEndSec": 3809648280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "JUPITER",
+          "startSec": 3809648280,
+          "endSec": 4314569880,
+          "theoreticalFullStartSec": 3809648280,
+          "theoreticalFullEndSec": 4314569880,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "SATURN",
+          "startSec": 4314569880,
+          "endSec": 4914164280,
+          "theoreticalFullStartSec": 4314569880,
+          "theoreticalFullEndSec": 4914164280,
+          "isPartialBirthPeriod": false
+        },
+        {
+          "lord": "MERCURY",
+          "startSec": 4914164280,
+          "endSec": 5450442300,
+          "theoreticalFullStartSec": 4914164280,
+          "theoreticalFullEndSec": 5450643480,
+          "isPartialBirthPeriod": false
+        }
+      ],
+      "birthMahadashaAntardashas": [
+        {
+          "lord": "SATURN",
+          "startSec": 1663530300,
+          "endSec": 1663731480,
+          "theoreticalFullStartSec": 1578788940,
+          "theoreticalFullEndSec": 1663731480,
+          "isPartialBirthPeriod": true
+        }
+      ],
+      "birthAntardashaPratyantardashas": [
+        {
+          "lord": "JUPITER",
+          "startSec": 1663530300,
+          "endSec": 1663731480,
+          "theoreticalFullStartSec": 1652405810,
+          "theoreticalFullEndSec": 1663731480,
+          "isPartialBirthPeriod": true
+        }
+      ],
+      "id": "p28_mercury_revati_wrap",
+      "displayTimeZoneId": "Asia/Kolkata"
+    }
+  ]
+}

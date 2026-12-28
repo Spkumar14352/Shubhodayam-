@@ -62,6 +62,8 @@ enum class KundaliTab(
     D9_NAVAMSA("D9 Navamsa", "నవాంశ చక్రం", "kundali_tab_d9"),
     BHAVA("Bhava", "భావ చక్రం", "kundali_tab_bhava"),
     GRAHA_DETAILS("Graha Details", "గ్రహ వివరాలు", "kundali_tab_grahas"),
+    DASHA("Dasha", "మహాదశ", "kundali_tab_dasha"),
+    TRANSITS("Transits", "గ్రహ గోచారం", "kundali_tab_transits"),
     METHODS("Methods", "గణన విధానం", "kundali_tab_methods");
 
     fun label(language: Language): String =
@@ -711,8 +713,10 @@ private fun DetailChip(
 fun CalculationMethodsTabSection(
     chart: JanmaKundaliChart,
     isTe: Boolean,
+    dashaYearConvention: com.example.astrology.dasha.DashaYearConvention = com.example.astrology.dasha.DashaYearConvention.MEAN_JULIAN_365_25,
 ) {
     val m = chart.methodInfo
+    val lang = if (isTe) Language.TELUGU else Language.ENGLISH
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -736,6 +740,14 @@ fun CalculationMethodsTabSection(
                 MethodLine(if (isTe) "చంద్ర పాత నియమం" else "Lunar Node Convention", m.nodeConvention)
                 MethodLine(if (isTe) "నవాంశ (D9) నియమం" else "Navamsa (D9) Rule", m.navamsaRule)
                 MethodLine(if (isTe) "భావ విధానం" else "House Conventions", m.houseSystem)
+                MethodLine(
+                    if (isTe) "వింశోత్తరి దశా సంవత్సర నియమం" else "Vimshottari Year Convention",
+                    "${dashaYearConvention.label(lang)} (${dashaYearConvention.secondsPerYear} s/yr) • exact integer seconds, unclamped parent cycles",
+                )
+                MethodLine(
+                    if (isTe) "గోచార సంఖ్యా ఖచ్చితత్వం" else "Transit Event Search Tolerances",
+                    "Adaptive scan + bisection: <= 60 s (Moon/Sun/Mercury/Venus), <= 180 s (Mars/Jupiter/Saturn/Nodes), bounded <= 730 days",
+                )
                 MethodLine(if (isTe) "ధృవీకరణ స్థితి" else "Validation Status", m.validationStatus)
                 MethodLine(if (isTe) "గణన వెర్షన్" else "Convention Version", m.conventionVersion)
                 MethodLine(if (isTe) "అనిశ్చితి విధానం" else "Uncertainty Engine", chart.uncertainty.evaluationMethod)

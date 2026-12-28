@@ -136,6 +136,7 @@ class BirthChartReadinessValidator(
             },
             julianDayUt = jdUt,
             requiresHistoricalReview = isPre1906India,
+            birthplaceUncertaintyRadiusKm = bp.effectiveUncertaintyRadiusKm(),
         )
 
         if (isPre1906India) {

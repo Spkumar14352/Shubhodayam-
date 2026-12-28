@@ -77,6 +77,8 @@ data class BirthplaceEntry(
     val sourceRef: String = BirthplaceCatalog.DEFAULT_SOURCE_REF,
     val licenseInfo: String = BirthplaceCatalog.DEFAULT_LICENSE_INFO,
     val priorityRegion: Boolean = false,
+    /** Documented heuristic centroid radius in km (NOT a guaranteed street-level bound). */
+    val uncertaintyRadiusKm: Double? = null,
 ) {
     fun displayName(language: Language): String =
         if (language == Language.TELUGU) nameTe else nameEn
@@ -101,6 +103,7 @@ data class BirthplaceEntry(
         precision = precision,
         sourceRef = if (recordId.isNotBlank()) "Wikidata $recordId ($sourceUrl)" else sourceRef,
         isManual = false,
+        uncertaintyRadiusKm = uncertaintyRadiusKm ?: if (precision == CoordinatePrecision.TOWN_CENTROID) 10.0 else 5.0,
     )
 }
 
@@ -121,7 +124,15 @@ data class SelectedBirthplace(
     val precision: CoordinatePrecision = CoordinatePrecision.CITY_CENTROID,
     val sourceRef: String = BirthplaceCatalog.DEFAULT_SOURCE_REF,
     val isManual: Boolean = false,
+    /** Optional documented centroid uncertainty radius (km). Null falls back to heuristic tier. */
+    val uncertaintyRadiusKm: Double? = null,
 ) {
+    fun effectiveUncertaintyRadiusKm(): Double? = when {
+        uncertaintyRadiusKm != null && uncertaintyRadiusKm.isFinite() && uncertaintyRadiusKm > 0.0 -> uncertaintyRadiusKm
+        precision == CoordinatePrecision.CITY_CENTROID -> 10.0
+        precision == CoordinatePrecision.TOWN_CENTROID -> 15.0
+        else -> null
+    }
     fun displayName(language: Language): String =
         if (language == Language.TELUGU && !nameTe.isNullOrBlank()) nameTe else name
 
@@ -147,6 +158,17 @@ sealed interface ManualBirthplaceValidation {
 }
 
 object BirthplaceInputValidator {
+    private const val KM_PER_DEG_LAT = 111.32
+
+    /** Converts a radial uncertainty in km into (ΔlatDeg, ΔlonDeg) using WGS-84 spherical scaling. */
+    fun coordinateOffsetDeg(latitudeDeg: Double, radiusKm: Double): Pair<Double, Double> {
+        val safeKm = radiusKm.coerceAtLeast(0.0)
+        val latOffset = (safeKm / KM_PER_DEG_LAT).coerceAtMost(2.0)
+        val cosLat = kotlin.math.cos(Math.toRadians(latitudeDeg.coerceIn(-89.0, 89.0))).let { kotlin.math.abs(it).coerceAtLeast(0.05) }
+        val lonOffset = (safeKm / (KM_PER_DEG_LAT * cosLat)).coerceAtMost(5.0)
+        return latOffset to lonOffset
+    }
+
     fun isValidCoordinate(lat: Double, lon: Double): Boolean =
         lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
 

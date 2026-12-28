@@ -65,19 +65,22 @@ fun BirthplacePickerDialog(
     initialBirthplace: SelectedBirthplace?,
     onSelect: (SelectedBirthplace) -> Unit,
     onDismiss: () -> Unit,
+    startOnManualTab: Boolean = false,
 ) {
     val isTe = language == Language.TELUGU
-    var activeTab by remember { mutableIntStateOf(if (initialBirthplace?.isManual == true) 1 else 0) }
+    var activeTab by remember(startOnManualTab, initialBirthplace?.isManual) {
+        mutableIntStateOf(if (startOnManualTab || initialBirthplace?.isManual == true) 1 else 0)
+    }
     var searchQuery by remember { mutableStateOf("") }
     var stateFilter by remember { mutableStateOf<String?>(null) }
 
-    var manualName by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.name else "") }
-    var manualDistrict by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.district else "") }
-    var manualState by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.state else "") }
-    var manualCountry by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.country else "India") }
-    var manualLat by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.latitude.toString() else "") }
-    var manualLon by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.longitude.toString() else "") }
-    var manualTz by remember { mutableStateOf(if (initialBirthplace?.isManual == true) initialBirthplace.timeZoneId else "Asia/Kolkata") }
+    var manualName by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.name.orEmpty()) }
+    var manualDistrict by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.district.orEmpty()) }
+    var manualState by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.state.orEmpty()) }
+    var manualCountry by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.country?.ifBlank { "India" } ?: "India") }
+    var manualLat by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.latitude?.toString().orEmpty()) }
+    var manualLon by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.longitude?.toString().orEmpty()) }
+    var manualTz by remember(initialBirthplace) { mutableStateOf(initialBirthplace?.timeZoneId?.ifBlank { "Asia/Kolkata" } ?: "Asia/Kolkata") }
     var manualError by remember { mutableStateOf<String?>(null) }
 
     val results = remember(searchQuery, stateFilter) {

@@ -90,6 +90,7 @@ fun BirthProfileEditorDialog(
     var selectedBirthplace by remember { mutableStateOf(existingProfile?.birthplace) }
     var explicitOffsetSeconds by remember { mutableStateOf(existingProfile?.explicitUtcOffsetSeconds) }
     var showBirthplacePicker by remember { mutableStateOf(false) }
+    var startPickerOnManualTab by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
 
     val draftReadiness: CalculationReadiness? = remember(
@@ -375,11 +376,34 @@ fun BirthProfileEditorDialog(
                 }
 
                 selectedBirthplace?.let { bp ->
+                    val radiusNote = bp.effectiveUncertaintyRadiusKm()?.let { r ->
+                        if (isTe) " • ~${r.toInt()} కి.మీ. కేంద్ర పరిధి" else " • ~${r.toInt()} km centroid radius"
+                    }.orEmpty()
                     Text(
-                        text = "${bp.coordinatesLabel()} • ${bp.precision.label(language)}",
+                        text = "${bp.coordinatesLabel()} • ${bp.precision.label(language)}$radiusNote",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (bp.precision.isApproximateCentroid) {
+                        TextButton(
+                            onClick = {
+                                startPickerOnManualTab = true
+                                showBirthplacePicker = true
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("birth_profile_refine_coords_btn"),
+                        ) {
+                            Text(
+                                text = if (isTe) {
+                                    "ఖచ్చితమైన అక్షాంశాలు నమోదు చేయండి (GPS అవసరం లేదు)"
+                                } else {
+                                    "Refine coordinates manually (no GPS)"
+                                },
+                                fontSize = 11.5.sp,
+                            )
+                        }
+                    }
                 }
 
                 // Live readiness preview + explicit ambiguous DST resolution
@@ -520,13 +544,18 @@ fun BirthProfileEditorDialog(
         BirthplacePickerDialog(
             language = language,
             initialBirthplace = selectedBirthplace,
+            startOnManualTab = startPickerOnManualTab,
             onSelect = { bp ->
                 selectedBirthplace = bp
                 explicitOffsetSeconds = null
                 formError = null
                 showBirthplacePicker = false
+                startPickerOnManualTab = false
             },
-            onDismiss = { showBirthplacePicker = false },
+            onDismiss = {
+                showBirthplacePicker = false
+                startPickerOnManualTab = false
+            },
         )
     }
 }

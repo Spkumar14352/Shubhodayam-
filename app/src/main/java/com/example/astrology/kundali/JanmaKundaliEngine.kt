@@ -223,8 +223,9 @@ class JanmaKundaliEngine(
         val d9PlanetInstabilities = navamsa.grahas.filter { it.nearBoundary }.mapNotNull { it.id }
 
         if (input.isApproximateBirthplace) {
-            warningsEn.add("Birthplace uses city/town centroid coordinates rather than an exact birth address; D9 Lagna is checked against ±0.05° coordinate sensitivity.")
-            warningsTe.add("జన్మస్థలానికి ఖచ్చితమైన చిరునామా బదులుగా నగర/పట్టణ కేంద్ర అక్షాంశాలు ఉపయోగించబడ్డాయి; D9 లగ్నంపై ±0.05° స్థాన సున్నితత్వం పరిశీలించబడింది.")
+            val radiusKm = input.birthplaceUncertaintyRadiusKm ?: IntervalBoundaryAnalyzer.DEFAULT_CENTROID_FALLBACK_KM
+            warningsEn.add("Birthplace uses city/town centroid coordinates (~${radiusKm.toInt()} km heuristic radius, NOT a guaranteed street-level bound); D9 Lagna is checked across WGS-84 scaled offsets.")
+            warningsTe.add("జన్మస్థలానికి ఖచ్చితమైన చిరునామా బదులుగా నగర/పట్టణ కేంద్ర అక్షాంశాలు (~${radiusKm.toInt()} కి.మీ. పరిధి) ఉపయోగించబడ్డాయి; D9 లగ్నంపై స్థాన సున్నితత్వం పరిశీలించబడింది.")
         }
         if (ascendant is AscendantCalculationResult.Computed && ascendant.isHighLatitude) {
             warningsEn.add("High-latitude birthplace (≥ 66.5°): Lagna moves rapidly near the polar circle and is sensitive to small time errors.")
@@ -253,6 +254,7 @@ class JanmaKundaliEngine(
                 latitudeDeg = input.latitudeDeg,
                 longitudeDeg = input.longitudeDeg,
                 isApproximateBirthplace = input.isApproximateBirthplace,
+                birthplaceUncertaintyRadiusKm = input.birthplaceUncertaintyRadiusKm,
             )
 
             if (lagnaReport.stability == BoundaryStability.UNCERTAIN) {
@@ -286,8 +288,11 @@ class JanmaKundaliEngine(
                 moonPadaStability = moonReport.padaStability,
                 d9LagnaStability = d9Report.d9LagnaStability,
                 d9MoonStability = d9Report.d9MoonStability,
-                d9PlanetInstabilities = d9PlanetInstabilities,
+                d9PlanetInstabilities = (d9PlanetInstabilities + d9Report.planetStabilities.filterValues { it != BoundaryStability.STABLE }.keys).distinct(),
+                d9PlanetStabilities = d9Report.planetStabilities,
+                d9PlanetMotionStatuses = d9Report.planetMotionStatuses,
                 coordinateSensitiveD9Lagna = d9Report.coordinateSensitiveLagna,
+                birthplaceUncertaintyRadiusKm = d9Report.appliedCentroidRadiusKm,
                 candidateLagnaRashis = lagnaReport.candidateRashis,
                 candidateD9LagnaRashis = d9Report.candidateD9LagnaRashis,
                 candidateMoonRashis = moonReport.candidateRashis,
@@ -320,6 +325,7 @@ class JanmaKundaliEngine(
             latitudeDeg = input.latitudeDeg,
             longitudeDeg = input.longitudeDeg,
             isApproximateBirthplace = input.isApproximateBirthplace,
+            birthplaceUncertaintyRadiusKm = input.birthplaceUncertaintyRadiusKm,
         )
 
         val transitions = (lagnaReport.transitions + moonReport.transitions + d9Report.transitions)
@@ -405,8 +411,11 @@ class JanmaKundaliEngine(
             moonPadaStability = moonReport.padaStability,
             d9LagnaStability = d9Report.d9LagnaStability,
             d9MoonStability = d9Report.d9MoonStability,
-            d9PlanetInstabilities = d9PlanetInstabilities,
+            d9PlanetInstabilities = (d9PlanetInstabilities + d9Report.planetStabilities.filterValues { it != BoundaryStability.STABLE }.keys).distinct(),
+            d9PlanetStabilities = d9Report.planetStabilities,
+            d9PlanetMotionStatuses = d9Report.planetMotionStatuses,
             coordinateSensitiveD9Lagna = d9Report.coordinateSensitiveLagna,
+            birthplaceUncertaintyRadiusKm = d9Report.appliedCentroidRadiusKm,
             candidateLagnaRashis = lagnaReport.candidateRashis,
             candidateD9LagnaRashis = d9Report.candidateD9LagnaRashis,
             candidateMoonRashis = moonReport.candidateRashis,
@@ -536,7 +545,7 @@ class JanmaKundaliEngine(
     }
 
     companion object {
-        private const val STATIONARY_SPEED_THRESHOLD_DEG_PER_DAY = 0.01
+        internal const val STATIONARY_SPEED_THRESHOLD_DEG_PER_DAY = 0.01
         private const val MEAN_NODE_SPEED_DEG_PER_DAY = -0.0529538
     }
 }

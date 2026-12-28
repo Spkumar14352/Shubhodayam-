@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
@@ -68,6 +69,43 @@ sealed interface KundaliUiState {
         val profileUpdatedAtMs: Long,
         val conventionVersion: String = com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION,
     ) : KundaliUiState
+}
+
+sealed interface DashaUiState {
+    data object Idle : DashaUiState
+    data class Loading(val profileId: String) : DashaUiState
+    data class Loaded(
+        val result: com.example.astrology.dasha.VimshottariDashaResult,
+        val profileId: String,
+        val profileUpdatedAtMs: Long,
+        val yearConvention: com.example.astrology.dasha.DashaYearConvention,
+        val referenceDateEpochDay: Long,
+        val conventionVersion: String = com.example.astrology.dasha.DashaTimeline.CONVENTION_VERSION,
+    ) : DashaUiState
+}
+
+sealed interface TransitUiState {
+    data object Idle : TransitUiState
+    data class Loading(val referenceDateEpochDay: Long) : TransitUiState
+    data class Loaded(
+        val snapshot: com.example.astrology.transit.TransitSnapshot,
+        val profileId: String?,
+        val profileUpdatedAtMs: Long?,
+        val referenceDateEpochDay: Long,
+        val conventionVersion: String = com.example.astrology.transit.TransitSnapshot.CONVENTION_VERSION,
+    ) : TransitUiState
+}
+
+sealed interface TransitEventsUiState {
+    data object Idle : TransitEventsUiState
+    data class Searching(val daysForward: Int) : TransitEventsUiState
+    data class Completed(
+        val result: com.example.astrology.transit.TransitEventSearchResult.Completed,
+        val referenceDateEpochDay: Long,
+        val daysForward: Int,
+    ) : TransitEventsUiState
+    data object Cancelled : TransitEventsUiState
+    data class Error(val messageEn: String, val messageTe: String) : TransitEventsUiState
 }
 
 data class MainUiState(
@@ -111,6 +149,11 @@ data class MainUiState(
     val familyAndEventsState: com.example.data.repository.FamilyAndEventsState = com.example.data.repository.FamilyAndEventsState(),
     val birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
     val kundaliUiState: KundaliUiState = KundaliUiState.Idle,
+    val dashaUiState: DashaUiState = DashaUiState.Idle,
+    val dashaYearConvention: com.example.astrology.dasha.DashaYearConvention = com.example.astrology.dasha.DashaYearConvention.MEAN_JULIAN_365_25,
+    val transitReferenceDate: LocalDate = LocalDate.now(),
+    val transitUiState: TransitUiState = TransitUiState.Idle,
+    val transitEventsUiState: TransitEventsUiState = TransitEventsUiState.Idle,
     val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
     val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
     val panchangInitialViewMode: Int = 0,
@@ -134,7 +177,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val familyRepository = com.example.data.repository.FamilyAndEventsRepository(application)
     private val birthProfilesRepository = com.example.astrology.birthprofile.BirthProfilesRepository.create(application)
     private val janmaKundaliEngine = com.example.astrology.kundali.JanmaKundaliEngine()
+    private val dashaEvaluator = com.example.astrology.dasha.DashaUncertaintyEvaluator()
+    private val transitEngine = com.example.astrology.transit.PlanetaryTransitEngine()
     private var kundaliComputeJob: kotlinx.coroutines.Job? = null
+    private var dashaComputeJob: kotlinx.coroutines.Job? = null
+    private var transitComputeJob: kotlinx.coroutines.Job? = null
+    private var transitSearchJob: kotlinx.coroutines.Job? = null
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
     private val unregisterLocalDataCleared: () -> Unit = com.example.data.repository.AccountDeletionRepository.registerOnLocalDataCleared {
         birthProfilesRepository.notifyExternalWipeCompleted()
@@ -232,18 +280,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     is KundaliUiState.Loading -> matchedProfile == null || bState.hasLockedEncryptedData
                     KundaliUiState.Idle -> false
                 }
+                val currentDasha = _uiState.value.dashaUiState
+                val matchedDashaProfile = when (currentDasha) {
+                    is DashaUiState.Loaded -> bState.profiles.firstOrNull { it.id == currentDasha.profileId }
+                    is DashaUiState.Loading -> bState.profiles.firstOrNull { it.id == currentDasha.profileId }
+                    DashaUiState.Idle -> null
+                }
+                val isDashaStale = when (currentDasha) {
+                    is DashaUiState.Loaded -> matchedDashaProfile == null ||
+                        matchedDashaProfile.updatedAtMs != currentDasha.profileUpdatedAtMs ||
+                        currentDasha.yearConvention != _uiState.value.dashaYearConvention ||
+                        currentDasha.conventionVersion != com.example.astrology.dasha.DashaTimeline.CONVENTION_VERSION ||
+                        bState.hasLockedEncryptedData
+                    is DashaUiState.Loading -> matchedDashaProfile == null || bState.hasLockedEncryptedData
+                    DashaUiState.Idle -> false
+                }
                 _uiState.value = _uiState.value.copy(
                     birthProfilesState = bState,
                     kundaliUiState = if (isStale) KundaliUiState.Idle else currentKundali,
+                    dashaUiState = if (isDashaStale) DashaUiState.Idle else currentDasha,
                 )
                 if (isStale) {
                     kundaliComputeJob?.cancel()
+                    dashaComputeJob?.cancel()
+                    transitComputeJob?.cancel()
                     if (_uiState.value.moreDestination == MoreDestination.JANMA_KUNDALI &&
                         matchedProfile != null &&
                         !bState.hasLockedEncryptedData
                     ) {
                         computeKundaliForProfile(matchedProfile)
+                    } else if (bState.hasLockedEncryptedData) {
+                        invalidateKundali()
                     }
+                } else if (isDashaStale) {
+                    dashaComputeJob?.cancel()
                 }
             }
         }
@@ -711,20 +781,175 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // Discard stale chart computed against an edited or deleted profile.
                 return@launch
             }
+            val loadedState = KundaliUiState.Loaded(
+                result = computed,
+                profileId = requestProfileId,
+                profileUpdatedAtMs = requestUpdatedAt,
+                conventionVersion = com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION,
+            )
+            _uiState.value = _uiState.value.copy(kundaliUiState = loadedState)
+            val fullChart = (computed as? com.example.astrology.kundali.JanmaKundaliResult.FullChart)?.chart
+            computeDashaForProfile(latest)
+            computeTransits(latest, fullChart)
+        }
+    }
+
+    private fun transitInstantFor(date: LocalDate): java.time.Instant =
+        if (date == LocalDate.now()) {
+            java.time.Instant.now()
+        } else {
+            date.atTime(12, 0).toInstant(java.time.ZoneOffset.UTC)
+        }
+
+    fun setDashaYearConvention(convention: com.example.astrology.dasha.DashaYearConvention) {
+        if (_uiState.value.dashaYearConvention == convention) return
+        _uiState.value = _uiState.value.copy(
+            dashaYearConvention = convention,
+            dashaUiState = DashaUiState.Idle,
+        )
+        val bState = _uiState.value.birthProfilesState
+        val target = bState.activeProfile ?: bState.profiles.firstOrNull()
+        if (target != null && !bState.hasLockedEncryptedData) {
+            computeDashaForProfile(target, convention)
+        }
+    }
+
+    fun computeDashaForProfile(
+        profile: com.example.astrology.birthprofile.BirthProfile,
+        yearConvention: com.example.astrology.dasha.DashaYearConvention = _uiState.value.dashaYearConvention,
+        referenceDate: LocalDate = _uiState.value.transitReferenceDate,
+    ) {
+        dashaComputeJob?.cancel()
+        val requestProfileId = profile.id
+        val requestUpdatedAt = profile.updatedAtMs
+        val refEpochDay = referenceDate.toEpochDay()
+        val refInstant = transitInstantFor(referenceDate)
+        _uiState.value = _uiState.value.copy(
+            dashaUiState = DashaUiState.Loading(profileId = requestProfileId),
+        )
+        dashaComputeJob = viewModelScope.launch {
+            val evaluated = withContext(Dispatchers.Default) {
+                dashaEvaluator.evaluate(profile, refInstant, yearConvention)
+            }
+            val latest = _uiState.value.birthProfilesState.profiles.firstOrNull { it.id == requestProfileId }
+            if (latest == null ||
+                latest.updatedAtMs != requestUpdatedAt ||
+                _uiState.value.dashaYearConvention != yearConvention ||
+                _uiState.value.transitReferenceDate.toEpochDay() != refEpochDay
+            ) {
+                return@launch
+            }
             _uiState.value = _uiState.value.copy(
-                kundaliUiState = KundaliUiState.Loaded(
-                    result = computed,
+                dashaUiState = DashaUiState.Loaded(
+                    result = evaluated,
                     profileId = requestProfileId,
                     profileUpdatedAtMs = requestUpdatedAt,
-                    conventionVersion = com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION,
+                    yearConvention = yearConvention,
+                    referenceDateEpochDay = refEpochDay,
                 ),
             )
         }
     }
 
+    fun retryActiveDasha() {
+        val bState = _uiState.value.birthProfilesState
+        val target = bState.activeProfile ?: bState.profiles.firstOrNull() ?: return
+        if (!bState.hasLockedEncryptedData) {
+            computeDashaForProfile(target)
+        }
+    }
+
+    fun setTransitReferenceDate(date: LocalDate) {
+        _uiState.value = _uiState.value.copy(
+            transitReferenceDate = date,
+            transitEventsUiState = TransitEventsUiState.Idle,
+        )
+        transitSearchJob?.cancel()
+        val bState = _uiState.value.birthProfilesState
+        val active = if (!bState.hasLockedEncryptedData) bState.activeProfile ?: bState.profiles.firstOrNull() else null
+        val fullChart = ((_uiState.value.kundaliUiState as? KundaliUiState.Loaded)?.result as? com.example.astrology.kundali.JanmaKundaliResult.FullChart)?.chart
+        computeTransits(active, fullChart, date)
+        if (active != null) {
+            computeDashaForProfile(active, _uiState.value.dashaYearConvention, date)
+        }
+    }
+
+    fun computeTransits(
+        profile: com.example.astrology.birthprofile.BirthProfile? = null,
+        natalChart: com.example.astrology.kundali.JanmaKundaliChart? = null,
+        referenceDate: LocalDate = _uiState.value.transitReferenceDate,
+    ) {
+        transitComputeJob?.cancel()
+        val refEpochDay = referenceDate.toEpochDay()
+        val refInstant = transitInstantFor(referenceDate)
+        val displayTz = profile?.birthplace?.timeZoneId ?: "Asia/Kolkata"
+        val reqProfileId = profile?.id
+        val reqUpdatedAt = profile?.updatedAtMs
+        _uiState.value = _uiState.value.copy(
+            transitUiState = TransitUiState.Loading(referenceDateEpochDay = refEpochDay),
+        )
+        transitComputeJob = viewModelScope.launch {
+            val snap = withContext(Dispatchers.Default) {
+                transitEngine.computeSnapshot(refInstant, displayTz, natalChart)
+            }
+            if (_uiState.value.transitReferenceDate.toEpochDay() != refEpochDay) return@launch
+            _uiState.value = _uiState.value.copy(
+                transitUiState = TransitUiState.Loaded(
+                    snapshot = snap,
+                    profileId = reqProfileId,
+                    profileUpdatedAtMs = reqUpdatedAt,
+                    referenceDateEpochDay = refEpochDay,
+                ),
+            )
+        }
+    }
+
+    fun searchTransitEvents(daysForward: Int = 90) {
+        transitSearchJob?.cancel()
+        val refDate = _uiState.value.transitReferenceDate
+        val refEpochDay = refDate.toEpochDay()
+        val startUtc = transitInstantFor(refDate)
+        val endUtc = startUtc.plusSeconds(daysForward.toLong() * 86_400L)
+        _uiState.value = _uiState.value.copy(
+            transitEventsUiState = TransitEventsUiState.Searching(daysForward = daysForward),
+        )
+        transitSearchJob = viewModelScope.launch {
+            val searchResult = withContext(Dispatchers.Default) {
+                transitEngine.searchEvents(
+                    rangeStartUtc = startUtc,
+                    rangeEndUtc = endUtc,
+                    includeMoonNakshatra = false,
+                    isCancelled = { !isActive },
+                )
+            }
+            val nextState = when (searchResult) {
+                is com.example.astrology.transit.TransitEventSearchResult.Completed ->
+                    TransitEventsUiState.Completed(searchResult, refEpochDay, daysForward)
+                com.example.astrology.transit.TransitEventSearchResult.Cancelled ->
+                    TransitEventsUiState.Cancelled
+                is com.example.astrology.transit.TransitEventSearchResult.UnsupportedRange ->
+                    TransitEventsUiState.Error(searchResult.messageEn, searchResult.messageTe)
+            }
+            _uiState.value = _uiState.value.copy(transitEventsUiState = nextState)
+        }
+    }
+
+    fun cancelTransitEventSearch() {
+        transitSearchJob?.cancel()
+        _uiState.value = _uiState.value.copy(transitEventsUiState = TransitEventsUiState.Cancelled)
+    }
+
     private fun invalidateKundali() {
         kundaliComputeJob?.cancel()
-        _uiState.value = _uiState.value.copy(kundaliUiState = KundaliUiState.Idle)
+        dashaComputeJob?.cancel()
+        transitComputeJob?.cancel()
+        transitSearchJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            kundaliUiState = KundaliUiState.Idle,
+            dashaUiState = DashaUiState.Idle,
+            transitUiState = TransitUiState.Idle,
+            transitEventsUiState = TransitEventsUiState.Idle,
+        )
     }
 
     fun importFamilyFromNumerology(): Int =
@@ -799,6 +1024,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 computeKundaliForProfile(target)
             } else {
                 invalidateKundali()
+                computeTransits(null, null)
             }
         }
     }

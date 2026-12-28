@@ -56,7 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.DashaUiState
 import com.example.KundaliUiState
+import com.example.TransitEventsUiState
+import com.example.TransitUiState
+import com.example.astrology.dasha.DashaYearConvention
 import com.example.astrology.birthprofile.BirthProfile
 import com.example.astrology.birthprofile.BirthProfilesState
 import com.example.astrology.birthprofile.BirthTimeAccuracy
@@ -74,6 +78,7 @@ import com.example.ui.theme.BrandAntiqueGold
 import com.example.ui.theme.BrandCream
 import com.example.ui.theme.BrandDeepTeal
 import com.example.ui.theme.BrandSecondaryTeal
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -91,16 +96,39 @@ fun JanmaKundaliScreen(
     onManageProfiles: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dashaUiState: DashaUiState = DashaUiState.Idle,
+    dashaYearConvention: DashaYearConvention = DashaYearConvention.MEAN_JULIAN_365_25,
+    transitReferenceDate: LocalDate = LocalDate.now(),
+    transitUiState: TransitUiState = TransitUiState.Idle,
+    transitEventsUiState: TransitEventsUiState = TransitEventsUiState.Idle,
+    onSelectDashaYearConvention: (DashaYearConvention) -> Unit = {},
+    onRetryDasha: () -> Unit = {},
+    onSelectTransitDate: (LocalDate) -> Unit = {},
+    onSearchTransitEvents: (Int) -> Unit = {},
+    onCancelTransitEventSearch: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val isTe = language == Language.TELUGU
     var selectedTab by remember { mutableStateOf(KundaliTab.OVERVIEW) }
+    var showGeneralTransitsWhenEmpty by remember { mutableStateOf(false) }
     var selectedRashiIndex by remember { mutableStateOf<Int?>(null) }
     var selectedD9RashiIndex by remember { mutableStateOf<Int?>(null) }
     var selectedHouseSystem by remember { mutableStateOf(HouseSystemType.WHOLE_SIGN) }
 
     val activeProfile = birthProfilesState.activeProfile ?: birthProfilesState.profiles.firstOrNull()
-    val fullChart = ((kundaliUiState as? KundaliUiState.Loaded)?.result as? JanmaKundaliResult.FullChart)?.chart
+    val loadedResult = (kundaliUiState as? KundaliUiState.Loaded)?.result
+    val fullChart = (loadedResult as? JanmaKundaliResult.FullChart)?.chart
+    val unknownTimeSummary = (loadedResult as? JanmaKundaliResult.UnknownTimeSummary)?.summary
+    val availableTabs = remember(fullChart, unknownTimeSummary) {
+        when {
+            fullChart != null -> KundaliTab.entries
+            unknownTimeSummary != null -> listOf(KundaliTab.OVERVIEW, KundaliTab.DASHA, KundaliTab.TRANSITS)
+            else -> emptyList()
+        }
+    }
+    if (availableTabs.isNotEmpty() && selectedTab !in availableTabs) {
+        selectedTab = availableTabs.first()
+    }
 
     Scaffold(
         modifier = modifier
@@ -144,9 +172,9 @@ fun JanmaKundaliScreen(
                             )
                             Text(
                                 text = if (isTe) {
-                                    "D1 రాశి • D9 నవాంశ • భావ చక్రం • ఆఫ్‌లైన్"
+                                    "D1 • D9 • భావం • మహాదశ • గోచారం"
                                 } else {
-                                    "D1 Rashi • D9 Navamsa • Bhava • Offline"
+                                    "D1 • D9 • Bhava • Dasha • Transits"
                                 },
                                 fontSize = 11.5.sp,
                                 color = BrandAntiqueGold,
@@ -168,16 +196,17 @@ fun JanmaKundaliScreen(
                 }
             }
 
-            // 6-Tab Scrollable Navigation (only shown when a full chart is loaded)
-            if (fullChart != null && !birthProfilesState.hasLockedEncryptedData && activeProfile != null) {
+            // Scrollable Navigation (Full chart: all tabs; Unknown time: Overview, Dasha, Transits)
+            if (availableTabs.isNotEmpty() && !birthProfilesState.hasLockedEncryptedData && activeProfile != null) {
+                val activeTabIdx = availableTabs.indexOf(selectedTab).coerceAtLeast(0)
                 ScrollableTabRow(
-                    selectedTabIndex = selectedTab.ordinal,
+                    selectedTabIndex = activeTabIdx,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = BrandSecondaryTeal,
                     edgePadding = 12.dp,
                     modifier = Modifier.fillMaxWidth().testTag("kundali_tab_row"),
                 ) {
-                    KundaliTab.entries.forEach { tab ->
+                    availableTabs.forEach { tab ->
                         Tab(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
@@ -286,7 +315,33 @@ fun JanmaKundaliScreen(
                                 ) {
                                     Text(if (isTe) "జన్మ వివరాలు నమోదు చేయండి" else "Manage Birth Profiles")
                                 }
+                                OutlinedButton(
+                                    onClick = { showGeneralTransitsWhenEmpty = !showGeneralTransitsWhenEmpty },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_general_transits_toggle_btn"),
+                                ) {
+                                    Text(
+                                        if (showGeneralTransitsWhenEmpty) {
+                                            if (isTe) "గోచారం దాచు" else "Hide General Transits"
+                                        } else {
+                                            if (isTe) "సాధారణ గ్రహ గోచారం చూడండి" else "View General Transits"
+                                        },
+                                    )
+                                }
                             }
+                        }
+                    }
+                    if (showGeneralTransitsWhenEmpty) {
+                        item {
+                            PlanetaryTransitsTabSection(
+                                transitUiState = transitUiState,
+                                transitEventsUiState = transitEventsUiState,
+                                referenceDate = transitReferenceDate,
+                                displayTimeZoneId = "Asia/Kolkata",
+                                language = language,
+                                onSelectDate = onSelectTransitDate,
+                                onSearchEvents = onSearchTransitEvents,
+                                onCancelSearch = onCancelTransitEventSearch,
+                            )
                         }
                     }
                     item { ResponsibleAstrologyCard(isTe) }
@@ -376,7 +431,31 @@ fun JanmaKundaliScreen(
                                 }
                             }
                             is JanmaKundaliResult.UnknownTimeSummary -> {
-                                item { UnknownTimeSummarySection(res.summary, isTe) }
+                                when (selectedTab) {
+                                    KundaliTab.DASHA -> item {
+                                        DashaTimelineTabSection(
+                                            dashaUiState = dashaUiState,
+                                            yearConvention = dashaYearConvention,
+                                            displayTimeZoneId = activeProfile.birthplace.timeZoneId,
+                                            language = language,
+                                            onSelectYearConvention = onSelectDashaYearConvention,
+                                            onRetry = onRetryDasha,
+                                        )
+                                    }
+                                    KundaliTab.TRANSITS -> item {
+                                        PlanetaryTransitsTabSection(
+                                            transitUiState = transitUiState,
+                                            transitEventsUiState = transitEventsUiState,
+                                            referenceDate = transitReferenceDate,
+                                            displayTimeZoneId = activeProfile.birthplace.timeZoneId,
+                                            language = language,
+                                            onSelectDate = onSelectTransitDate,
+                                            onSearchEvents = onSearchTransitEvents,
+                                            onCancelSearch = onCancelTransitEventSearch,
+                                        )
+                                    }
+                                    else -> item { UnknownTimeSummarySection(res.summary, isTe) }
+                                }
                             }
                             is JanmaKundaliResult.FullChart -> {
                                 val chart = res.chart
@@ -409,6 +488,8 @@ fun JanmaKundaliScreen(
                                                 onOpenD1 = { selectedTab = KundaliTab.D1_RASHI },
                                                 onOpenD9 = { selectedTab = KundaliTab.D9_NAVAMSA },
                                                 onOpenBhava = { selectedTab = KundaliTab.BHAVA },
+                                                onOpenDasha = { selectedTab = KundaliTab.DASHA },
+                                                onOpenTransits = { selectedTab = KundaliTab.TRANSITS },
                                             )
                                         }
                                         item { CalculationMethodCard(chart, isTe) }
@@ -487,9 +568,39 @@ fun JanmaKundaliScreen(
                                             )
                                         }
                                     }
+                                    KundaliTab.DASHA -> {
+                                        item {
+                                            DashaTimelineTabSection(
+                                                dashaUiState = dashaUiState,
+                                                yearConvention = dashaYearConvention,
+                                                displayTimeZoneId = activeProfile.birthplace.timeZoneId,
+                                                language = language,
+                                                onSelectYearConvention = onSelectDashaYearConvention,
+                                                onRetry = onRetryDasha,
+                                            )
+                                        }
+                                    }
+                                    KundaliTab.TRANSITS -> {
+                                        item {
+                                            PlanetaryTransitsTabSection(
+                                                transitUiState = transitUiState,
+                                                transitEventsUiState = transitEventsUiState,
+                                                referenceDate = transitReferenceDate,
+                                                displayTimeZoneId = activeProfile.birthplace.timeZoneId,
+                                                language = language,
+                                                onSelectDate = onSelectTransitDate,
+                                                onSearchEvents = onSearchTransitEvents,
+                                                onCancelSearch = onCancelTransitEventSearch,
+                                            )
+                                        }
+                                    }
                                     KundaliTab.METHODS -> {
                                         item {
-                                            CalculationMethodsTabSection(chart = chart, isTe = isTe)
+                                            CalculationMethodsTabSection(
+                                                chart = chart,
+                                                isTe = isTe,
+                                                dashaYearConvention = dashaYearConvention,
+                                            )
                                         }
                                     }
                                 }
@@ -510,6 +621,8 @@ private fun QuickChartActionsRow(
     onOpenD1: () -> Unit,
     onOpenD9: () -> Unit,
     onOpenBhava: () -> Unit,
+    onOpenDasha: () -> Unit,
+    onOpenTransits: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -532,6 +645,18 @@ private fun QuickChartActionsRow(
             modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_bhava"),
         ) {
             Text(if (isTe) "భావ చక్రం" else "Open Bhava")
+        }
+        OutlinedButton(
+            onClick = onOpenDasha,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_dasha"),
+        ) {
+            Text(if (isTe) "మహాదశ" else "Open Dasha")
+        }
+        OutlinedButton(
+            onClick = onOpenTransits,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_transits"),
+        ) {
+            Text(if (isTe) "గ్రహ గోచారం" else "Open Transits")
         }
     }
 }

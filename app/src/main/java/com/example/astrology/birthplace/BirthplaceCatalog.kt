@@ -97,6 +97,7 @@ object BirthplaceCatalog {
             sourceUrl = "https://www.wikidata.org/wiki/Q200016",
             verificationStatus = BirthplaceVerificationStatus.DISCREPANCY_FLAGGED,
             precisionNote = "Metro centroid offset 7.85 km vs Wikidata (17.693889, 83.292222); not silently overwritten.",
+            uncertaintyRadiusKm = 8.0,
         ),
         BirthplaceEntry(
             id = "in_ap_tirupati",
@@ -655,6 +656,7 @@ object BirthplaceCatalog {
             sourceUrl = "https://www.wikidata.org/wiki/Q1353",
             verificationStatus = BirthplaceVerificationStatus.DISCREPANCY_FLAGGED,
             precisionNote = "Metro centroid offset 16.256 km vs Wikidata (28.61, 77.23); not silently overwritten.",
+            uncertaintyRadiusKm = 17.0,
         ),
         BirthplaceEntry(
             id = "in_wb_kolkata",

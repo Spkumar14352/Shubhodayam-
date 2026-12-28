@@ -1,5 +1,6 @@
 package com.example.screens
 
+import java.time.LocalDate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -203,6 +204,16 @@ fun MoreScreen(
     onClearAllLocalFamilyData: () -> Unit = {},
     birthProfilesState: com.example.astrology.birthprofile.BirthProfilesState = com.example.astrology.birthprofile.BirthProfilesState(),
     kundaliUiState: com.example.KundaliUiState = com.example.KundaliUiState.Idle,
+    dashaUiState: com.example.DashaUiState = com.example.DashaUiState.Idle,
+    dashaYearConvention: com.example.astrology.dasha.DashaYearConvention = com.example.astrology.dasha.DashaYearConvention.MEAN_JULIAN_365_25,
+    transitReferenceDate: LocalDate = LocalDate.now(),
+    transitUiState: com.example.TransitUiState = com.example.TransitUiState.Idle,
+    transitEventsUiState: com.example.TransitEventsUiState = com.example.TransitEventsUiState.Idle,
+    onSelectDashaYearConvention: (com.example.astrology.dasha.DashaYearConvention) -> Unit = {},
+    onRetryDasha: () -> Unit = {},
+    onSelectTransitDate: (LocalDate) -> Unit = {},
+    onSearchTransitEvents: (Int) -> Unit = {},
+    onCancelTransitEventSearch: () -> Unit = {},
     onSelectActiveBirthProfile: (String) -> Unit = {},
     onSaveBirthProfile: (
         com.example.astrology.birthprofile.BirthProfile,
@@ -483,7 +494,17 @@ fun MoreScreen(
             kundaliUiState = kundaliUiState,
             onSelectProfile = onViewKundaliForProfile,
             onManageProfiles = { onNavigate(MoreDestination.BIRTH_PROFILES) },
-            onBack = onBack
+            onBack = onBack,
+            dashaUiState = dashaUiState,
+            dashaYearConvention = dashaYearConvention,
+            transitReferenceDate = transitReferenceDate,
+            transitUiState = transitUiState,
+            transitEventsUiState = transitEventsUiState,
+            onSelectDashaYearConvention = onSelectDashaYearConvention,
+            onRetryDasha = onRetryDasha,
+            onSelectTransitDate = onSelectTransitDate,
+            onSearchTransitEvents = onSearchTransitEvents,
+            onCancelTransitEventSearch = onCancelTransitEventSearch,
         )
         MoreDestination.AI_PANDIT -> AiPanditSubScreen(
             language = language,
