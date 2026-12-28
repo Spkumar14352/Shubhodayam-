@@ -50,8 +50,8 @@ class Phase5ATempleAndReleaseConfigTest {
     @Test
     fun rc1BuildConfigVersioningAndDebugAdMobTestIdsAreAccurate() {
         assertEquals("com.spk.shubhodaya", BuildConfig.APPLICATION_ID)
-        assertEquals(2, BuildConfig.VERSION_CODE)
-        assertEquals("1.0.0-rc1", BuildConfig.VERSION_NAME)
+        assertEquals(3, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
         assertTrue(BuildConfig.DEBUG)
         assertFalse(BuildConfig.ADMOB_RELEASE_APP_CONFIGURED)
         assertTrue(

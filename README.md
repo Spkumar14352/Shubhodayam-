@@ -37,6 +37,22 @@ node --test supabase/tests/backend_contracts.test.mjs
 
 All current and future backend work must reuse the existing **Shubhodayam** Supabase project (`vdumcpaxmdgjzmfxeplu`, Mumbai region, Free plan) and existing Edge Functions (`ai-proxy`, `cricket-proxy`, `live-status`, `delete-account`) with version-controlled backward-compatible SQL migrations under `supabase/migrations/`, RLS enabled on all application tables, zero `service_role`/provider secrets in the APK, and a Backend Change Summary in every phase report.
 
+## Phase 6A Documentation — Final Production Readiness & Feature Freeze
+
+Latest verified Phase 6A state (`versionName = "1.0.0"`, proposed `versionCode = 3`, baseline `baa533faa3529585ef66ccddac98436ad14ce770`): **feature freeze enforced**, **58 suites / 367 Android tests passed**, **44/44 Node tests passed** (`ai_proxy_personalized.test.mjs` now wired in CI), **static hygiene 0 findings**, **0 lint errors / 141 warnings / 2 hints**, **34,931,067 bytes (33.31 MiB) debug APK** (`0db16d0f97c6ed822c72c8c236129d05fa4121df162d086ea52744b54b7cb3ed`, `8/8` uncompressed `.so`, 16 KB aligned). CI `release-candidate` now fails closed if signing or production AdMob secrets are missing or use test IDs. **Final Decision: NO-GO for public production** pending upload keystore signing, production AdMob IDs, `app-ads.txt`, live `ai-proxy` deployment & `SUPABASE_ANON_KEY`, Play Console `versionCode` confirmation, remote CI, and physical device UAT.
+
+- `docs/phase6a/IMPLEMENTATION_SUMMARY.md`
+- `docs/phase6a/RELEASE_BLOCKER_REGISTER.md`
+- `docs/phase6a/PRODUCTION_SECURITY_AUDIT.md`
+- `docs/phase6a/BACKEND_DEPLOYMENT_CHECKLIST.md`
+- `docs/phase6a/ADMOB_READINESS_REPORT.md`
+- `docs/phase6a/PLAY_STORE_COMPLIANCE.md`
+- `docs/phase6a/DATA_SAFETY_DRAFT.md`
+- `docs/phase6a/QA_TEST_REPORT.md`
+- `docs/phase6a/PHYSICAL_UAT_CHECKLIST.md`
+- `docs/phase6a/APK_AAB_ARTIFACT_MANIFEST.json`
+- `docs/phase6a/RELEASE_GO_NO_GO.md`
+
 ## Phase 5B.3 Documentation — Personalized AI Vedic Pandit & Astrology Intelligence
 
 Latest verified Phase 5B.3 build (`1.0.0-rc1`, `versionCode = 2`, baseline commit `958eaede9f06decd1008210dfe1ea369e75049d4`): **58 suites / 367 Android tests passed**, **44/44 Node backend & hygiene tests passed**, **static hygiene 0 findings**, **0 lint errors / 141 warnings / 2 hints**, **35,004,960 bytes (33.38 MiB) debug APK** (`0ab95c552d9141cf974d516e49f964a7303a3ca321c609599572f19b1840b8ed`). Adds partial Rashi-only compatibility & honest sampled Dasha uncertainty updates, opt-in zero-PII personalized AI Vedic Pandit modes (`5b3-astro-ctx-v1`), ephemeral session consent with preview dialog, 12 EN/TE/Roman Telugu categories, client+server personalized report redaction, and hardened `supabase/functions/ai-proxy/` source. **Live `ai-proxy` deployment, live endpoint smoke tests, git push/remote CI, and physical device screenshots are NOT executed / unavailable in container** (`GO` for internal review; `NO-GO` for public production).

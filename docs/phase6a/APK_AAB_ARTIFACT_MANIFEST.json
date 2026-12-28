@@ -1,0 +1,69 @@
+{
+  "phase": "6A",
+  "revision": "final-production-readiness-and-feature-freeze",
+  "appName": "Shubhodaya",
+  "appId": "com.spk.shubhodaya",
+  "versionName": "1.0.0",
+  "proposedVersionCode": 3,
+  "versionCodeRequiresPlayConsoleConfirmation": true,
+  "acceptedBaselineCommit": "baa533faa3529585ef66ccddac98436ad14ce770",
+  "minSdk": 24,
+  "targetSdk": 36,
+  "compileSdk": "36.1",
+  "artifacts": {
+    "debugApk": {
+      "status": "BUILT_AND_VERIFIED_LOCALLY",
+      "path": "app/build/outputs/apk/debug/app-debug.apk",
+      "bytes": 34931067,
+      "mib": 33.31,
+      "sha256": "0db16d0f97c6ed822c72c8c236129d05fa4121df162d086ea52744b54b7cb3ed",
+      "nativeSoCount": 8,
+      "allUncompressedAnd16KbAligned": true,
+      "adMobMode": "GOOGLE_TEST_IDS_ONLY"
+    },
+    "connectedQaApk": {
+      "status": "BLOCKED_NO_SUPABASE_ANON_KEY_IN_CONTAINER"
+    },
+    "signedReleaseAab": {
+      "status": "BLOCKED_NO_UPLOAD_KEYSTORE_OR_PROD_ADMOB_SECRETS"
+    },
+    "signedReleaseApk": {
+      "status": "BLOCKED_NO_UPLOAD_KEYSTORE_OR_PROD_ADMOB_SECRETS"
+    },
+    "r8MappingFile": {
+      "status": "NOT_APPLICABLE_IS_MINIFY_ENABLED_FALSE"
+    }
+  },
+  "signingCertificateFingerprint": "UNAVAILABLE_NO_KEYSTORE",
+  "tests": {
+    "androidSuites": 58,
+    "androidPassed": 367,
+    "androidFailures": 0,
+    "androidErrors": 0,
+    "androidSkipped": 0,
+    "nodePassed": 44,
+    "nodeFailed": 0,
+    "nodeSkipped": 0,
+    "staticHygieneFindings": 0
+  },
+  "lint": {
+    "debugErrors": 0,
+    "debugWarnings": 141,
+    "debugHints": 2,
+    "releaseLint": "NOT_RUN_BLOCKED_NO_RELEASE_SIGNING_CONFIG"
+  },
+  "supabaseProject": {
+    "ref": "vdumcpaxmdgjzmfxeplu",
+    "url": "https://vdumcpaxmdgjzmfxeplu.supabase.co",
+    "aiProxyDeploymentStatus": "NOT_DEPLOYED",
+    "liveEndpointVerification": "NOT_EXECUTED"
+  },
+  "adMob": {
+    "productionConfigStatus": "BLOCKED_MISSING_PROD_IDS",
+    "appAdsTxtStatus": "PENDING_OWNER_HOSTING_AND_VERIFICATION"
+  },
+  "physicalDeviceUat": "NOT_EXECUTED",
+  "githubRemoteCi": "PENDING_PUSH_OUTSIDE_CONTAINER",
+  "releaseDecision": "NO_GO_FOR_PUBLIC_PRODUCTION_PENDING_P0_BLOCKERS",
+  "secretsIncluded": false
+}

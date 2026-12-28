@@ -176,8 +176,9 @@ android {
     applicationId = "com.spk.shubhodaya"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.0.0-rc1"
+    // Proposed for first public Play release — confirm strictly greater than Play Console upload history.
+    versionCode = 3
+    versionName = "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

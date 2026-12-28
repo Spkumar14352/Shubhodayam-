@@ -537,7 +537,17 @@ private fun SavedCreationCard(
             try {
                 val file = File(creation.filePath)
                 if (file.exists() && file.length() > 0L) {
-                    BitmapFactory.decodeFile(file.absolutePath)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                    while (maxDim / sample > 720) {
+                        sample *= 2
+                    }
+                    BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample }
+                    )
                 } else {
                     null
                 }
