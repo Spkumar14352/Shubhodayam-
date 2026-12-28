@@ -96,6 +96,20 @@ sealed interface TransitUiState {
     ) : TransitUiState
 }
 
+sealed interface CompatibilityUiState {
+    data object Idle : CompatibilityUiState
+    data class Loading(val profileAId: String, val profileBId: String) : CompatibilityUiState
+    data class Loaded(
+        val result: com.example.astrology.compatibility.CompatibilityResult,
+        val profileAId: String,
+        val profileAUpdatedAtMs: Long,
+        val profileBId: String,
+        val profileBUpdatedAtMs: Long,
+        val roleMode: com.example.astrology.compatibility.CompatibilityRoleMode,
+        val conventionVersion: String = com.example.astrology.compatibility.CompatibilityComputationResult.CONVENTION_VERSION,
+    ) : CompatibilityUiState
+}
+
 sealed interface TransitEventsUiState {
     data object Idle : TransitEventsUiState
     data class Searching(val daysForward: Int) : TransitEventsUiState
@@ -154,6 +168,13 @@ data class MainUiState(
     val transitReferenceDate: LocalDate = LocalDate.now(),
     val transitUiState: TransitUiState = TransitUiState.Idle,
     val transitEventsUiState: TransitEventsUiState = TransitEventsUiState.Idle,
+    val compatibilityUiState: CompatibilityUiState = CompatibilityUiState.Idle,
+    val compatibilityPersonAId: String? = null,
+    val compatibilityPersonBId: String? = null,
+    val compatibilityRoleMode: com.example.astrology.compatibility.CompatibilityRoleMode =
+        com.example.astrology.compatibility.CompatibilityRoleMode.SHOW_BOTH_ORDERINGS,
+    val compatibilityIncludeRegional: Boolean = true,
+    val compatibilityIncludeKuja: Boolean = true,
     val reminderCenterState: com.example.data.repository.ReminderCenterState = com.example.data.repository.ReminderCenterState(),
     val homeDashboardConfig: com.example.data.phase4c.HomeDashboardConfig = com.example.data.phase4c.HomeDashboardConfig.default(),
     val panchangInitialViewMode: Int = 0,
@@ -179,10 +200,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val janmaKundaliEngine = com.example.astrology.kundali.JanmaKundaliEngine()
     private val dashaEvaluator = com.example.astrology.dasha.DashaUncertaintyEvaluator()
     private val transitEngine = com.example.astrology.transit.PlanetaryTransitEngine()
+    private val compatibilityEngine = com.example.astrology.compatibility.CompatibilityEngine()
     private var kundaliComputeJob: kotlinx.coroutines.Job? = null
     private var dashaComputeJob: kotlinx.coroutines.Job? = null
     private var transitComputeJob: kotlinx.coroutines.Job? = null
     private var transitSearchJob: kotlinx.coroutines.Job? = null
+    private var compatibilityComputeJob: kotlinx.coroutines.Job? = null
     private val reminderCenterRepository = com.example.data.repository.ReminderCenterRepository(application)
     private val unregisterLocalDataCleared: () -> Unit = com.example.data.repository.AccountDeletionRepository.registerOnLocalDataCleared {
         birthProfilesRepository.notifyExternalWipeCompleted()
@@ -939,16 +962,130 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(transitEventsUiState = TransitEventsUiState.Cancelled)
     }
 
+    fun selectCompatibilityProfileA(profileId: String?) {
+        compatibilityComputeJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            compatibilityPersonAId = profileId,
+            compatibilityUiState = CompatibilityUiState.Idle,
+        )
+    }
+
+    fun selectCompatibilityProfileB(profileId: String?) {
+        compatibilityComputeJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            compatibilityPersonBId = profileId,
+            compatibilityUiState = CompatibilityUiState.Idle,
+        )
+    }
+
+    fun setCompatibilityRoleMode(mode: com.example.astrology.compatibility.CompatibilityRoleMode) {
+        _uiState.value = _uiState.value.copy(compatibilityRoleMode = mode)
+        if (_uiState.value.compatibilityUiState is CompatibilityUiState.Loaded) {
+            compareCompatibilityProfiles()
+        }
+    }
+
+    fun setCompatibilityIncludeRegional(include: Boolean) {
+        _uiState.value = _uiState.value.copy(compatibilityIncludeRegional = include)
+        if (_uiState.value.compatibilityUiState is CompatibilityUiState.Loaded) {
+            compareCompatibilityProfiles()
+        }
+    }
+
+    fun setCompatibilityIncludeKuja(include: Boolean) {
+        _uiState.value = _uiState.value.copy(compatibilityIncludeKuja = include)
+        if (_uiState.value.compatibilityUiState is CompatibilityUiState.Loaded) {
+            compareCompatibilityProfiles()
+        }
+    }
+
+    fun swapCompatibilityProfiles() {
+        val st = _uiState.value
+        _uiState.value = st.copy(
+            compatibilityPersonAId = st.compatibilityPersonBId,
+            compatibilityPersonBId = st.compatibilityPersonAId,
+        )
+        if (st.compatibilityUiState is CompatibilityUiState.Loaded) {
+            compareCompatibilityProfiles()
+        }
+    }
+
+    fun clearCompatibility() {
+        compatibilityComputeJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            compatibilityUiState = CompatibilityUiState.Idle,
+            compatibilityPersonAId = null,
+            compatibilityPersonBId = null,
+        )
+    }
+
+    fun compareCompatibilityProfiles() {
+        val st = _uiState.value
+        if (st.birthProfilesState.hasLockedEncryptedData) {
+            clearCompatibility()
+            return
+        }
+        val idA = st.compatibilityPersonAId ?: return
+        val idB = st.compatibilityPersonBId ?: return
+        val profA = st.birthProfilesState.profiles.firstOrNull { it.id == idA } ?: return
+        val profB = st.birthProfilesState.profiles.firstOrNull { it.id == idB } ?: return
+        val updA = profA.updatedAtMs
+        val updB = profB.updatedAtMs
+        val mode = st.compatibilityRoleMode
+        val incReg = st.compatibilityIncludeRegional
+        val incKuja = st.compatibilityIncludeKuja
+
+        compatibilityComputeJob?.cancel()
+        _uiState.value = st.copy(
+            compatibilityUiState = CompatibilityUiState.Loading(profA.id, profB.id),
+        )
+        compatibilityComputeJob = viewModelScope.launch {
+            val res = withContext(Dispatchers.Default) {
+                compatibilityEngine.compare(
+                    personA = profA,
+                    personB = profB,
+                    roleMode = mode,
+                    includeRegionalMatching = incReg,
+                    includeKujaDosha = incKuja,
+                )
+            }
+            val latest = _uiState.value
+            val latestA = latest.birthProfilesState.profiles.firstOrNull { it.id == idA }
+            val latestB = latest.birthProfilesState.profiles.firstOrNull { it.id == idB }
+            if (latest.birthProfilesState.hasLockedEncryptedData ||
+                latestA == null || latestA.updatedAtMs != updA ||
+                latestB == null || latestB.updatedAtMs != updB ||
+                latest.compatibilityPersonAId != idA ||
+                latest.compatibilityPersonBId != idB
+            ) {
+                // Discard stale comparison computed before edit/delete/lock/reselection.
+                return@launch
+            }
+            _uiState.value = latest.copy(
+                compatibilityUiState = CompatibilityUiState.Loaded(
+                    result = res,
+                    profileAId = idA,
+                    profileAUpdatedAtMs = updA,
+                    profileBId = idB,
+                    profileBUpdatedAtMs = updB,
+                    roleMode = mode,
+                ),
+            )
+        }
+    }
+
     private fun invalidateKundali() {
         kundaliComputeJob?.cancel()
         dashaComputeJob?.cancel()
         transitComputeJob?.cancel()
         transitSearchJob?.cancel()
+        compatibilityComputeJob?.cancel()
         _uiState.value = _uiState.value.copy(
             kundaliUiState = KundaliUiState.Idle,
             dashaUiState = DashaUiState.Idle,
             transitUiState = TransitUiState.Idle,
             transitEventsUiState = TransitEventsUiState.Idle,
+            compatibilityUiState = CompatibilityUiState.Idle,
         )
     }
 

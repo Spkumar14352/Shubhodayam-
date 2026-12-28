@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.LiveTv
@@ -214,6 +215,21 @@ fun MoreScreen(
     onSelectTransitDate: (LocalDate) -> Unit = {},
     onSearchTransitEvents: (Int) -> Unit = {},
     onCancelTransitEventSearch: () -> Unit = {},
+    compatibilityUiState: com.example.CompatibilityUiState = com.example.CompatibilityUiState.Idle,
+    compatibilityPersonAId: String? = null,
+    compatibilityPersonBId: String? = null,
+    compatibilityRoleMode: com.example.astrology.compatibility.CompatibilityRoleMode =
+        com.example.astrology.compatibility.CompatibilityRoleMode.SHOW_BOTH_ORDERINGS,
+    compatibilityIncludeRegional: Boolean = true,
+    compatibilityIncludeKuja: Boolean = true,
+    onSelectCompatibilityA: (String?) -> Unit = {},
+    onSelectCompatibilityB: (String?) -> Unit = {},
+    onSelectCompatibilityRoleMode: (com.example.astrology.compatibility.CompatibilityRoleMode) -> Unit = {},
+    onToggleCompatibilityRegional: (Boolean) -> Unit = {},
+    onToggleCompatibilityKuja: (Boolean) -> Unit = {},
+    onSwapCompatibility: () -> Unit = {},
+    onCompareCompatibility: () -> Unit = {},
+    onClearCompatibility: () -> Unit = {},
     onSelectActiveBirthProfile: (String) -> Unit = {},
     onSaveBirthProfile: (
         com.example.astrology.birthprofile.BirthProfile,
@@ -505,6 +521,26 @@ fun MoreScreen(
             onSelectTransitDate = onSelectTransitDate,
             onSearchTransitEvents = onSearchTransitEvents,
             onCancelTransitEventSearch = onCancelTransitEventSearch,
+        )
+        MoreDestination.MARRIAGE_COMPATIBILITY -> com.example.screens.compatibility.CompatibilityScreen(
+            language = language,
+            birthProfilesState = birthProfilesState,
+            compatibilityUiState = compatibilityUiState,
+            selectedPersonAId = compatibilityPersonAId,
+            selectedPersonBId = compatibilityPersonBId,
+            roleMode = compatibilityRoleMode,
+            includeRegional = compatibilityIncludeRegional,
+            includeKuja = compatibilityIncludeKuja,
+            onSelectPersonA = onSelectCompatibilityA,
+            onSelectPersonB = onSelectCompatibilityB,
+            onSelectRoleMode = onSelectCompatibilityRoleMode,
+            onToggleRegional = onToggleCompatibilityRegional,
+            onToggleKuja = onToggleCompatibilityKuja,
+            onSwap = onSwapCompatibility,
+            onCompare = onCompareCompatibility,
+            onClear = onClearCompatibility,
+            onManageProfiles = { onNavigate(MoreDestination.BIRTH_PROFILES) },
+            onBack = onBack,
         )
         MoreDestination.AI_PANDIT -> AiPanditSubScreen(
             language = language,
@@ -806,6 +842,19 @@ private fun MoreHubContent(
                 iconTintLight = Color(0xFF062F30),
                 iconTintDark = Color(0xFFD6A344),
                 testTag = "more_grid_janma_kundali"
+            ),
+            MoreFeatureTile(
+                id = "marriage_compatibility",
+                destination = MoreDestination.MARRIAGE_COMPATIBILITY,
+                titleTe = "వివాహ పొంతన",
+                titleEn = "Marriage Compatibility",
+                keywords = "marriage compatibility vivaha pontana ashtakoota guna milan porutham kuja dosha matching",
+                icon = Icons.Default.FavoriteBorder,
+                lightBg = Color(0xFFF9F1E2),
+                darkBg = Color(0xFF1A2827),
+                iconTintLight = Color(0xFF062F30),
+                iconTintDark = Color(0xFFD6A344),
+                testTag = "more_grid_marriage_compatibility"
             ),
             MoreFeatureTile(
                 id = "ai_pandit",

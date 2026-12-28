@@ -605,12 +605,15 @@ private fun ExpandableMahadashaCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (range != null && (range.earliestStartUtc != range.latestStartUtc || range.earliestEndUtc != range.latestEndUtc)) {
+                        val prefix = if (range.isMonotonicEnvelopeProven) {
+                            if (isTe) "అంచనా పరిధి (అయనాంశ ±${"%.2f".format(range.ayanamsaMarginDeg)}°): "
+                            else "Range (incl. ±${"%.2f".format(range.ayanamsaMarginDeg)}° ayanamsa): "
+                        } else {
+                            if (isTe) "సుమారు పరిధి మాత్రమే: "
+                            else "Approximate range only: "
+                        }
                         Text(
-                            text = if (isTe) {
-                                "పరిధి: ${formatDashaDate(range.earliestStartUtc, zoneId)}..${formatDashaDate(range.latestStartUtc, zoneId)} → ${formatDashaDate(range.earliestEndUtc, zoneId)}..${formatDashaDate(range.latestEndUtc, zoneId)}"
-                            } else {
-                                "Range: ${formatDashaDate(range.earliestStartUtc, zoneId)}–${formatDashaDate(range.latestStartUtc, zoneId)} → ${formatDashaDate(range.earliestEndUtc, zoneId)}–${formatDashaDate(range.latestEndUtc, zoneId)}"
-                            },
+                            text = "$prefix${formatDashaDate(range.earliestStartUtc, zoneId)}–${formatDashaDate(range.latestStartUtc, zoneId)} → ${formatDashaDate(range.earliestEndUtc, zoneId)}–${formatDashaDate(range.latestEndUtc, zoneId)}",
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.error,
                         )

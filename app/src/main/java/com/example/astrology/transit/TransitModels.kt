@@ -42,6 +42,17 @@ enum class TransitEventType(val labelEn: String, val labelTe: String) {
         if (language == Language.TELUGU) labelTe else labelEn
 }
 
+enum class TransitTraversalKind(val labelEn: String, val labelTe: String) {
+    NORMAL_FORWARD("Normal forward ingress", "సాధారణ మార్గి ప్రవేశం"),
+    NORMAL_CYCLE_COMPLETION("Normal zodiac cycle completion", "సాధారణ రాశి చక్ర పునఃప్రవేశం"),
+    RETROGRADE_REENTRY("Retrograde re-entry", "వక్ర పునఃప్రవేశం"),
+    DIRECT_REENTRY_AFTER_RETROGRADE("Direct re-entry after retrograde", "వక్రం తర్వాత మార్గి పునఃప్రవేశం"),
+    MEAN_NODE_REGRESSION("Normal mean lunar node regression", "సాధారణ సగటు పాత గతి");
+
+    fun label(language: Language): String =
+        if (language == Language.TELUGU) labelTe else labelEn
+}
+
 data class TransitEvent(
     val grahaId: GrahaId,
     val eventType: TransitEventType,
@@ -51,6 +62,7 @@ data class TransitEvent(
     val fromLabelTe: String,
     val toLabelTe: String,
     val isRepeatedByRetrograde: Boolean = false,
+    val traversalKind: TransitTraversalKind = TransitTraversalKind.NORMAL_FORWARD,
     val toleranceSeconds: Long,
 )
 
@@ -121,7 +133,7 @@ data class TransitSnapshot(
     val conventionVersion: String = CONVENTION_VERSION,
 ) {
     companion object {
-        const val CONVENTION_VERSION = "5b2e-transit-v1"
+        const val CONVENTION_VERSION = "5b2f-transit-v1"
     }
 }
 

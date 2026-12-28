@@ -650,7 +650,8 @@ class Phase5B2EDashaTransitTest {
             yearConvention = DashaYearConvention.MEAN_JULIAN_365_25,
             referenceDateEpochDay = 20000L,
         )
-        assertEquals("5b2e-vimshottari-v1", dState.conventionVersion)
+        assertEquals("5b2f-vimshottari-v1", dState.conventionVersion)
+        assertTrue(dState.conventionVersion != "5b2e-vimshottari-v1")
         val tState = TransitUiState.Loaded(
             snapshot = TransitSnapshot(
                 referenceInstantUtc = Instant.parse("2025-01-01T00:00:00Z"),
@@ -667,6 +668,7 @@ class Phase5B2EDashaTransitTest {
             profileUpdatedAtMs = null,
             referenceDateEpochDay = 20000L,
         )
-        assertEquals("5b2e-transit-v1", tState.conventionVersion)
+        assertEquals("5b2f-transit-v1", tState.conventionVersion)
+        assertTrue(tState.conventionVersion != "5b2e-transit-v1")
     }
 }

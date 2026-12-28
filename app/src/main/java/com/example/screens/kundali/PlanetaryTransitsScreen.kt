@@ -51,6 +51,7 @@ import com.example.astrology.transit.TransitEventType
 import com.example.astrology.transit.TransitGrahaPosition
 import com.example.astrology.transit.TransitReferenceFrame
 import com.example.astrology.transit.TransitSnapshot
+import com.example.astrology.transit.TransitTraversalKind
 import com.example.data.model.Language
 import com.example.ui.theme.BrandAntiqueGold
 import com.example.ui.theme.BrandCream
@@ -516,10 +517,15 @@ private fun TransitEventRow(ev: TransitEvent, zoneId: ZoneId, language: Language
                     fontSize = 11.5.sp,
                     color = if (isStation) BrandSecondaryTeal else MaterialTheme.colorScheme.onSurface,
                 )
-                if (ev.isRepeatedByRetrograde) {
-                    Surface(shape = RoundedCornerShape(4.dp), color = BrandAntiqueGold.copy(alpha = 0.24f)) {
+                if (ev.traversalKind != TransitTraversalKind.NORMAL_FORWARD) {
+                    val badgeColor = if (ev.isRepeatedByRetrograde) {
+                        BrandAntiqueGold.copy(alpha = 0.24f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    Surface(shape = RoundedCornerShape(4.dp), color = badgeColor) {
                         Text(
-                            text = if (isTe) "వక్ర పునరావృతం" else "Repeated (R)",
+                            text = ev.traversalKind.label(language),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),

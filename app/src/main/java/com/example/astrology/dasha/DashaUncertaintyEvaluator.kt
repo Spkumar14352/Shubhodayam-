@@ -37,16 +37,18 @@ class DashaUncertaintyEvaluator(
                 val moonDeg = moonSiderealDeg(input.utcInstant)
                 val analyzer = IntervalBoundaryAnalyzer(ephemerisProvider)
                 val moonReport = analyzer.analyzeMoonInterval(input.utcInstant, input.utcInstant)
-                val nearBoundary = moonReport.nakshatraStability != BoundaryStability.STABLE
-                val warningsEn = mutableListOf<String>(
-                    "Uses Mean Lahiri polynomial Ayanamsa (preliminary pending printed IAE table verification); ±17″ nutation can shift Dasha dates slightly.",
+                val ayMargin = DashaUncertaintyReport.AYANAMSA_UNCERTAINTY_MARGIN_DEG
+                val candidateLords = expandedCandidateLords(moonDeg, moonDeg, ayMargin)
+                val nearBoundary = moonReport.nakshatraStability != BoundaryStability.STABLE || candidateLords.size > 1
+                val warningsEn = mutableListOf(
+                    "Uses Mean Lahiri polynomial Ayanamsa (preliminary pending printed IAE table verification); ±${"%.2f".format(ayMargin)}° margin covers nutation and convention uncertainty.",
                 )
-                val warningsTe = mutableListOf<String>(
+                val warningsTe = mutableListOf(
                     "సగటు లాహిరి అయనాంశం ఉపయోగించబడింది (IAE పట్టిక ధృవీకరణ పెండింగ్‌లో ఉంది); దశా తేదీలలో స్వల్ప తేడా ఉండవచ్చు.",
                 )
                 if (nearBoundary) {
-                    warningsEn.add("Birth Moon lies near a Nakshatra boundary; even minor birth-time or Ayanamsa offsets can change the starting Dasha lord.")
-                    warningsTe.add("జన్మ చంద్రుడు నక్షత్ర సరిహద్దుకు సమీపంలో ఉన్నాడు; స్వల్ప సమయ/అయనాంశ తేడాలతో ప్రారంభ దశాధిపతి మారవచ్చు.")
+                    warningsEn.add("Birth Moon lies near a Nakshatra boundary; Ayanamsa uncertainty (±${"%.2f".format(ayMargin)}°) can shift the starting Dasha lord (${candidateLords.joinToString { it.shortEn }}).")
+                    warningsTe.add("జన్మ చంద్రుడు నక్షత్ర సరిహద్దుకు సమీపంలో ఉన్నాడు; అయనాంశ తేడాలతో ప్రారంభ దశాధిపతి మారవచ్చు.")
                 }
 
                 val timeline = VimshottariDashaCalculator.buildTimeline(
@@ -62,10 +64,12 @@ class DashaUncertaintyEvaluator(
                 val (activeM, activeA, activeP) = VimshottariDashaCalculator.findActiveHierarchy(timeline, referenceInstantUtc)
                 val uncertainty = DashaUncertaintyReport(
                     accuracyMode = BirthTimeAccuracy.EXACT,
-                    startingLordStability = moonReport.nakshatraStability,
-                    candidateStartingLords = listOf(timeline.balance.birthNakshatraLord),
+                    startingLordStability = if (candidateLords.size > 1) BoundaryStability.UNCERTAIN else moonReport.nakshatraStability,
+                    candidateStartingLords = candidateLords,
                     warningsEn = warningsEn,
                     warningsTe = warningsTe,
+                    ayanamsaUncertaintyDeg = ayMargin,
+                    areRangesProvenEnvelopes = false,
                 )
                 VimshottariDashaResult.Computed(
                     timeline = timeline,
@@ -80,16 +84,34 @@ class DashaUncertaintyEvaluator(
                 val halfSpan = Duration.ofMinutes((input.uncertaintyMinutes ?: 30).toLong())
                 val startUtc = input.utcInstant.minus(halfSpan)
                 val endUtc = input.utcInstant.plus(halfSpan)
+                val ayMargin = DashaUncertaintyReport.AYANAMSA_UNCERTAINTY_MARGIN_DEG
 
                 val analyzer = IntervalBoundaryAnalyzer(ephemerisProvider)
                 val moonReport = analyzer.analyzeMoonInterval(startUtc, endUtc)
-                val candidateLords = moonReport.candidateNakshatras
-                    .map { NakshatraLords.lordForNakshatraNumber(it.number) }
-                    .distinct()
+
+                // Sample interior points + endpoints to verify Moon sidereal monotonicity before
+                // computing approximate Mahadasha bounds (never rely blindly on endpoints alone).
+                val sampleCount = 8
+                val sampleTimes = (0..sampleCount).map { i ->
+                    startUtc.plusSeconds((Duration.between(startUtc, endUtc).seconds * i) / sampleCount)
+                }
+                val sampleMoons = sampleTimes.map { moonSiderealDeg(it) }
+                var strictlyForwardMonotonic = true
+                for (i in 1 until sampleMoons.size) {
+                    val stepDelta = com.example.astrology.vedic.VedicAngleMath.signedDeltaDegrees(sampleMoons[i - 1], sampleMoons[i])
+                    if (stepDelta <= 0.0 || stepDelta >= 13.0) {
+                        strictlyForwardMonotonic = false
+                        break
+                    }
+                }
 
                 val nominalMoon = moonSiderealDeg(input.utcInstant)
-                val startMoon = moonSiderealDeg(startUtc)
-                val endMoon = moonSiderealDeg(endUtc)
+                val startMoon = sampleMoons.first()
+                val endMoon = sampleMoons.last()
+                val intervalLords = moonReport.candidateNakshatras
+                    .map { NakshatraLords.lordForNakshatraNumber(it.number) }
+                val ayLords = expandedCandidateLords(startMoon, endMoon, ayMargin)
+                val candidateLords = (intervalLords + ayLords).distinct()
 
                 val nominalTimeline = VimshottariDashaCalculator.buildTimeline(
                     profileId = input.profileId,
@@ -100,29 +122,46 @@ class DashaUncertaintyEvaluator(
                     yearConvention = yearConvention,
                     markAllPeriodsUncertain = true,
                 )
-                val earliestTimeline = VimshottariDashaCalculator.buildTimeline(
-                    profileId = input.profileId,
-                    birthUtc = startUtc,
-                    moonSiderealDeg = startMoon,
-                    referenceInstantUtc = referenceInstantUtc,
-                    displayTimeZoneId = input.timeZoneId,
-                    yearConvention = yearConvention,
-                    markAllPeriodsUncertain = true,
-                )
-                val latestTimeline = VimshottariDashaCalculator.buildTimeline(
-                    profileId = input.profileId,
-                    birthUtc = endUtc,
-                    moonSiderealDeg = endMoon,
-                    referenceInstantUtc = referenceInstantUtc,
-                    displayTimeZoneId = input.timeZoneId,
-                    yearConvention = yearConvention,
-                    markAllPeriodsUncertain = true,
-                )
+
+                val provenSingleLord = candidateLords.size == 1 &&
+                    strictlyForwardMonotonic &&
+                    moonReport.nakshatraStability == BoundaryStability.STABLE
 
                 val ranges = if (candidateLords.size == 1) {
+                    // Propagate both birth-time interval AND Ayanamsa offset (±ayMargin).
+                    val minMoon = com.example.astrology.vedic.VedicAngleMath.normalizeDegrees(startMoon - ayMargin)
+                    val maxMoon = com.example.astrology.vedic.VedicAngleMath.normalizeDegrees(endMoon + ayMargin)
+                    val earliestTimeline = VimshottariDashaCalculator.buildTimeline(
+                        profileId = input.profileId,
+                        birthUtc = startUtc,
+                        moonSiderealDeg = maxMoon, // higher Moon longitude => smaller balance => earlier future ends
+                        referenceInstantUtc = referenceInstantUtc,
+                        displayTimeZoneId = input.timeZoneId,
+                        yearConvention = yearConvention,
+                        markAllPeriodsUncertain = true,
+                    )
+                    val latestTimeline = VimshottariDashaCalculator.buildTimeline(
+                        profileId = input.profileId,
+                        birthUtc = endUtc,
+                        moonSiderealDeg = minMoon, // lower Moon longitude => larger balance => later future ends
+                        referenceInstantUtc = referenceInstantUtc,
+                        displayTimeZoneId = input.timeZoneId,
+                        yearConvention = yearConvention,
+                        markAllPeriodsUncertain = true,
+                    )
                     nominalTimeline.mahadashas.mapIndexed { idx, nominalM ->
                         val eM = earliestTimeline.mahadashas.getOrNull(idx) ?: nominalM
                         val lM = latestTimeline.mahadashas.getOrNull(idx) ?: nominalM
+                        val noteEn = if (provenSingleLord) {
+                            "Propagated birth-time + ±${"%.2f".format(ayMargin)}° Ayanamsa range (still preliminary pending IAE validation)."
+                        } else {
+                            "Approximate range only — strict monotonicity/boundary stability not proven."
+                        }
+                        val noteTe = if (provenSingleLord) {
+                            "జన్మ సమయం మరియు ±${"%.2f".format(ayMargin)}° అయనాంశ అనిశ్చితితో గణించిన పరిధి."
+                        } else {
+                            "సుమారు పరిధి మాత్రమే — ఖచ్చితమైన తేదీ హామీ కాదు."
+                        }
                         MahadashaUncertaintyRange(
                             lord = nominalM.lord,
                             orderIndex = idx,
@@ -130,6 +169,10 @@ class DashaUncertaintyEvaluator(
                             latestStartUtc = maxOf(nominalM.startUtc, eM.startUtc, lM.startUtc),
                             earliestEndUtc = minOf(nominalM.endUtc, eM.endUtc, lM.endUtc),
                             latestEndUtc = maxOf(nominalM.endUtc, eM.endUtc, lM.endUtc),
+                            isMonotonicEnvelopeProven = provenSingleLord,
+                            ayanamsaMarginDeg = ayMargin,
+                            noteEn = noteEn,
+                            noteTe = noteTe,
                         )
                     }
                 } else {
@@ -137,26 +180,31 @@ class DashaUncertaintyEvaluator(
                 }
 
                 val warningsEn = mutableListOf(
-                    "Approximate birth time (±${input.uncertaintyMinutes} min): Dasha start/end dates and nested periods are marked uncertain.",
+                    "Approximate birth time (±${input.uncertaintyMinutes} min) + ±${"%.2f".format(ayMargin)}° Mean Lahiri Ayanamsa uncertainty: Dasha dates are approximate, never exact predictions.",
                     "Uses Mean Lahiri polynomial Ayanamsa (preliminary pending printed IAE table verification).",
                 )
                 val warningsTe = mutableListOf(
-                    "సుమారు జన్మ సమయం (±${input.uncertaintyMinutes} నిమి.): దశా తేదీలు మరియు ఉప దశలు అనిశ్చితంగా గుర్తించబడ్డాయి.",
+                    "సుమారు జన్మ సమయం (±${input.uncertaintyMinutes} నిమి.) + అయనాంశ అనిశ్చితి: దశా తేదీలు సుమారు మాత్రమే, ఖచ్చితమైన భవిష్యవాణి కాదు.",
                     "సగటు లాహిరి అయనాంశం ఉపయోగించబడింది (IAE పట్టిక ధృవీకరణ పెండింగ్‌లో ఉంది).",
                 )
                 if (candidateLords.size > 1) {
-                    warningsEn.add("Starting Mahadasha lord changes inside the birth-time window (${candidateLords.joinToString { it.shortEn }}). No definite timeline dates are guaranteed.")
-                    warningsTe.add("అనిశ్చితి సమయంలో ప్రారంభ మహాదశాధిపతి మారుతోంది (${candidateLords.joinToString { it.shortTe }}).")
+                    warningsEn.add("Starting Mahadasha lord changes inside the birth-time/Ayanamsa window (${candidateLords.joinToString { it.shortEn }}). Date ranges are withheld as unavailable.")
+                    warningsTe.add("అనిశ్చితి సమయంలో ప్రారంభ మహాదశాధిపతి మారుతోంది (${candidateLords.joinToString { it.shortTe }}). తేదీ పరిధులు చూపబడవు.")
+                } else if (!provenSingleLord) {
+                    warningsEn.add("Endpoint-based date ranges are marked approximate because Nakshatra boundary stability or monotonicity was not strictly proven across the full window.")
+                    warningsTe.add("నక్షత్ర సరిహద్దు స్థిరత్వం పూర్తిగా నిర్ధారించబడనందున తేదీ పరిధులు సుమారుగానే చూపబడ్డాయి.")
                 }
 
                 val (activeM, activeA, activeP) = VimshottariDashaCalculator.findActiveHierarchy(nominalTimeline, referenceInstantUtc)
                 val uncertainty = DashaUncertaintyReport(
                     accuracyMode = BirthTimeAccuracy.APPROXIMATE,
-                    startingLordStability = moonReport.nakshatraStability,
+                    startingLordStability = if (candidateLords.size > 1) BoundaryStability.CHANGES else moonReport.nakshatraStability,
                     candidateStartingLords = candidateLords,
                     mahadashaRanges = ranges,
                     warningsEn = warningsEn,
                     warningsTe = warningsTe,
+                    ayanamsaUncertaintyDeg = ayMargin,
+                    areRangesProvenEnvelopes = provenSingleLord,
                 )
                 VimshottariDashaResult.Computed(
                     timeline = nominalTimeline,
@@ -234,5 +282,31 @@ class DashaUncertaintyEvaluator(
             snap.positions.getValue(EphemerisBody.MOON).tropicalLongitudeDeg,
             ay,
         )
+    }
+
+    /**
+     * Collects all candidate starting Mahadasha lords across the sidereal Moon interval
+     * `[startMoonDeg - ayMarginDeg, endMoonDeg + ayMarginDeg]`, handling zodiac wraparound
+     * and sampling densely so no intermediate Nakshatra is skipped.
+     */
+    private fun expandedCandidateLords(
+        startMoonDeg: Double,
+        endMoonDeg: Double,
+        ayMarginDeg: Double,
+    ): List<GrahaId> {
+        val forwardArc = com.example.astrology.vedic.VedicAngleMath
+            .normalizeDegrees(endMoonDeg - startMoonDeg)
+        val safeArc = if (forwardArc > 180.0) 0.0 else forwardArc
+        val expandedStart = startMoonDeg - ayMarginDeg
+        val totalSpan = safeArc + 2.0 * ayMarginDeg
+        val sampleCount = kotlin.math.ceil(totalSpan / 0.5).toInt().coerceAtLeast(2)
+        val lords = linkedSetOf<GrahaId>()
+        for (i in 0..sampleCount) {
+            val lon = com.example.astrology.vedic.VedicAngleMath
+                .normalizeDegrees(expandedStart + (totalSpan * i) / sampleCount)
+            val nak = com.example.astrology.vedic.VedicClassifier.classifyNakshatra(lon)
+            lords.add(NakshatraLords.lordForNakshatraNumber(nak.number))
+        }
+        return lords.toList()
     }
 }

@@ -160,7 +160,10 @@ data class BirthDashaBalance(
     val yearConvention: DashaYearConvention,
 )
 
-/** Date-range envelope for a Mahadasha when birth time is approximate. */
+/**
+ * Date-range bounds for a Mahadasha when birth time or Ayanamsa is uncertain.
+ * Only guaranteed as a strict mathematical envelope when [isMonotonicEnvelopeProven] is `true`.
+ */
 data class MahadashaUncertaintyRange(
     val lord: GrahaId,
     val orderIndex: Int,
@@ -168,6 +171,10 @@ data class MahadashaUncertaintyRange(
     val latestStartUtc: Instant,
     val earliestEndUtc: Instant,
     val latestEndUtc: Instant,
+    val isMonotonicEnvelopeProven: Boolean = false,
+    val ayanamsaMarginDeg: Double = 0.0,
+    val noteEn: String = "Approximate bound (not a guaranteed exact date prediction).",
+    val noteTe: String = "సుమారు తేదీ పరిధి (ఖచ్చితమైన తేదీ హామీ కాదు).",
 )
 
 data class DashaUncertaintyReport(
@@ -178,11 +185,18 @@ data class DashaUncertaintyReport(
     val warningsEn: List<String> = emptyList(),
     val warningsTe: List<String> = emptyList(),
     val isPreliminaryLahiri: Boolean = true,
+    val ayanamsaUncertaintyDeg: Double = AYANAMSA_UNCERTAINTY_MARGIN_DEG,
+    val areRangesProvenEnvelopes: Boolean = false,
 ) {
     val hasUncertainty: Boolean
         get() = accuracyMode != BirthTimeAccuracy.EXACT ||
             startingLordStability != BoundaryStability.STABLE ||
             candidateStartingLords.size > 1
+
+    companion object {
+        /** Conservative margin covering ±17″ nutation + Mean Lahiri anchor convention (~180″). */
+        const val AYANAMSA_UNCERTAINTY_MARGIN_DEG = 0.05
+    }
 }
 
 /**
@@ -202,7 +216,7 @@ data class DashaTimeline(
     val conventionVersion: String = CONVENTION_VERSION,
 ) {
     companion object {
-        const val CONVENTION_VERSION = "5b2e-vimshottari-v1"
+        const val CONVENTION_VERSION = "5b2f-vimshottari-v1"
     }
 }
 

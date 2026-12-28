@@ -121,10 +121,10 @@ class PlanetaryTransitEngine(
                 messageTe = "ముగింపు తేదీ ప్రారంభ తేదీ తర్వాత ఉండాలి.",
             )
         }
-        val totalDays = Duration.between(rangeStartUtc, rangeEndUtc).toDays()
-        if (totalDays > MAX_SEARCH_DAYS) {
+        val duration = Duration.between(rangeStartUtc, rangeEndUtc)
+        if (duration.compareTo(Duration.ofDays(MAX_SEARCH_DAYS)) > 0) {
             return TransitEventSearchResult.UnsupportedRange(
-                messageEn = "Transit event search is bounded to $MAX_SEARCH_DAYS days per query to preserve battery and memory.",
+                messageEn = "Transit event search is bounded to exactly $MAX_SEARCH_DAYS days per query to preserve battery and memory.",
                 messageTe = "బ్యాటరీ మరియు మెమరీ రక్షణ కోసం ఒకసారికి గరిష్టంగా $MAX_SEARCH_DAYS రోజుల గోచార సంఘటనలే వెతకబడతాయి.",
             )
         }
@@ -136,100 +136,203 @@ class PlanetaryTransitEngine(
             if (isCancelled()) return TransitEventSearchResult.Cancelled
             val stepSec = stepSecondsFor(gid)
             val tolSec = toleranceSecondsFor(gid)
-            val totalSec = Duration.between(rangeStartUtc, rangeEndUtc).seconds
+            val totalSec = duration.seconds
             val steps = ((totalSec + stepSec - 1) / stepSec).toInt().coerceAtLeast(1)
 
-            val visitedRashis = mutableSetOf<Int>()
-            val visitedNaks = mutableSetOf<Int>()
+            // Track unwrapped sidereal longitude and per-bucket traversal history so
+            // normal forward zodiac cycle completions (Sun/Moon) and normal mean-node
+            // regression (Rahu/Ketu) are NEVER misclassified as retrograde repeats.
+            val rashiEntryUnwrapped = mutableMapOf<Int, Double>()
+            val nakEntryUnwrapped = mutableMapOf<Int, Double>()
+            val rashiExitedRetrograde = mutableSetOf<Int>()
+            val nakExitedRetrograde = mutableSetOf<Int>()
 
             var prevT = rangeStartUtc
             var prevG = singleGraha(prevT, gid)
-            visitedRashis.add(prevG.rashi.index)
-            visitedNaks.add(prevG.nakshatra.number)
+            var unwrappedLon = prevG.siderealLongitudeDeg
+            rashiEntryUnwrapped[prevG.rashi.index] = unwrappedLon
+            nakEntryUnwrapped[prevG.nakshatra.number] = unwrappedLon
 
-            for (i in 1..steps) {
-                if (isCancelled()) return TransitEventSearchResult.Cancelled
-                val curT = if (i == steps) rangeEndUtc else rangeStartUtc.plusSeconds(minOf(totalSec, i.toLong() * stepSec))
-                val curG = singleGraha(curT, gid)
+            fun classifyTraversal(
+                isNode: Boolean,
+                canRetrograde: Boolean,
+                signedStepDelta: Double,
+                entryUnwrapped: MutableMap<Int, Double>,
+                exitedRetrograde: MutableSet<Int>,
+                fromBucket: Int,
+                toBucket: Int,
+                currentUnwrapped: Double,
+            ): TransitTraversalKind {
+                if (isNode) return TransitTraversalKind.MEAN_NODE_REGRESSION
+                if (!canRetrograde) {
+                    val prevEntry = entryUnwrapped[toBucket]
+                    return if (prevEntry != null && currentUnwrapped - prevEntry >= 300.0) {
+                        TransitTraversalKind.NORMAL_CYCLE_COMPLETION
+                    } else {
+                        TransitTraversalKind.NORMAL_FORWARD
+                    }
+                }
+                if (signedStepDelta < 0.0) {
+                    exitedRetrograde.add(fromBucket)
+                    return TransitTraversalKind.RETROGRADE_REENTRY
+                }
+                if (exitedRetrograde.remove(toBucket)) {
+                    return TransitTraversalKind.DIRECT_REENTRY_AFTER_RETROGRADE
+                }
+                val prevEntry = entryUnwrapped[toBucket]
+                if (prevEntry != null && currentUnwrapped - prevEntry >= 300.0) {
+                    return TransitTraversalKind.NORMAL_CYCLE_COMPLETION
+                }
+                return TransitTraversalKind.NORMAL_FORWARD
+            }
+
+            fun processSegment(
+                segStartT: Instant,
+                segEndT: Instant,
+                segStartG: com.example.astrology.kundali.GrahaPosition,
+                segEndG: com.example.astrology.kundali.GrahaPosition,
+                segDelta: Double,
+            ) {
+                val endUnwrapped = unwrappedLon + segDelta
+                val canRetro = gid.isPhysicalPlanet && gid != GrahaId.SUN && gid != GrahaId.MOON
 
                 // 1. Rashi ingress (wraparound-safe index comparison)
-                if (prevG.rashi.index != curG.rashi.index) {
-                    val crossing = bisectRashiCrossing(prevT, curT, gid, tolSec)
-                    val isRepeat = visitedRashis.contains(curG.rashi.index)
-                    visitedRashis.add(curG.rashi.index)
+                if (segStartG.rashi.index != segEndG.rashi.index) {
+                    val crossing = bisectRashiCrossing(segStartT, segEndT, gid, tolSec)
+                    val kind = classifyTraversal(
+                        isNode = !gid.isPhysicalPlanet,
+                        canRetrograde = canRetro,
+                        signedStepDelta = segDelta,
+                        entryUnwrapped = rashiEntryUnwrapped,
+                        exitedRetrograde = rashiExitedRetrograde,
+                        fromBucket = segStartG.rashi.index,
+                        toBucket = segEndG.rashi.index,
+                        currentUnwrapped = endUnwrapped,
+                    )
+                    rashiEntryUnwrapped[segEndG.rashi.index] = endUnwrapped
+                    val isRepeat = kind == TransitTraversalKind.RETROGRADE_REENTRY ||
+                        kind == TransitTraversalKind.DIRECT_REENTRY_AFTER_RETROGRADE
                     val type = if (gid.isPhysicalPlanet) TransitEventType.RASHI_INGRESS else TransitEventType.NODE_RASHI_INGRESS
                     events.add(
                         TransitEvent(
                             grahaId = gid,
                             eventType = type,
                             instantUtc = crossing,
-                            fromLabelEn = prevG.rashi.nameEn,
-                            toLabelEn = curG.rashi.nameEn,
-                            fromLabelTe = prevG.rashi.nameTe,
-                            toLabelTe = curG.rashi.nameTe,
+                            fromLabelEn = segStartG.rashi.nameEn,
+                            toLabelEn = segEndG.rashi.nameEn,
+                            fromLabelTe = segStartG.rashi.nameTe,
+                            toLabelTe = segEndG.rashi.nameTe,
                             isRepeatedByRetrograde = isRepeat,
+                            traversalKind = kind,
                             toleranceSeconds = tolSec,
                         ),
                     )
                 }
 
                 // 2. Nakshatra ingress (skip Moon by default for 90+ day windows to prevent clutter)
-                if ((gid != GrahaId.MOON || includeMoonNakshatra) && prevG.nakshatra.number != curG.nakshatra.number) {
-                    val crossing = bisectNakshatraCrossing(prevT, curT, gid, tolSec)
-                    val isRepeat = visitedNaks.contains(curG.nakshatra.number)
-                    visitedNaks.add(curG.nakshatra.number)
+                if ((gid != GrahaId.MOON || includeMoonNakshatra) && segStartG.nakshatra.number != segEndG.nakshatra.number) {
+                    val crossing = bisectNakshatraCrossing(segStartT, segEndT, gid, tolSec)
+                    val kind = classifyTraversal(
+                        isNode = !gid.isPhysicalPlanet,
+                        canRetrograde = canRetro,
+                        signedStepDelta = segDelta,
+                        entryUnwrapped = nakEntryUnwrapped,
+                        exitedRetrograde = nakExitedRetrograde,
+                        fromBucket = segStartG.nakshatra.number,
+                        toBucket = segEndG.nakshatra.number,
+                        currentUnwrapped = endUnwrapped,
+                    )
+                    nakEntryUnwrapped[segEndG.nakshatra.number] = endUnwrapped
+                    val isRepeat = kind == TransitTraversalKind.RETROGRADE_REENTRY ||
+                        kind == TransitTraversalKind.DIRECT_REENTRY_AFTER_RETROGRADE
                     events.add(
                         TransitEvent(
                             grahaId = gid,
                             eventType = TransitEventType.NAKSHATRA_INGRESS,
                             instantUtc = crossing,
-                            fromLabelEn = prevG.nakshatra.nameEn,
-                            toLabelEn = curG.nakshatra.nameEn,
-                            fromLabelTe = prevG.nakshatra.nameTe,
-                            toLabelTe = curG.nakshatra.nameTe,
+                            fromLabelEn = segStartG.nakshatra.nameEn,
+                            toLabelEn = segEndG.nakshatra.nameEn,
+                            fromLabelTe = segStartG.nakshatra.nameTe,
+                            toLabelTe = segEndG.nakshatra.nameTe,
                             isRepeatedByRetrograde = isRepeat,
+                            traversalKind = kind,
                             toleranceSeconds = tolSec,
                         ),
                     )
                 }
 
                 // 3. Retrograde / Direct station (physical planets supporting retrograde only)
-                if (gid.isPhysicalPlanet && gid != GrahaId.SUN && gid != GrahaId.MOON) {
-                    val prevSpeed = prevG.speedDegPerDay
-                    val curSpeed = curG.speedDegPerDay
+                if (canRetro) {
+                    val prevSpeed = segStartG.speedDegPerDay
+                    val curSpeed = segEndG.speedDegPerDay
                     if (prevSpeed != null && curSpeed != null) {
                         if (prevSpeed > 0.0 && curSpeed <= 0.0) {
-                            val station = bisectStation(prevT, curT, gid, tolSec)
+                            val station = bisectStation(segStartT, segEndT, gid, tolSec)
                             events.add(
                                 TransitEvent(
                                     grahaId = gid,
                                     eventType = TransitEventType.STATION_RETROGRADE,
                                     instantUtc = station,
-                                    fromLabelEn = "Direct (${curG.rashi.nameEn})",
-                                    toLabelEn = "Retrograde (${curG.rashi.nameEn})",
-                                    fromLabelTe = "మార్గి (${curG.rashi.nameTe})",
-                                    toLabelTe = "వక్రం (${curG.rashi.nameTe})",
+                                    fromLabelEn = "Direct (${segEndG.rashi.nameEn})",
+                                    toLabelEn = "Retrograde (${segEndG.rashi.nameEn})",
+                                    fromLabelTe = "మార్గి (${segEndG.rashi.nameTe})",
+                                    toLabelTe = "వక్రం (${segEndG.rashi.nameTe})",
                                     isRepeatedByRetrograde = false,
+                                    traversalKind = TransitTraversalKind.NORMAL_FORWARD,
                                     toleranceSeconds = tolSec,
                                 ),
                             )
                         } else if (prevSpeed < 0.0 && curSpeed >= 0.0) {
-                            val station = bisectStation(prevT, curT, gid, tolSec)
+                            val station = bisectStation(segStartT, segEndT, gid, tolSec)
                             events.add(
                                 TransitEvent(
                                     grahaId = gid,
                                     eventType = TransitEventType.STATION_DIRECT,
                                     instantUtc = station,
-                                    fromLabelEn = "Retrograde (${curG.rashi.nameEn})",
-                                    toLabelEn = "Direct (${curG.rashi.nameEn})",
-                                    fromLabelTe = "వక్రం (${curG.rashi.nameTe})",
-                                    toLabelTe = "మార్గి (${curG.rashi.nameTe})",
+                                    fromLabelEn = "Retrograde (${segEndG.rashi.nameEn})",
+                                    toLabelEn = "Direct (${segEndG.rashi.nameEn})",
+                                    fromLabelTe = "వక్రం (${segEndG.rashi.nameTe})",
+                                    toLabelTe = "మార్గి (${segEndG.rashi.nameTe})",
                                     isRepeatedByRetrograde = false,
+                                    traversalKind = TransitTraversalKind.NORMAL_FORWARD,
                                     toleranceSeconds = tolSec,
                                 ),
                             )
                         }
                     }
+                }
+
+                unwrappedLon = endUnwrapped
+            }
+
+            for (i in 1..steps) {
+                if (isCancelled()) return TransitEventSearchResult.Cancelled
+                val curT = if (i == steps) rangeEndUtc else rangeStartUtc.plusSeconds(minOf(totalSec, i.toLong() * stepSec))
+                val curG = singleGraha(curT, gid)
+                val segSpanSec = Duration.between(prevT, curT).seconds
+                val canRetro = gid.isPhysicalPlanet && gid != GrahaId.SUN && gid != GrahaId.MOON
+                val pSpd = prevG.speedDegPerDay
+                val cSpd = curG.speedDegPerDay
+                val nearStation = canRetro && pSpd != null && cSpd != null &&
+                    (abs(pSpd) < NEAR_STATION_SPEED_DEG_PER_DAY || abs(cSpd) < NEAR_STATION_SPEED_DEG_PER_DAY || pSpd * cSpd <= 0.0)
+
+                if (nearStation && segSpanSec > STATION_SUBSTEP_MIN_SECONDS * 2) {
+                    // Subdivide step near planetary stations so short ingress/reversal pairs are never missed.
+                    val subSteps = STATION_SUBDIVISIONS
+                    var sPrevT = prevT
+                    var sPrevG = prevG
+                    for (k in 1..subSteps) {
+                        if (isCancelled()) return TransitEventSearchResult.Cancelled
+                        val sCurT = if (k == subSteps) curT else prevT.plusSeconds((segSpanSec * k) / subSteps)
+                        val sCurG = if (k == subSteps) curG else singleGraha(sCurT, gid)
+                        val sDelta = VedicAngleMath.signedDeltaDegrees(sPrevG.siderealLongitudeDeg, sCurG.siderealLongitudeDeg)
+                        processSegment(sPrevT, sCurT, sPrevG, sCurG, sDelta)
+                        sPrevT = sCurT
+                        sPrevG = sCurG
+                    }
+                } else {
+                    val delta = VedicAngleMath.signedDeltaDegrees(prevG.siderealLongitudeDeg, curG.siderealLongitudeDeg)
+                    processSegment(prevT, curT, prevG, curG, delta)
                 }
 
                 prevT = curT
@@ -306,6 +409,9 @@ class PlanetaryTransitEngine(
         const val DEFAULT_SEARCH_DAYS = 90L
         const val FAST_TOLERANCE_SECONDS = 60L
         const val OUTER_TOLERANCE_SECONDS = 180L
+        const val NEAR_STATION_SPEED_DEG_PER_DAY = 0.25
+        const val STATION_SUBSTEP_MIN_SECONDS = 3_600L
+        const val STATION_SUBDIVISIONS = 6
 
         /** 1..12 Whole-Sign house counted inclusively from [referenceRashiIndex]. */
         fun wholeSignHouse(transitRashiIndex: Int, referenceRashiIndex: Int): Int =
