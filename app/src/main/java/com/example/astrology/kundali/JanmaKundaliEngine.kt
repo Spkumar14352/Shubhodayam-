@@ -85,16 +85,25 @@ class JanmaKundaliEngine(
             is AscendantCalculationResult.Undefined -> emptyList()
         }
 
+        val navamsa = NavamsaCalculator.buildChart(ascendant = ascendant, grahas = grahas)
+        val bhavaAnalysis = BhavaCalculator.analyze(
+            ascendant = ascendant,
+            wholeSignHouses = wholeSignHouses,
+            grahas = grahas,
+            ayanamsaDeg = ayanamsaDeg,
+        )
+        val grahaDetails = GrahaClassificationTable.buildDetails(grahas = grahas, navamsa = navamsa)
+
         val moon = grahas.first { it.id == GrahaId.MOON }
-        val uncertainty = evaluateUncertainty(input, ascendant, moon)
+        val uncertainty = evaluateUncertainty(input, ascendant, moon, navamsa)
 
         val methodInfo = KundaliMethodInfo(
             ephemerisEngine = "${ephemerisProvider.engineId} ${ephemerisProvider.engineVersion} (MIT)",
             ayanamsaName = "Mean Lahiri (Chitrapaksha) — IAU 1976 polynomial",
             ayanamsaDeg = ayanamsaDeg,
             ayanamsaPrecisionNoteEn =
-                "Mean Lahiri polynomial anchored at J2000.0 (23°51′25.532″); omits short-period nutation (up to ±17″). " +
-                    "Independent printed Indian Astronomical Ephemeris table comparison remains pending.",
+                "Mean Lahiri polynomial anchored at J2000.0 (23°51′25.532″); omits short-period nutation (up to ±17″) " +
+                    "and differs from exact Spica opposite by ~54″–59″. Independent printed Indian Astronomical Ephemeris table comparison remains pending.",
             ayanamsaPrecisionNoteTe =
                 "సగటు లాహిరి (చిత్రపక్ష) అయనాంశం (J2000.0: 23°51′25.532″). సూక్ష్మ న్యూటేషన్ (±17″) మినహాయించబడింది; " +
                     "భారతీయ ఖగోళ పంచాంగ పట్టికతో నేరుగా పోలిక పెండింగ్‌లో ఉంది.",
@@ -106,6 +115,9 @@ class JanmaKundaliEngine(
             ascendant = ascendant,
             grahas = grahas,
             wholeSignHouses = wholeSignHouses,
+            navamsa = navamsa,
+            bhavaAnalysis = bhavaAnalysis,
+            grahaDetails = grahaDetails,
             janmaRashi = moon.rashi,
             janmaNakshatra = moon.nakshatra,
             janmaNakshatraLord = moon.nakshatraLord,
@@ -203,14 +215,16 @@ class JanmaKundaliEngine(
         input: BirthChartInput,
         ascendant: AscendantCalculationResult,
         moon: GrahaPosition,
+        navamsa: NavamsaChart,
     ): UncertaintyAssessment {
         val analyzer = IntervalBoundaryAnalyzer(ephemerisProvider)
         val warningsEn = mutableListOf<String>()
         val warningsTe = mutableListOf<String>()
+        val d9PlanetInstabilities = navamsa.grahas.filter { it.nearBoundary }.mapNotNull { it.id }
 
         if (input.isApproximateBirthplace) {
-            warningsEn.add("Birthplace uses city/town centroid coordinates rather than an exact birth address.")
-            warningsTe.add("జన్మస్థలానికి ఖచ్చితమైన చిరునామా బదులుగా నగర/పట్టణ కేంద్ర అక్షాంశాలు ఉపయోగించబడ్డాయి.")
+            warningsEn.add("Birthplace uses city/town centroid coordinates rather than an exact birth address; D9 Lagna is checked against ±0.05° coordinate sensitivity.")
+            warningsTe.add("జన్మస్థలానికి ఖచ్చితమైన చిరునామా బదులుగా నగర/పట్టణ కేంద్ర అక్షాంశాలు ఉపయోగించబడ్డాయి; D9 లగ్నంపై ±0.05° స్థాన సున్నితత్వం పరిశీలించబడింది.")
         }
         if (ascendant is AscendantCalculationResult.Computed && ascendant.isHighLatitude) {
             warningsEn.add("High-latitude birthplace (≥ 66.5°): Lagna moves rapidly near the polar circle and is sensitive to small time errors.")
@@ -219,6 +233,10 @@ class JanmaKundaliEngine(
         if (ascendant is AscendantCalculationResult.Undefined) {
             warningsEn.add(ascendant.reasonEn)
             warningsTe.add(ascendant.reasonTe)
+        }
+        if (d9PlanetInstabilities.isNotEmpty()) {
+            warningsEn.add("D9 Navamsa boundary sensitivity: ${d9PlanetInstabilities.joinToString { it.shortEn }} within 0.05° (3′) of a Navamsa division; sidereal/Ayanamsa offsets can flip D9 sign.")
+            warningsTe.add("నవాంశ సరిహద్దు సమీపంలో ఉన్న గ్రహాలు: ${d9PlanetInstabilities.joinToString { it.shortTe }} (0.05° లోపు); అయనాంశ తేడాల వల్ల D9 రాశి మారవచ్చు.")
         }
 
         if (input.birthTimeAccuracy != BirthTimeAccuracy.APPROXIMATE || input.uncertaintyMinutes == null) {
@@ -229,17 +247,29 @@ class JanmaKundaliEngine(
                 latitudeDeg = input.latitudeDeg,
                 longitudeDeg = input.longitudeDeg,
             )
+            val d9Report = analyzer.analyzeNavamsaInterval(
+                startUtc = input.utcInstant,
+                endUtc = input.utcInstant,
+                latitudeDeg = input.latitudeDeg,
+                longitudeDeg = input.longitudeDeg,
+                isApproximateBirthplace = input.isApproximateBirthplace,
+            )
 
             if (lagnaReport.stability == BoundaryStability.UNCERTAIN) {
                 warningsEn.add("Ascendant is within 0.1° of a Rashi boundary; even slight birth time error can shift Lagna.")
                 warningsTe.add("లగ్నం రాశి సరిహద్దుకు 0.1° లోపు ఉంది; స్వల్ప సమయ తేడాతో లగ్నం మారవచ్చు.")
             }
+            if (d9Report.d9LagnaStability != BoundaryStability.STABLE) {
+                warningsEn.add("D9 Navamsa Lagna is near a 3°20′ boundary or sensitive to city-centroid coordinates and is not definite.")
+                warningsTe.add("D9 నవాంశ లగ్నం 3°20′ సరిహద్దుకు సమీపంలో ఉన్నందున లేదా నగర కేంద్ర అక్షాంశాల సున్నితత్వం వల్ల నిర్ధారితం కాదు.")
+            }
             if (moonReport.rashiStability != BoundaryStability.STABLE ||
                 moonReport.nakshatraStability != BoundaryStability.STABLE ||
-                moonReport.padaStability != BoundaryStability.STABLE
+                moonReport.padaStability != BoundaryStability.STABLE ||
+                d9Report.d9MoonStability != BoundaryStability.STABLE
             ) {
-                warningsEn.add("Moon is within 0.1° of a Rashi/Nakshatra/Pada boundary.")
-                warningsTe.add("చంద్రుడు రాశి/నక్షత్రం/పాద సరిహద్దుకు 0.1° లోపు ఉన్నాడు.")
+                warningsEn.add("Moon is near a D1 Rashi/Nakshatra/Pada or D9 Navamsa boundary.")
+                warningsTe.add("చంద్రుడు D1 రాశి/నక్షత్రం/పాద లేదా D9 నవాంశ సరిహద్దుకు సమీపంలో ఉన్నాడు.")
             }
 
             return UncertaintyAssessment(
@@ -254,14 +284,20 @@ class JanmaKundaliEngine(
                 moonRashiStability = moonReport.rashiStability,
                 moonNakshatraStability = moonReport.nakshatraStability,
                 moonPadaStability = moonReport.padaStability,
+                d9LagnaStability = d9Report.d9LagnaStability,
+                d9MoonStability = d9Report.d9MoonStability,
+                d9PlanetInstabilities = d9PlanetInstabilities,
+                coordinateSensitiveD9Lagna = d9Report.coordinateSensitiveLagna,
                 candidateLagnaRashis = lagnaReport.candidateRashis,
+                candidateD9LagnaRashis = d9Report.candidateD9LagnaRashis,
                 candidateMoonRashis = moonReport.candidateRashis,
+                candidateD9MoonRashis = d9Report.candidateD9MoonRashis,
                 candidateNakshatras = moonReport.candidateNakshatras,
                 candidatePadas = moonReport.candidatePadas,
                 detectedTransitions = emptyList(),
                 warningsEn = warningsEn,
                 warningsTe = warningsTe,
-                evaluationMethod = "BOUNDED_EXACT_BOUNDARY_GUARD",
+                evaluationMethod = "BOUNDED_EXACT_BOUNDARY_GUARD_D1_D9",
                 analysisStepSeconds = 0L,
             )
         }
@@ -278,21 +314,28 @@ class JanmaKundaliEngine(
             latitudeDeg = input.latitudeDeg,
             longitudeDeg = input.longitudeDeg,
         )
+        val d9Report = analyzer.analyzeNavamsaInterval(
+            startUtc = start,
+            endUtc = end,
+            latitudeDeg = input.latitudeDeg,
+            longitudeDeg = input.longitudeDeg,
+            isApproximateBirthplace = input.isApproximateBirthplace,
+        )
 
-        val transitions = (lagnaReport.transitions + moonReport.transitions)
+        val transitions = (lagnaReport.transitions + moonReport.transitions + d9Report.transitions)
             .sortedBy { it.windowStartUtc }
 
         warningsEn.add(
-            "Approximate birth time (±${input.uncertaintyMinutes} min): nominal placements are NOT a definite birth chart.",
+            "Approximate birth time (±${input.uncertaintyMinutes} min): nominal D1 and D9 placements are NOT a definite birth chart.",
         )
         warningsTe.add(
-            "సుమారు పుట్టిన సమయం (±${input.uncertaintyMinutes} నిమి.): ఇక్కడ చూపిన విలువలు ఖచ్చితమైన జన్మ జాతకం కాదు.",
+            "సుమారు పుట్టిన సమయం (±${input.uncertaintyMinutes} నిమి.): ఇక్కడ చూపిన D1/D9 విలువలు ఖచ్చితమైన జన్మ జాతకం కాదు.",
         )
         warningsEn.add(
-            "Scanned entire interval using bounded adaptive steps (Moon ≤ ${moonReport.stepSeconds}s, Lagna ≤ ${lagnaReport.stepSeconds}s) with bisection.",
+            "Scanned entire interval using bounded adaptive steps (Moon ≤ ${moonReport.stepSeconds}s, Lagna ≤ ${lagnaReport.stepSeconds}s, D9 ≤ ${d9Report.stepSeconds}s) with bisection.",
         )
         warningsTe.add(
-            "పూర్తి అనిశ్చితి వ్యవధిని పరిమిత అడుగులతో (చంద్రుడు ≤ ${moonReport.stepSeconds}సె., లగ్నం ≤ ${lagnaReport.stepSeconds}సె.) పరిశీలించడం జరిగింది.",
+            "పూర్తి అనిశ్చితి వ్యవధిని పరిమిత అడుగులతో (చంద్రుడు ≤ ${moonReport.stepSeconds}సె., లగ్నం ≤ ${lagnaReport.stepSeconds}సె., D9 ≤ ${d9Report.stepSeconds}సె.) పరిశీలించడం జరిగింది.",
         )
 
         when (lagnaReport.stability) {
@@ -314,6 +357,14 @@ class JanmaKundaliEngine(
                 warningsTe.add("లగ్నం స్థిరత్వం నిర్ధారించబడలేదు (సరిహద్దు సమీపం లేదా అధిక అక్షాంశ వేగం).")
             }
             BoundaryStability.STABLE -> Unit
+        }
+        if (d9Report.d9LagnaStability != BoundaryStability.STABLE) {
+            warningsEn.add("D9 Navamsa Lagna changes or is uncertain within the window (${d9Report.candidateD9LagnaRashis.joinToString { it.nameEn }}).")
+            warningsTe.add("అనిశ్చితి వ్యవధిలో D9 నవాంశ లగ్నం మారుతోంది లేదా అనిశ్చితంగా ఉంది.")
+        }
+        if (d9Report.d9MoonStability != BoundaryStability.STABLE) {
+            warningsEn.add("D9 Navamsa Moon changes or is uncertain within the window (${d9Report.candidateD9MoonRashis.joinToString { it.nameEn }}).")
+            warningsTe.add("అనిశ్చితి వ్యవధిలో D9 నవాంశ చంద్రుడు మారుతోంది లేదా అనిశ్చితంగా ఉంది.")
         }
 
         if (moonReport.rashiStability == BoundaryStability.CHANGES) {
@@ -352,25 +403,39 @@ class JanmaKundaliEngine(
             moonRashiStability = moonReport.rashiStability,
             moonNakshatraStability = moonReport.nakshatraStability,
             moonPadaStability = moonReport.padaStability,
+            d9LagnaStability = d9Report.d9LagnaStability,
+            d9MoonStability = d9Report.d9MoonStability,
+            d9PlanetInstabilities = d9PlanetInstabilities,
+            coordinateSensitiveD9Lagna = d9Report.coordinateSensitiveLagna,
             candidateLagnaRashis = lagnaReport.candidateRashis,
+            candidateD9LagnaRashis = d9Report.candidateD9LagnaRashis,
             candidateMoonRashis = moonReport.candidateRashis,
+            candidateD9MoonRashis = d9Report.candidateD9MoonRashis,
             candidateNakshatras = moonReport.candidateNakshatras,
             candidatePadas = moonReport.candidatePadas,
             detectedTransitions = transitions,
             warningsEn = warningsEn,
             warningsTe = warningsTe,
-            evaluationMethod = "BOUNDED_ADAPTIVE_INTERVAL_BISECTION",
-            analysisStepSeconds = maxOf(moonReport.stepSeconds, lagnaReport.stepSeconds),
+            evaluationMethod = "BOUNDED_ADAPTIVE_INTERVAL_BISECTION_D1_D9",
+            analysisStepSeconds = maxOf(moonReport.stepSeconds, lagnaReport.stepSeconds, d9Report.stepSeconds),
         )
     }
 
     /**
      * Evaluates the entire civil birth date when birth time is UNKNOWN.
+     * Blocks unverified pre-1906 Indian birth dates so historical timezone safeguards are never bypassed.
      * Correctly respects DST spring-forward (23h) and fall-back (25h) civil-day spans.
-     * Never fabricates noon or midnight. Only exposes Moon Sign / Nakshatra / Pada if
-     * conservatively verified invariant across the entire local date interval.
+     * Never fabricates noon or midnight.
      */
     private fun buildUnknownTimeSummary(profile: BirthProfile): UnknownTimeBirthSummary? {
+        if (BirthChartReadinessValidator.isUnverifiedPre1906IndiaOffset(
+                profile.birthDate,
+                profile.birthplace.timeZoneId,
+                profile.birthplace.country,
+            )
+        ) {
+            return null
+        }
         val zoneId = try {
             ZoneId.of(profile.birthplace.timeZoneId.trim())
         } catch (_: Exception) {

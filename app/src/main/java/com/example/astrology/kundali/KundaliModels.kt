@@ -161,8 +161,15 @@ data class UncertaintyAssessment(
     val moonRashiStability: BoundaryStability = if (isMoonRashiStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
     val moonNakshatraStability: BoundaryStability = if (isMoonNakshatraStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
     val moonPadaStability: BoundaryStability = if (isMoonPadaStable) BoundaryStability.STABLE else BoundaryStability.UNCERTAIN,
+    /** D9 Navamsa stability — tracked independently because D9 (3°20′) flips 9× faster than D1. */
+    val d9LagnaStability: BoundaryStability = BoundaryStability.UNCERTAIN,
+    val d9MoonStability: BoundaryStability = BoundaryStability.UNCERTAIN,
+    val d9PlanetInstabilities: List<GrahaId> = emptyList(),
+    val coordinateSensitiveD9Lagna: Boolean = false,
     val candidateLagnaRashis: List<RashiClassification> = emptyList(),
+    val candidateD9LagnaRashis: List<RashiClassification> = emptyList(),
     val candidateMoonRashis: List<RashiClassification> = emptyList(),
+    val candidateD9MoonRashis: List<RashiClassification> = emptyList(),
     val candidateNakshatras: List<NakshatraClassification> = emptyList(),
     val candidatePadas: List<Int> = emptyList(),
     val detectedTransitions: List<BoundaryTransition> = emptyList(),
@@ -178,11 +185,22 @@ data class UncertaintyAssessment(
             moonNakshatraStability == BoundaryStability.STABLE &&
             moonPadaStability == BoundaryStability.STABLE
 
+    val isDefiniteD9Chart: Boolean
+        get() = isDefiniteChart &&
+            d9LagnaStability == BoundaryStability.STABLE &&
+            d9MoonStability == BoundaryStability.STABLE &&
+            d9PlanetInstabilities.isEmpty() &&
+            !coordinateSensitiveD9Lagna
+
     val hasAnyInstability: Boolean
         get() = lagnaStability != BoundaryStability.STABLE ||
             moonRashiStability != BoundaryStability.STABLE ||
             moonNakshatraStability != BoundaryStability.STABLE ||
-            moonPadaStability != BoundaryStability.STABLE
+            moonPadaStability != BoundaryStability.STABLE ||
+            d9LagnaStability != BoundaryStability.STABLE ||
+            d9MoonStability != BoundaryStability.STABLE ||
+            d9PlanetInstabilities.isNotEmpty() ||
+            coordinateSensitiveD9Lagna
 }
 
 data class KundaliMethodInfo(
@@ -192,9 +210,15 @@ data class KundaliMethodInfo(
     val ayanamsaPrecisionNoteEn: String,
     val ayanamsaPrecisionNoteTe: String,
     val nodeConvention: String = "MEAN (Meeus Ch. 47; Ketu = Rahu + 180°)",
-    val houseSystem: String = "Whole-Sign Houses (relative to sidereal Lagna)",
-    val validationStatus: String = "PRELIMINARY — Mean Lahiri & Ascendant pending external IAE printed table sign-off",
-)
+    val houseSystem: String = "Whole-Sign, Equal (Asc Cusp), & Equal-Span Bhava Chalit (Sripati unavailable)",
+    val navamsaRule: String = NavamsaCalculator.RULE_ID,
+    val conventionVersion: String = CONVENTION_VERSION,
+    val validationStatus: String = "PRELIMINARY — Printed IAE Lahiri table sign-off & Sripati unequal cusps remain pending",
+) {
+    companion object {
+        const val CONVENTION_VERSION = "5b2d-v1"
+    }
+}
 
 data class JanmaKundaliChart(
     val profileId: String,
@@ -202,6 +226,9 @@ data class JanmaKundaliChart(
     val ascendant: AscendantCalculationResult,
     val grahas: List<GrahaPosition>,
     val wholeSignHouses: List<WholeSignHouse>, // Empty if Ascendant is undefined
+    val navamsa: NavamsaChart,
+    val bhavaAnalysis: BhavaAnalysis,
+    val grahaDetails: List<AdvancedGrahaDetail>,
     val janmaRashi: RashiClassification,
     val janmaNakshatra: NakshatraClassification,
     val janmaNakshatraLord: GrahaId,

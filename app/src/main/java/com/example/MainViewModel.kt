@@ -66,6 +66,7 @@ sealed interface KundaliUiState {
         val result: com.example.astrology.kundali.JanmaKundaliResult,
         val profileId: String,
         val profileUpdatedAtMs: Long,
+        val conventionVersion: String = com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION,
     ) : KundaliUiState
 }
 
@@ -226,6 +227,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val isStale = when (currentKundali) {
                     is KundaliUiState.Loaded -> matchedProfile == null ||
                         matchedProfile.updatedAtMs != currentKundali.profileUpdatedAtMs ||
+                        currentKundali.conventionVersion != com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION ||
                         bState.hasLockedEncryptedData
                     is KundaliUiState.Loading -> matchedProfile == null || bState.hasLockedEncryptedData
                     KundaliUiState.Idle -> false
@@ -714,6 +716,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     result = computed,
                     profileId = requestProfileId,
                     profileUpdatedAtMs = requestUpdatedAt,
+                    conventionVersion = com.example.astrology.kundali.KundaliMethodInfo.CONVENTION_VERSION,
                 ),
             )
         }

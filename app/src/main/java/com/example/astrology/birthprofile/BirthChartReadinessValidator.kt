@@ -49,7 +49,18 @@ class BirthChartReadinessValidator(
             )
         }
 
-        // 3. Validate birth time availability — never fabricate 12:00 PM or midnight.
+        // 3. Validate IANA timezone identifier even when birth time is unknown.
+        if (!BirthplaceInputValidator.isValidTimeZoneId(bp.timeZoneId)) {
+            return CalculationReadiness.UnresolvedTimeZone(
+                isAmbiguous = false,
+                isGap = false,
+                zoneId = bp.timeZoneId.trim(),
+                messageEn = "Unrecognized or missing IANA timezone identifier.",
+                messageTe = "గుర్తించబడని లేదా లోపించిన IANA టైమ్‌జోన్ గుర్తింపు.",
+            )
+        }
+
+        // 4. Validate birth time availability — never fabricate 12:00 PM or midnight.
         val localTime = profile.effectiveBirthTime()
         if (profile.birthTimeAccuracy == BirthTimeAccuracy.UNKNOWN || localTime == null) {
             return CalculationReadiness.BirthTimeUnknown(

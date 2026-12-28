@@ -132,15 +132,26 @@ class BirthProfilesRepository(
     @Synchronized
     fun retryLoad(): BirthProfilesState {
         val current = _state.value
-        if (current.storageError == StorageError.KEY_RESET_FAILED ||
-            current.storageError == StorageError.KEY_RECREATION_FAILED
-        ) {
+        val persistedPendingReason = readPendingKeystoreResetReason()
+        val effectivePendingError = persistedPendingReason ?: when (current.storageError) {
+            StorageError.KEY_RESET_FAILED, StorageError.KEY_RECREATION_FAILED -> current.storageError
+            else -> null
+        }
+        if (effectivePendingError != null) {
             val prefsEmpty = runCatching {
                 encryptedPrefs?.getString(KEY_ENCRYPTED_ENVELOPE, null).isNullOrBlank()
             }.getOrDefault(false)
             if (prefsEmpty) {
                 return when (profileCipher.resetKeyAndVerify()) {
                     KeyRecoveryResult.Ready -> {
+                        if (!clearPendingKeystoreResetMarker()) {
+                            val failed = BirthProfilesState(
+                                storageError = StorageError.PERSISTENCE_FAILED,
+                                hasLockedEncryptedData = true,
+                            )
+                            _state.value = failed
+                            return failed
+                        }
                         val recovered = BirthProfilesState(
                             storageError = null,
                             hasLockedEncryptedData = false,
@@ -151,7 +162,8 @@ class BirthProfilesRepository(
                         recovered
                     }
                     is KeyRecoveryResult.AliasDeleteFailed -> {
-                        val failed = current.copy(
+                        persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
+                        val failed = BirthProfilesState(
                             storageError = StorageError.KEY_RESET_FAILED,
                             hasLockedEncryptedData = true,
                         )
@@ -161,7 +173,8 @@ class BirthProfilesRepository(
                     is KeyRecoveryResult.KeyRecreationFailed,
                     is KeyRecoveryResult.KeyVerificationFailed,
                     -> {
-                        val failed = current.copy(
+                        persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
+                        val failed = BirthProfilesState(
                             storageError = StorageError.KEY_RECREATION_FAILED,
                             hasLockedEncryptedData = true,
                         )
@@ -180,6 +193,44 @@ class BirthProfilesRepository(
         asyncMutex.withLock { retryLoad() }
     }
 
+    private fun readPendingKeystoreResetReason(): StorageError? {
+        val prefs = encryptedPrefs ?: return null
+        return runCatching {
+            if (!prefs.getBoolean(KEY_PENDING_KEYSTORE_RESET, false)) return@runCatching null
+            when (prefs.getString(KEY_PENDING_KEYSTORE_REASON, null)) {
+                StorageError.KEY_RESET_FAILED.name -> StorageError.KEY_RESET_FAILED
+                StorageError.KEY_RECREATION_FAILED.name -> StorageError.KEY_RECREATION_FAILED
+                else -> StorageError.KEY_RESET_FAILED
+            }
+        }.getOrNull()
+    }
+
+    private fun persistPendingKeystoreResetMarker(reason: StorageError): Boolean {
+        val prefs = encryptedPrefs ?: return true
+        return try {
+            prefs.edit()
+                .putBoolean(KEY_PENDING_KEYSTORE_RESET, true)
+                .putString(KEY_PENDING_KEYSTORE_REASON, reason.name)
+                .commit()
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "Failed to persist pending Keystore reset marker (${e.javaClass.simpleName})") }
+            false
+        }
+    }
+
+    private fun clearPendingKeystoreResetMarker(): Boolean {
+        val prefs = encryptedPrefs ?: return true
+        return try {
+            prefs.edit()
+                .remove(KEY_PENDING_KEYSTORE_RESET)
+                .remove(KEY_PENDING_KEYSTORE_REASON)
+                .commit()
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "Failed to clear pending Keystore reset marker (${e.javaClass.simpleName})") }
+            false
+        }
+    }
+
     @Synchronized
     private fun loadState(): BirthProfilesState {
         val prefs = encryptedPrefs ?: return BirthProfilesState()
@@ -194,6 +245,15 @@ class BirthProfilesRepository(
         }
 
         if (encryptedBlob.isNullOrBlank()) {
+            // Across process restart / device reboot, a persisted partial-reset marker keeps
+            // storage locked until Keystore alias deletion + key recreation verifies cleanly.
+            val pendingErr = readPendingKeystoreResetReason()
+            if (pendingErr != null) {
+                return BirthProfilesState(
+                    storageError = pendingErr,
+                    hasLockedEncryptedData = true,
+                )
+            }
             return BirthProfilesState()
         }
 
@@ -639,6 +699,7 @@ class BirthProfilesRepository(
         val shouldResetKey = _state.value.storageError == StorageError.KEY_INVALIDATED ||
             _state.value.storageError == StorageError.KEY_RESET_FAILED ||
             _state.value.storageError == StorageError.KEY_RECREATION_FAILED ||
+            readPendingKeystoreResetReason() != null ||
             _state.value.hasLockedEncryptedData
 
         if (!clearPrefsLocked()) {
@@ -647,9 +708,27 @@ class BirthProfilesRepository(
         }
 
         if (shouldResetKey) {
+            // Persist marker before mutating Keystore so process death / reboot stays locked until Ready.
+            persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
             when (val recovery = profileCipher.resetKeyAndVerify()) {
-                KeyRecoveryResult.Ready -> Unit
+                KeyRecoveryResult.Ready -> {
+                    if (!clearPendingKeystoreResetMarker()) {
+                        _state.value = _state.value.copy(
+                            profiles = emptyList(),
+                            activeProfileId = null,
+                            storageError = StorageError.PERSISTENCE_FAILED,
+                            hasLockedEncryptedData = true,
+                            recoveredFromCorruption = false,
+                        )
+                        return ResetStorageResult.PartialKeyFailure(
+                            prefsCleared = true,
+                            recoveryResult = recovery,
+                            error = StorageError.PERSISTENCE_FAILED,
+                        )
+                    }
+                }
                 is KeyRecoveryResult.AliasDeleteFailed -> {
+                    persistPendingKeystoreResetMarker(StorageError.KEY_RESET_FAILED)
                     _state.value = _state.value.copy(
                         profiles = emptyList(),
                         activeProfileId = null,
@@ -666,6 +745,7 @@ class BirthProfilesRepository(
                 is KeyRecoveryResult.KeyRecreationFailed,
                 is KeyRecoveryResult.KeyVerificationFailed,
                 -> {
+                    persistPendingKeystoreResetMarker(StorageError.KEY_RECREATION_FAILED)
                     _state.value = _state.value.copy(
                         profiles = emptyList(),
                         activeProfileId = null,
@@ -680,6 +760,8 @@ class BirthProfilesRepository(
                     )
                 }
             }
+        } else {
+            clearPendingKeystoreResetMarker()
         }
 
         _state.value = BirthProfilesState(
@@ -741,6 +823,8 @@ class BirthProfilesRepository(
         const val KEYSTORE_ALIAS = "shubhodaya_birth_profiles_v1"
         const val CURRENT_SCHEMA_VERSION = BirthProfile.CURRENT_SCHEMA_VERSION
         internal const val KEY_ENCRYPTED_ENVELOPE = "enc_birth_profiles_envelope"
+        internal const val KEY_PENDING_KEYSTORE_RESET = "pending_keystore_reset_v1"
+        internal const val KEY_PENDING_KEYSTORE_REASON = "pending_keystore_reset_reason_v1"
         private const val KEY_STORAGE_FORMAT_VERSION = "storage_format_version"
         private const val TAG = "BirthProfilesRepo"
 

@@ -43,6 +43,218 @@ class IntervalBoundaryAnalyzer(
         val sawHighLatitudeReversalOrJump: Boolean,
     )
 
+    data class NavamsaIntervalReport(
+        val d9LagnaStability: BoundaryStability,
+        val d9MoonStability: BoundaryStability,
+        val candidateD9LagnaRashis: List<RashiClassification>,
+        val candidateD9MoonRashis: List<RashiClassification>,
+        val transitions: List<BoundaryTransition>,
+        val coordinateSensitiveLagna: Boolean,
+        val stepSeconds: Long,
+    )
+
+    /**
+     * Checks whether a city/town centroid coordinate offset (`±0.05°` ≈ ±5.5 km) can shift
+     * the **D9 Navamsa Lagna** even for an exact birth time.
+     */
+    fun isD9LagnaCoordinateSensitive(
+        instant: Instant,
+        latitudeDeg: Double,
+        longitudeDeg: Double,
+        deltaDeg: Double = CENTROID_COORD_UNCERTAINTY_DEG,
+    ): Boolean {
+        val base = lagnaResult(instant, latitudeDeg, longitudeDeg) as? AscendantCalculationResult.Computed
+            ?: return false
+        val baseD9 = NavamsaCalculator.classify(base.siderealAscendantDeg).d9Rashi.index
+        val offsets = listOf(
+            deltaDeg to 0.0,
+            -deltaDeg to 0.0,
+            0.0 to deltaDeg,
+            0.0 to -deltaDeg,
+        )
+        return offsets.any { (dLat, dLon) ->
+            val lat = (latitudeDeg + dLat).coerceIn(-89.8, 89.8)
+            val lon = (longitudeDeg + dLon).coerceIn(-180.0, 180.0)
+            val alt = lagnaResult(instant, lat, lon) as? AscendantCalculationResult.Computed
+                ?: return@any true
+            NavamsaCalculator.classify(alt.siderealAscendantDeg).d9Rashi.index != baseD9
+        }
+    }
+
+    /**
+     * Evaluates D9 Navamsa Lagna & Moon stability over `[startUtc, endUtc]`.
+     * Uses tighter stepping (`<= 60 s` for Lagna, `<= 180 s` for Moon) and explicit
+     * `3°20′` Navamsa boundary margins — never infers D9 stability from D1 stability.
+     */
+    fun analyzeNavamsaInterval(
+        startUtc: Instant,
+        endUtc: Instant,
+        latitudeDeg: Double,
+        longitudeDeg: Double,
+        isApproximateBirthplace: Boolean,
+    ): NavamsaIntervalReport {
+        val totalSeconds = Duration.between(startUtc, endUtc).seconds.coerceAtLeast(0L)
+        val coordSensitive = isApproximateBirthplace &&
+            isD9LagnaCoordinateSensitive(startUtc.plusSeconds(totalSeconds / 2), latitudeDeg, longitudeDeg)
+
+        if (totalSeconds == 0L) {
+            val mDeg = moonSiderealDeg(startUtc)
+            val mD9 = NavamsaCalculator.classify(mDeg, GrahaId.MOON, boundaryThresholdDeg = D9_EXACT_MARGIN_DEG)
+            val asc = lagnaResult(startUtc, latitudeDeg, longitudeDeg)
+            val (lStab, lCand) = when (asc) {
+                is AscendantCalculationResult.Undefined -> BoundaryStability.UNAVAILABLE to emptyList()
+                is AscendantCalculationResult.Computed -> {
+                    val lD9 = NavamsaCalculator.classify(asc.siderealAscendantDeg, null, boundaryThresholdDeg = D9_EXACT_MARGIN_DEG)
+                    val s = if (lD9.nearBoundary || coordSensitive) BoundaryStability.UNCERTAIN else BoundaryStability.STABLE
+                    s to listOf(lD9.d9Rashi)
+                }
+            }
+            return NavamsaIntervalReport(
+                d9LagnaStability = lStab,
+                d9MoonStability = if (mD9.nearBoundary) BoundaryStability.UNCERTAIN else BoundaryStability.STABLE,
+                candidateD9LagnaRashis = lCand,
+                candidateD9MoonRashis = listOf(mD9.d9Rashi),
+                transitions = emptyList(),
+                coordinateSensitiveLagna = coordSensitive,
+                stepSeconds = 0L,
+            )
+        }
+
+        val targetStep = if (abs(latitudeDeg) >= 60.0) 30L else 60L
+        val steps = maxOf(
+            MIN_SUB_INTERVALS,
+            ceil(totalSeconds.toDouble() / targetStep.toDouble()).toInt(),
+        ).coerceAtMost(MAX_LAGNA_STEPS)
+        val effectiveStepSec = ceil(totalSeconds.toDouble() / steps.toDouble()).toLong().coerceAtLeast(1L)
+
+        val d9LagnaRashis = linkedMapOf<Int, RashiClassification>()
+        val d9MoonRashis = linkedMapOf<Int, RashiClassification>()
+        val transitions = mutableListOf<BoundaryTransition>()
+        var lagnaSawUndefined = false
+        var lagnaUncertain = coordSensitive || effectiveStepSec > targetStep * 2
+        var moonUncertain = effectiveStepSec > MAX_SAFE_MOON_STEP_SECONDS
+
+        var prevTime = startUtc
+        var prevMoon = NavamsaCalculator.classify(moonSiderealDeg(prevTime), GrahaId.MOON, D9_INTERVAL_MARGIN_DEG)
+        d9MoonRashis[prevMoon.d9Rashi.index] = prevMoon.d9Rashi
+        if (prevMoon.nearBoundary) moonUncertain = true
+
+        var prevAsc = lagnaResult(prevTime, latitudeDeg, longitudeDeg)
+        var prevLagnaD9 = (prevAsc as? AscendantCalculationResult.Computed)?.let {
+            NavamsaCalculator.classify(it.siderealAscendantDeg, null, D9_INTERVAL_MARGIN_DEG)
+        }
+        if (prevLagnaD9 == null) lagnaSawUndefined = true else {
+            d9LagnaRashis[prevLagnaD9.d9Rashi.index] = prevLagnaD9.d9Rashi
+            if (prevLagnaD9.nearBoundary) lagnaUncertain = true
+        }
+
+        for (i in 1..steps) {
+            val curTime = if (i == steps) endUtc else startUtc.plusSeconds((totalSeconds * i) / steps)
+            val dtSec = Duration.between(prevTime, curTime).seconds.coerceAtLeast(1L)
+
+            val curMoon = NavamsaCalculator.classify(moonSiderealDeg(curTime), GrahaId.MOON, D9_INTERVAL_MARGIN_DEG)
+            d9MoonRashis[curMoon.d9Rashi.index] = curMoon.d9Rashi
+            val maxMoonMove = MAX_MOON_DEG_PER_SECOND * dtSec + D9_INTERVAL_MARGIN_DEG
+            if (curMoon.nearBoundary || maxMoonMove >= prevMoon.distanceToBoundaryDeg) {
+                moonUncertain = true
+            }
+            if (prevMoon.globalNavamsaIndex != curMoon.globalNavamsaIndex) {
+                val (ws, we) = bisectMoonTransition(prevTime, curTime) { d -> NavamsaCalculator.classify(d).globalNavamsaIndex }
+                transitions.add(
+                    BoundaryTransition(
+                        category = "D9_MOON",
+                        fromLabelEn = prevMoon.d9Rashi.nameEn,
+                        toLabelEn = curMoon.d9Rashi.nameEn,
+                        fromLabelTe = prevMoon.d9Rashi.nameTe,
+                        toLabelTe = curMoon.d9Rashi.nameTe,
+                        windowStartUtc = ws,
+                        windowEndUtc = we,
+                    ),
+                )
+            }
+
+            val curAsc = lagnaResult(curTime, latitudeDeg, longitudeDeg)
+            val curLagnaD9 = (curAsc as? AscendantCalculationResult.Computed)?.let {
+                NavamsaCalculator.classify(it.siderealAscendantDeg, null, D9_INTERVAL_MARGIN_DEG)
+            }
+            if (curLagnaD9 == null) {
+                lagnaSawUndefined = true
+            } else {
+                d9LagnaRashis[curLagnaD9.d9Rashi.index] = curLagnaD9.d9Rashi
+                if (curLagnaD9.nearBoundary) lagnaUncertain = true
+                if (prevAsc is AscendantCalculationResult.Computed) {
+                    val computedCurAsc = curAsc as AscendantCalculationResult.Computed
+                    val ascDelta = abs(VedicAngleMath.signedDeltaDegrees(prevAsc.siderealAscendantDeg, computedCurAsc.siderealAscendantDeg))
+                    if (ascDelta >= NavamsaCalculator.NAVAMSA_SPAN_DEG * 0.85) {
+                        lagnaUncertain = true
+                    }
+                }
+                if (prevLagnaD9 != null && prevLagnaD9.globalNavamsaIndex != curLagnaD9.globalNavamsaIndex) {
+                    val (ws, we) = bisectD9LagnaTransition(prevTime, curTime, latitudeDeg, longitudeDeg)
+                    transitions.add(
+                        BoundaryTransition(
+                            category = "D9_LAGNA",
+                            fromLabelEn = prevLagnaD9.d9Rashi.nameEn,
+                            toLabelEn = curLagnaD9.d9Rashi.nameEn,
+                            fromLabelTe = prevLagnaD9.d9Rashi.nameTe,
+                            toLabelTe = curLagnaD9.d9Rashi.nameTe,
+                            windowStartUtc = ws,
+                            windowEndUtc = we,
+                        ),
+                    )
+                }
+            }
+
+            prevTime = curTime
+            prevMoon = curMoon
+            prevAsc = curAsc
+            prevLagnaD9 = curLagnaD9
+        }
+
+        val lStab = when {
+            lagnaSawUndefined -> BoundaryStability.UNAVAILABLE
+            d9LagnaRashis.size > 1 -> BoundaryStability.CHANGES
+            lagnaUncertain -> BoundaryStability.UNCERTAIN
+            else -> BoundaryStability.STABLE
+        }
+        val mStab = when {
+            d9MoonRashis.size > 1 -> BoundaryStability.CHANGES
+            moonUncertain -> BoundaryStability.UNCERTAIN
+            else -> BoundaryStability.STABLE
+        }
+        return NavamsaIntervalReport(
+            d9LagnaStability = lStab,
+            d9MoonStability = mStab,
+            candidateD9LagnaRashis = d9LagnaRashis.values.toList(),
+            candidateD9MoonRashis = d9MoonRashis.values.toList(),
+            transitions = transitions,
+            coordinateSensitiveLagna = coordSensitive,
+            stepSeconds = effectiveStepSec,
+        )
+    }
+
+    private fun bisectD9LagnaTransition(
+        tStart: Instant,
+        tEnd: Instant,
+        latitudeDeg: Double,
+        longitudeDeg: Double,
+    ): Pair<Instant, Instant> {
+        var lo = tStart
+        var hi = tEnd
+        val loRes = lagnaResult(lo, latitudeDeg, longitudeDeg) as? AscendantCalculationResult.Computed
+            ?: return lo to hi
+        val loIdx = NavamsaCalculator.classify(loRes.siderealAscendantDeg).globalNavamsaIndex
+        repeat(MAX_BISECTION_STEPS) {
+            val span = Duration.between(lo, hi).seconds
+            if (span <= BISECTION_TOLERANCE_SECONDS) return lo to hi
+            val mid = lo.plusSeconds(span / 2)
+            val midRes = lagnaResult(mid, latitudeDeg, longitudeDeg) as? AscendantCalculationResult.Computed
+                ?: return lo to hi
+            if (NavamsaCalculator.classify(midRes.siderealAscendantDeg).globalNavamsaIndex == loIdx) lo = mid else hi = mid
+        }
+        return lo to hi
+    }
+
     private fun moonSiderealDeg(instant: Instant): Double {
         val snap = ephemerisProvider.computeSnapshot(instant)
         val ay = LahiriAyanamsaCalculator.calculateDegrees(snap.julianDayTt)
@@ -511,5 +723,8 @@ class IntervalBoundaryAnalyzer(
         const val MAX_LAGNA_STEPS = 1200
         const val MAX_BISECTION_STEPS = 10
         const val BISECTION_TOLERANCE_SECONDS = 15L
+        const val CENTROID_COORD_UNCERTAINTY_DEG = 0.05 // ~5.5 km city/town centroid sensitivity check
+        const val D9_EXACT_MARGIN_DEG = 0.05 // 3′ Navamsa boundary guard for exact inputs
+        const val D9_INTERVAL_MARGIN_DEG = 0.05 // 3′ Navamsa boundary guard across intervals
     }
 }

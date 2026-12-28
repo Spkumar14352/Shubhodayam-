@@ -1,0 +1,1705 @@
+{
+  "schemaVersion": "phase5b2d-ref-1.0",
+  "source": "Independent synthetic textbook calculations (Fire/Earth/Air/Water element rule + Meeus Ch. 13 MC)",
+  "licence": "CC0 / Internal Synthetic QA Fixtures",
+  "generatedFromKotlinEngine": false,
+  "all108Navamsas": [
+    {
+      "siderealDeg": 1.6666666666666667,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 0,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 5.0,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 1,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 8.333333333333334,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 2,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 11.666666666666668,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 3,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 15.0,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 4,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 18.333333333333336,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 5,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 21.666666666666668,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 6,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 25.0,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 7,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 28.333333333333336,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 8,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 31.666666666666668,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 9,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 35.0,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 10,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 38.333333333333336,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 11,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 41.66666666666667,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 12,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 45.0,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 13,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 48.333333333333336,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 14,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 51.66666666666667,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 15,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 55.0,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 16,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 58.333333333333336,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 17,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 61.66666666666667,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 18,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 65.0,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 19,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 68.33333333333334,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 20,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 71.66666666666667,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 21,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 75.0,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 22,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 78.33333333333334,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 23,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 81.66666666666667,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 24,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 85.0,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 25,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 88.33333333333334,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 26,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 91.66666666666667,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 27,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 95.0,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 28,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 98.33333333333334,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 29,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 101.66666666666667,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 30,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 105.0,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 31,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 108.33333333333334,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 32,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 111.66666666666667,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 33,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 115.0,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 34,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 118.33333333333334,
+      "d1SignIndex": 3,
+      "d1SignName": "Karka",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 35,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 121.66666666666667,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 36,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 125.0,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 37,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 128.33333333333334,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 38,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 131.66666666666669,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 39,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 135.0,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 40,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 138.33333333333334,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 41,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 141.66666666666669,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 42,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 145.0,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 43,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 148.33333333333334,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 44,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 151.66666666666669,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 45,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 155.0,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 46,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 158.33333333333334,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 47,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 161.66666666666669,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 48,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 165.0,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 49,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 168.33333333333334,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 50,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 171.66666666666669,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 51,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 175.0,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 52,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 178.33333333333334,
+      "d1SignIndex": 5,
+      "d1SignName": "Kanya",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 53,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 181.66666666666669,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 54,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 185.0,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 55,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 188.33333333333334,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 56,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 191.66666666666669,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 57,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 195.0,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 58,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 198.33333333333334,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 59,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 201.66666666666669,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 60,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 205.0,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 61,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 208.33333333333334,
+      "d1SignIndex": 6,
+      "d1SignName": "Tula",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 62,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 211.66666666666669,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 63,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 215.0,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 64,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 218.33333333333334,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 65,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 221.66666666666669,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 66,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 225.0,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 67,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 228.33333333333334,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 68,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 231.66666666666669,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 69,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 235.0,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 70,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 238.33333333333334,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 71,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 241.66666666666669,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 72,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 245.0,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 73,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 248.33333333333334,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 74,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 251.66666666666669,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 75,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 255.0,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 76,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 258.33333333333337,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 77,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 261.6666666666667,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 78,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 265.0,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 79,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 268.33333333333337,
+      "d1SignIndex": 8,
+      "d1SignName": "Dhanu",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 80,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 271.6666666666667,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 81,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 275.0,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 82,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 278.33333333333337,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 83,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 281.6666666666667,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 84,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 285.0,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 85,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 288.33333333333337,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 86,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 291.6666666666667,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 87,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 295.0,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 88,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 298.33333333333337,
+      "d1SignIndex": 9,
+      "d1SignName": "Makara",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 89,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 301.6666666666667,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 90,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 305.0,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 91,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 308.33333333333337,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 92,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 311.6666666666667,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 93,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 315.0,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 94,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 318.33333333333337,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 95,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 321.6666666666667,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 96,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 325.0,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 97,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 328.33333333333337,
+      "d1SignIndex": 10,
+      "d1SignName": "Kumbha",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 98,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 331.6666666666667,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 99,
+      "d9SignIndex": 3,
+      "d9SignName": "Karka",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 335.0,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 100,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 338.33333333333337,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 3,
+      "globalNavamsaIndex": 101,
+      "d9SignIndex": 5,
+      "d9SignName": "Kanya",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 341.6666666666667,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 4,
+      "globalNavamsaIndex": 102,
+      "d9SignIndex": 6,
+      "d9SignName": "Tula",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 345.0,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 103,
+      "d9SignIndex": 7,
+      "d9SignName": "Vrischika",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 348.33333333333337,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 6,
+      "globalNavamsaIndex": 104,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 351.6666666666667,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 7,
+      "globalNavamsaIndex": 105,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 355.0,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 8,
+      "globalNavamsaIndex": 106,
+      "d9SignIndex": 10,
+      "d9SignName": "Kumbha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 358.33333333333337,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 107,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": true
+    }
+  ],
+  "boundaryVectors": [
+    {
+      "siderealDeg": 0.0,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 0,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 3.3332,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 0,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 3.3333333333333335,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 2,
+      "globalNavamsaIndex": 1,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 13.333333333333334,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 4,
+      "d9SignIndex": 4,
+      "d9SignName": "Simha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 29.9999,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 8,
+      "d9SignIndex": 8,
+      "d9SignName": "Dhanu",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 30.0,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 9,
+      "d9SignIndex": 9,
+      "d9SignName": "Makara",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 45.0,
+      "d1SignIndex": 1,
+      "d1SignName": "Vrishabha",
+      "navamsaPart": 5,
+      "globalNavamsaIndex": 13,
+      "d9SignIndex": 1,
+      "d9SignName": "Vrishabha",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 88.0,
+      "d1SignIndex": 2,
+      "d1SignName": "Mithuna",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 26,
+      "d9SignIndex": 2,
+      "d9SignName": "Mithuna",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 120.0,
+      "d1SignIndex": 4,
+      "d1SignName": "Simha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 36,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 239.9999,
+      "d1SignIndex": 7,
+      "d1SignName": "Vrischika",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 71,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": false
+    },
+    {
+      "siderealDeg": 359.9999,
+      "d1SignIndex": 11,
+      "d1SignName": "Meena",
+      "navamsaPart": 9,
+      "globalNavamsaIndex": 107,
+      "d9SignIndex": 11,
+      "d9SignName": "Meena",
+      "isVargottama": true
+    },
+    {
+      "siderealDeg": 0.0,
+      "d1SignIndex": 0,
+      "d1SignName": "Mesha",
+      "navamsaPart": 1,
+      "globalNavamsaIndex": 0,
+      "d9SignIndex": 0,
+      "d9SignName": "Mesha",
+      "isVargottama": true
+    }
+  ],
+  "bhavaFixtures": [
+    {
+      "id": "asc_wraparound_355",
+      "ascSiderealDeg": 355.0,
+      "equalAscCusp": [
+        {
+          "houseNumber": 1,
+          "startDeg": 355.0,
+          "midDeg": 10.0,
+          "endDeg": 25.0
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 25.0,
+          "midDeg": 40.0,
+          "endDeg": 55.0
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 55.0,
+          "midDeg": 70.0,
+          "endDeg": 85.0
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 85.0,
+          "midDeg": 100.0,
+          "endDeg": 115.0
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 115.0,
+          "midDeg": 130.0,
+          "endDeg": 145.0
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 145.0,
+          "midDeg": 160.0,
+          "endDeg": 175.0
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 175.0,
+          "midDeg": 190.0,
+          "endDeg": 205.0
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 205.0,
+          "midDeg": 220.0,
+          "endDeg": 235.0
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 235.0,
+          "midDeg": 250.0,
+          "endDeg": 265.0
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 265.0,
+          "midDeg": 280.0,
+          "endDeg": 295.0
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 295.0,
+          "midDeg": 310.0,
+          "endDeg": 325.0
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 325.0,
+          "midDeg": 340.0,
+          "endDeg": 355.0
+        }
+      ],
+      "equalLagnaMidpointChalit": [
+        {
+          "houseNumber": 1,
+          "startDeg": 340.0,
+          "midDeg": 355.0,
+          "endDeg": 10.0
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 10.0,
+          "midDeg": 25.0,
+          "endDeg": 40.0
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 40.0,
+          "midDeg": 55.0,
+          "endDeg": 70.0
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 70.0,
+          "midDeg": 85.0,
+          "endDeg": 100.0
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 100.0,
+          "midDeg": 115.0,
+          "endDeg": 130.0
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 130.0,
+          "midDeg": 145.0,
+          "endDeg": 160.0
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 160.0,
+          "midDeg": 175.0,
+          "endDeg": 190.0
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 190.0,
+          "midDeg": 205.0,
+          "endDeg": 220.0
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 220.0,
+          "midDeg": 235.0,
+          "endDeg": 250.0
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 250.0,
+          "midDeg": 265.0,
+          "endDeg": 280.0
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 280.0,
+          "midDeg": 295.0,
+          "endDeg": 310.0
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 310.0,
+          "midDeg": 325.0,
+          "endDeg": 340.0
+        }
+      ]
+    },
+    {
+      "id": "asc_wraparound_005",
+      "ascSiderealDeg": 5.0,
+      "equalAscCusp": [
+        {
+          "houseNumber": 1,
+          "startDeg": 5.0,
+          "midDeg": 20.0,
+          "endDeg": 35.0
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 35.0,
+          "midDeg": 50.0,
+          "endDeg": 65.0
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 65.0,
+          "midDeg": 80.0,
+          "endDeg": 95.0
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 95.0,
+          "midDeg": 110.0,
+          "endDeg": 125.0
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 125.0,
+          "midDeg": 140.0,
+          "endDeg": 155.0
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 155.0,
+          "midDeg": 170.0,
+          "endDeg": 185.0
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 185.0,
+          "midDeg": 200.0,
+          "endDeg": 215.0
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 215.0,
+          "midDeg": 230.0,
+          "endDeg": 245.0
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 245.0,
+          "midDeg": 260.0,
+          "endDeg": 275.0
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 275.0,
+          "midDeg": 290.0,
+          "endDeg": 305.0
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 305.0,
+          "midDeg": 320.0,
+          "endDeg": 335.0
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 335.0,
+          "midDeg": 350.0,
+          "endDeg": 5.0
+        }
+      ],
+      "equalLagnaMidpointChalit": [
+        {
+          "houseNumber": 1,
+          "startDeg": 350.0,
+          "midDeg": 5.0,
+          "endDeg": 20.0
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 20.0,
+          "midDeg": 35.0,
+          "endDeg": 50.0
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 50.0,
+          "midDeg": 65.0,
+          "endDeg": 80.0
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 80.0,
+          "midDeg": 95.0,
+          "endDeg": 110.0
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 110.0,
+          "midDeg": 125.0,
+          "endDeg": 140.0
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 140.0,
+          "midDeg": 155.0,
+          "endDeg": 170.0
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 170.0,
+          "midDeg": 185.0,
+          "endDeg": 200.0
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 200.0,
+          "midDeg": 215.0,
+          "endDeg": 230.0
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 230.0,
+          "midDeg": 245.0,
+          "endDeg": 260.0
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 260.0,
+          "midDeg": 275.0,
+          "endDeg": 290.0
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 290.0,
+          "midDeg": 305.0,
+          "endDeg": 320.0
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 320.0,
+          "midDeg": 335.0,
+          "endDeg": 350.0
+        }
+      ]
+    },
+    {
+      "id": "asc_mid_sign_137_5",
+      "ascSiderealDeg": 137.5,
+      "equalAscCusp": [
+        {
+          "houseNumber": 1,
+          "startDeg": 137.5,
+          "midDeg": 152.5,
+          "endDeg": 167.5
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 167.5,
+          "midDeg": 182.5,
+          "endDeg": 197.5
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 197.5,
+          "midDeg": 212.5,
+          "endDeg": 227.5
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 227.5,
+          "midDeg": 242.5,
+          "endDeg": 257.5
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 257.5,
+          "midDeg": 272.5,
+          "endDeg": 287.5
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 287.5,
+          "midDeg": 302.5,
+          "endDeg": 317.5
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 317.5,
+          "midDeg": 332.5,
+          "endDeg": 347.5
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 347.5,
+          "midDeg": 2.5,
+          "endDeg": 17.5
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 17.5,
+          "midDeg": 32.5,
+          "endDeg": 47.5
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 47.5,
+          "midDeg": 62.5,
+          "endDeg": 77.5
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 77.5,
+          "midDeg": 92.5,
+          "endDeg": 107.5
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 107.5,
+          "midDeg": 122.5,
+          "endDeg": 137.5
+        }
+      ],
+      "equalLagnaMidpointChalit": [
+        {
+          "houseNumber": 1,
+          "startDeg": 122.5,
+          "midDeg": 137.5,
+          "endDeg": 152.5
+        },
+        {
+          "houseNumber": 2,
+          "startDeg": 152.5,
+          "midDeg": 167.5,
+          "endDeg": 182.5
+        },
+        {
+          "houseNumber": 3,
+          "startDeg": 182.5,
+          "midDeg": 197.5,
+          "endDeg": 212.5
+        },
+        {
+          "houseNumber": 4,
+          "startDeg": 212.5,
+          "midDeg": 227.5,
+          "endDeg": 242.5
+        },
+        {
+          "houseNumber": 5,
+          "startDeg": 242.5,
+          "midDeg": 257.5,
+          "endDeg": 272.5
+        },
+        {
+          "houseNumber": 6,
+          "startDeg": 272.5,
+          "midDeg": 287.5,
+          "endDeg": 302.5
+        },
+        {
+          "houseNumber": 7,
+          "startDeg": 302.5,
+          "midDeg": 317.5,
+          "endDeg": 332.5
+        },
+        {
+          "houseNumber": 8,
+          "startDeg": 332.5,
+          "midDeg": 347.5,
+          "endDeg": 2.5
+        },
+        {
+          "houseNumber": 9,
+          "startDeg": 2.5,
+          "midDeg": 17.5,
+          "endDeg": 32.5
+        },
+        {
+          "houseNumber": 10,
+          "startDeg": 32.5,
+          "midDeg": 47.5,
+          "endDeg": 62.5
+        },
+        {
+          "houseNumber": 11,
+          "startDeg": 62.5,
+          "midDeg": 77.5,
+          "endDeg": 92.5
+        },
+        {
+          "houseNumber": 12,
+          "startDeg": 92.5,
+          "midDeg": 107.5,
+          "endDeg": 122.5
+        }
+      ]
+    }
+  ],
+  "midheavenFixtures": [
+    {
+      "ramcDeg": 0.0,
+      "obliquityDeg": 23.4392911,
+      "expectedMcTropicalDeg": 0.0
+    },
+    {
+      "ramcDeg": 45.0,
+      "obliquityDeg": 23.4392911,
+      "expectedMcTropicalDeg": 47.46417645
+    },
+    {
+      "ramcDeg": 90.0,
+      "obliquityDeg": 23.4392911,
+      "expectedMcTropicalDeg": 90.0
+    },
+    {
+      "ramcDeg": 135.0,
+      "obliquityDeg": 23.4392911,
+      "expectedMcTropicalDeg": 132.53582355
+    },
+    {
+      "ramcDeg": 180.0,
+      "obliquityDeg": 23.4392911,
+      "expectedMcTropicalDeg": 180.0
+    },
+    {
+      "ramcDeg": 250.0,
+      "obliquityDeg": 23.44,
+      "expectedMcTropicalDeg": 251.5340636
+    },
+    {
+      "ramcDeg": 315.0,
+      "obliquityDeg": 23.44,
+      "expectedMcTropicalDeg": 312.53567044
+    }
+  ]
+}

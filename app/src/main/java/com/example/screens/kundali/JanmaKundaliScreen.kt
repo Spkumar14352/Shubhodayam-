@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,7 +38,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import com.example.astrology.kundali.AscendantCalculationResult
 import com.example.astrology.kundali.BoundaryStability
 import com.example.astrology.kundali.BoundaryTransition
 import com.example.astrology.kundali.GrahaPosition
+import com.example.astrology.kundali.HouseSystemType
 import com.example.astrology.kundali.JanmaKundaliChart
 import com.example.astrology.kundali.JanmaKundaliResult
 import com.example.astrology.kundali.ResponsibleAstrologyNotice
@@ -77,7 +79,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val utcTransitionFmt = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US).withZone(ZoneOffset.UTC)
-
 private val kundaliDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val kundaliTimeFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)
 
@@ -93,9 +94,13 @@ fun JanmaKundaliScreen(
 ) {
     BackHandler { onBack() }
     val isTe = language == Language.TELUGU
+    var selectedTab by remember { mutableStateOf(KundaliTab.OVERVIEW) }
     var selectedRashiIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedD9RashiIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedHouseSystem by remember { mutableStateOf(HouseSystemType.WHOLE_SIGN) }
 
     val activeProfile = birthProfilesState.activeProfile ?: birthProfilesState.profiles.firstOrNull()
+    val fullChart = ((kundaliUiState as? KundaliUiState.Loaded)?.result as? JanmaKundaliResult.FullChart)?.chart
 
     Scaffold(
         modifier = modifier
@@ -138,9 +143,15 @@ fun JanmaKundaliScreen(
                                 color = BrandCream,
                             )
                             Text(
-                                text = if (isTe) "D1 రాశి చక్రం • ఆఫ్‌లైన్ ఖగోళ గణన" else "D1 Rashi Chart • Offline Ephemeris",
+                                text = if (isTe) {
+                                    "D1 రాశి • D9 నవాంశ • భావ చక్రం • ఆఫ్‌లైన్"
+                                } else {
+                                    "D1 Rashi • D9 Navamsa • Bhava • Offline"
+                                },
                                 fontSize = 11.5.sp,
                                 color = BrandAntiqueGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         IconButton(
@@ -153,6 +164,34 @@ fun JanmaKundaliScreen(
                                 tint = BrandCream,
                             )
                         }
+                    }
+                }
+            }
+
+            // 6-Tab Scrollable Navigation (only shown when a full chart is loaded)
+            if (fullChart != null && !birthProfilesState.hasLockedEncryptedData && activeProfile != null) {
+                ScrollableTabRow(
+                    selectedTabIndex = selectedTab.ordinal,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = BrandSecondaryTeal,
+                    edgePadding = 12.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("kundali_tab_row"),
+                ) {
+                    KundaliTab.entries.forEach { tab ->
+                        Tab(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag(tab.testTag),
+                            text = {
+                                Text(
+                                    text = tab.label(language),
+                                    fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            },
+                        )
                     }
                 }
             }
@@ -230,9 +269,9 @@ fun JanmaKundaliScreen(
                                 )
                                 Text(
                                     text = if (isTe) {
-                                        "D1 రాశి చక్రం చూడటానికి మీ జన్మ తేదీ, సమయం మరియు జన్మస్థలం నమోదు చేయండి."
+                                        "D1 రాశి మరియు D9 నవాంశ చక్రం చూడటానికి మీ జన్మ తేదీ, సమయం మరియు జన్మస్థలం నమోదు చేయండి."
                                     } else {
-                                        "Create an encrypted on-device birth profile to compute your D1 Rashi Chart offline."
+                                        "Create an encrypted on-device birth profile to compute your D1 Rashi and D9 Navamsa charts offline."
                                     },
                                     fontSize = 12.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -254,7 +293,7 @@ fun JanmaKundaliScreen(
                     return@LazyColumn
                 }
 
-                // Profile switcher chips (if multiple saved profiles)
+                // Profile switcher chips
                 if (birthProfilesState.profiles.size > 1) {
                     item {
                         Row(
@@ -268,6 +307,7 @@ fun JanmaKundaliScreen(
                                     selected = profile.id == activeProfile.id,
                                     onClick = {
                                         selectedRashiIndex = null
+                                        selectedD9RashiIndex = null
                                         onSelectProfile(profile.id)
                                     },
                                     label = { Text(profile.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -280,7 +320,6 @@ fun JanmaKundaliScreen(
                     }
                 }
 
-                // Active profile header strip
                 item {
                     ProfileSummaryStrip(profile = activeProfile, language = language, onEdit = onManageProfiles)
                 }
@@ -341,63 +380,119 @@ fun JanmaKundaliScreen(
                             }
                             is JanmaKundaliResult.FullChart -> {
                                 val chart = res.chart
-                                if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
-                                    item {
-                                        ApproximateNonDefiniteBanner(
-                                            uncertaintyMinutes = chart.input.uncertaintyMinutes ?: 30,
-                                            isTe = isTe,
-                                        )
+                                when (selectedTab) {
+                                    KundaliTab.OVERVIEW -> {
+                                        if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
+                                            item {
+                                                ApproximateNonDefiniteBanner(
+                                                    uncertaintyMinutes = chart.input.uncertaintyMinutes ?: 30,
+                                                    isTe = isTe,
+                                                )
+                                            }
+                                        } else if (!chart.uncertainty.isDefiniteD9Chart) {
+                                            item { D9NonDefiniteBanner(chart = chart, isTe = isTe) }
+                                        }
+                                        item { KeyPlacementsSummaryCard(chart, isTe) }
+                                        if (chart.uncertainty.warningsEn.isNotEmpty() || chart.uncertainty.detectedTransitions.isNotEmpty()) {
+                                            item {
+                                                UncertaintyWarningsCard(
+                                                    warningsEn = chart.uncertainty.warningsEn,
+                                                    warningsTe = chart.uncertainty.warningsTe,
+                                                    transitions = chart.uncertainty.detectedTransitions,
+                                                    isTe = isTe,
+                                                )
+                                            }
+                                        }
+                                        item {
+                                            QuickChartActionsRow(
+                                                isTe = isTe,
+                                                onOpenD1 = { selectedTab = KundaliTab.D1_RASHI },
+                                                onOpenD9 = { selectedTab = KundaliTab.D9_NAVAMSA },
+                                                onOpenBhava = { selectedTab = KundaliTab.BHAVA },
+                                            )
+                                        }
+                                        item { CalculationMethodCard(chart, isTe) }
+                                    }
+                                    KundaliTab.D1_RASHI -> {
+                                        if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
+                                            item {
+                                                ApproximateNonDefiniteBanner(
+                                                    uncertaintyMinutes = chart.input.uncertaintyMinutes ?: 30,
+                                                    isTe = isTe,
+                                                )
+                                            }
+                                        }
+                                        item {
+                                            Text(
+                                                text = if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
+                                                    if (isTe) "నమూనా దక్షిణ భారతీయ D1 రాశి చక్రం (నిర్ధారితం కాదు)" else "Nominal South Indian D1 Chart (Not Definite)"
+                                                } else {
+                                                    if (isTe) "దక్షిణ భారతీయ D1 రాశి చక్రం" else "South Indian D1 Rashi Chart"
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                            )
+                                        }
+                                        item {
+                                            SouthIndianRashiChart(
+                                                chart = chart,
+                                                language = language,
+                                                selectedRashiIndex = selectedRashiIndex,
+                                                onSelectRashi = { idx ->
+                                                    selectedRashiIndex = if (selectedRashiIndex == idx) null else idx
+                                                },
+                                            )
+                                        }
+                                        item {
+                                            Text(
+                                                text = if (isTe) {
+                                                    "ల: లగ్నం • (వ): భౌతిక గ్రహ వక్రం • *: రాహు/కేతు (సగటు చంద్ర పాతాలు, భౌతిక గ్రహాలు కావు)"
+                                                } else {
+                                                    "La: Lagna • (R): Physical planet retrograde • *: Rahu/Ketu (mean lunar nodes, not physical planets)"
+                                                },
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        item { PlanetaryPositionsTable(chart.grahas, chart.ascendant, language) }
+                                    }
+                                    KundaliTab.D9_NAVAMSA -> {
+                                        item {
+                                            NavamsaTabSection(
+                                                chart = chart,
+                                                language = language,
+                                                selectedD9RashiIndex = selectedD9RashiIndex,
+                                                onSelectD9Rashi = { idx ->
+                                                    selectedD9RashiIndex = if (selectedD9RashiIndex == idx) null else idx
+                                                },
+                                            )
+                                        }
+                                    }
+                                    KundaliTab.BHAVA -> {
+                                        item {
+                                            BhavaTabSection(
+                                                analysis = chart.bhavaAnalysis,
+                                                selectedSystem = selectedHouseSystem,
+                                                onSelectSystem = { selectedHouseSystem = it },
+                                                language = language,
+                                            )
+                                        }
+                                    }
+                                    KundaliTab.GRAHA_DETAILS -> {
+                                        item {
+                                            GrahaDetailsTabSection(
+                                                details = chart.grahaDetails,
+                                                language = language,
+                                            )
+                                        }
+                                    }
+                                    KundaliTab.METHODS -> {
+                                        item {
+                                            CalculationMethodsTabSection(chart = chart, isTe = isTe)
+                                        }
                                     }
                                 }
-                                item { KeyPlacementsSummaryCard(chart, isTe) }
-                                if (chart.uncertainty.warningsEn.isNotEmpty() || chart.uncertainty.detectedTransitions.isNotEmpty()) {
-                                    item {
-                                        UncertaintyWarningsCard(
-                                            warningsEn = chart.uncertainty.warningsEn,
-                                            warningsTe = chart.uncertainty.warningsTe,
-                                            transitions = chart.uncertainty.detectedTransitions,
-                                            isTe = isTe,
-                                        )
-                                    }
-                                }
-                                item {
-                                    Text(
-                                        text = if (chart.input.birthTimeAccuracy == BirthTimeAccuracy.APPROXIMATE) {
-                                            if (isTe) "నమూనా దక్షిణ భారతీయ D1 రాశి చక్రం (నిర్ధారితం కాదు)" else "Nominal South Indian D1 Chart (Not Definite)"
-                                        } else {
-                                            if (isTe) "దక్షిణ భారతీయ D1 రాశి చక్రం" else "South Indian D1 Rashi Chart"
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                }
-                                item {
-                                    SouthIndianRashiChart(
-                                        chart = chart,
-                                        language = language,
-                                        selectedRashiIndex = selectedRashiIndex,
-                                        onSelectRashi = { idx ->
-                                            selectedRashiIndex = if (selectedRashiIndex == idx) null else idx
-                                        },
-                                    )
-                                }
-                                item {
-                                    Text(
-                                        text = if (isTe) {
-                                            "ల: లగ్నం • (వ): భౌతిక గ్రహ వక్రం • *: రాహు/కేతు (సగటు చంద్ర పాతాలు, భౌతిక గ్రహాలు కావు)"
-                                        } else {
-                                            "La: Lagna • (R): Physical planet retrograde • *: Rahu/Ketu (mean lunar nodes, not physical planets)"
-                                        },
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                item { PlanetaryPositionsTable(chart.grahas, chart.ascendant, language) }
-                                if (chart.wholeSignHouses.isNotEmpty()) {
-                                    item { WholeSignHousesCard(chart, language) }
-                                }
-                                item { CalculationMethodCard(chart, isTe) }
                             }
                         }
                     }
@@ -405,6 +500,38 @@ fun JanmaKundaliScreen(
 
                 item { ResponsibleAstrologyCard(isTe) }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickChartActionsRow(
+    isTe: Boolean,
+    onOpenD1: () -> Unit,
+    onOpenD9: () -> Unit,
+    onOpenBhava: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(
+            onClick = onOpenD1,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_d1"),
+        ) {
+            Text(if (isTe) "D1 రాశి చక్రం" else "Open D1 Chart")
+        }
+        OutlinedButton(
+            onClick = onOpenD9,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_d9"),
+        ) {
+            Text(if (isTe) "D9 నవాంశ చక్రం" else "Open D9 Navamsa")
+        }
+        OutlinedButton(
+            onClick = onOpenBhava,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("kundali_quick_open_bhava"),
+        ) {
+            Text(if (isTe) "భావ చక్రం" else "Open Bhava")
         }
     }
 }
@@ -500,9 +627,9 @@ private fun ApproximateNonDefiniteBanner(uncertaintyMinutes: Int, isTe: Boolean)
                 )
                 Text(
                     text = if (isTe) {
-                        "ఈ చార్ట్ నమోదు చేసిన సమయానికి సంబంధించిన నమూనా మాత్రమే. ఖచ్చితమైన లగ్నం లేదా నక్షత్రం కోసం కింది సరిహద్దు స్థిరత్వం పరిశీలించండి."
+                        "ఈ చార్ట్ నమోదు చేసిన సమయానికి సంబంధించిన నమూనా మాత్రమే. D1 మరియు D9 సరిహద్దు స్థిరత్వాన్ని వేర్వేరుగా పరిశీలించండి."
                     } else {
-                        "Displayed placements reflect the nominal midpoint only. Check boundary stability and detected transition windows below before relying on Lagna, Rashi, Nakshatra, or Pada."
+                        "Displayed placements reflect the nominal midpoint only. Review D1 and D9 boundary stability and transition windows independently."
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
@@ -524,6 +651,17 @@ private fun KeyPlacementsSummaryCard(
         is AscendantCalculationResult.Computed -> if (isTe) asc.rashi.nameTe else asc.rashi.nameEn
         is AscendantCalculationResult.Undefined -> if (isTe) "నిర్వచించబడదు" else "Undefined"
     }
+    val d9AscLabel = chart.navamsa.navamsaLagna?.let { if (isTe) it.d9Rashi.nameTe else it.d9Rashi.nameEn }
+        ?: if (isTe) "అందుబాటులో లేదు" else "Unavailable"
+    val vargottamaLabel = if (chart.navamsa.vargottamaGrahas.isEmpty() && !chart.navamsa.isLagnaVargottama) {
+        if (isTe) "లేవు" else "None"
+    } else {
+        buildList {
+            if (chart.navamsa.isLagnaVargottama) add(if (isTe) "లగ్నం" else "Lagna")
+            chart.navamsa.vargottamaGrahas.forEach { add(it.shortLabel(lang)) }
+        }.joinToString(", ")
+    }
+
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = BrandDeepTeal),
@@ -542,13 +680,17 @@ private fun KeyPlacementsSummaryCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                 )
-                if (!u.isDefiniteChart) {
+                if (!u.isDefiniteChart || !u.isDefiniteD9Chart) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = BrandAntiqueGold.copy(alpha = 0.22f),
                     ) {
                         Text(
-                            text = if (isTe) "నిర్ధారితం కాదు" else "Non-definite",
+                            text = if (!u.isDefiniteChart) {
+                                if (isTe) "నిర్ధారితం కాదు" else "Non-definite"
+                            } else {
+                                if (isTe) "D9 అనిశ్చితం" else "D9 non-definite"
+                            },
                             color = BrandAntiqueGold,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -559,14 +701,14 @@ private fun KeyPlacementsSummaryCard(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SummaryMetric(
-                    label = if (isTe) "జన్మ రాశి" else "Moon Sign",
+                    label = if (isTe) "జన్మ రాశి" else "Moon Sign (D1)",
                     value = if (isTe) chart.janmaRashi.nameTe else chart.janmaRashi.nameEn,
                     stability = u.moonRashiStability,
                     language = lang,
                     modifier = Modifier.weight(1f),
                 )
                 SummaryMetric(
-                    label = if (isTe) "లగ్నం" else "Ascendant",
+                    label = if (isTe) "లగ్నం (D1)" else "Ascendant (D1)",
                     value = ascLabel,
                     stability = u.lagnaStability,
                     language = lang,
@@ -589,6 +731,30 @@ private fun KeyPlacementsSummaryCard(
                     modifier = Modifier.weight(1f),
                 )
             }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SummaryMetric(
+                    label = if (isTe) "నవాంశ లగ్నం (D9)" else "Navamsa Lagna (D9)",
+                    value = d9AscLabel,
+                    stability = u.d9LagnaStability,
+                    language = lang,
+                    modifier = Modifier.weight(1f),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (isTe) "వర్గోత్తమం (D1=D9)" else "Vargottama (D1=D9)",
+                        fontSize = 10.5.sp,
+                        color = BrandCream.copy(alpha = 0.75f),
+                    )
+                    Text(
+                        text = vargottamaLabel,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandCream,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -610,7 +776,7 @@ private fun SummaryMetric(
         Text(text = label, fontSize = 10.5.sp, color = BrandCream.copy(alpha = 0.75f))
         Text(
             text = value,
-            fontSize = 14.5.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = BrandCream,
             maxLines = 1,
@@ -715,11 +881,13 @@ private fun UncertaintyWarningsCard(
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
-                transitions.take(10).forEach { tr ->
+                transitions.take(12).forEach { tr ->
                     val label = if (isTe) "${tr.fromLabelTe} → ${tr.toLabelTe}" else "${tr.fromLabelEn} → ${tr.toLabelEn}"
                     val cat = when (tr.category) {
-                        "LAGNA" -> if (isTe) "లగ్నం" else "Lagna"
+                        "LAGNA" -> if (isTe) "D1 లగ్నం" else "D1 Lagna"
+                        "D9_LAGNA" -> if (isTe) "D9 లగ్నం" else "D9 Lagna"
                         "MOON_RASHI" -> if (isTe) "చంద్ర రాశి" else "Moon Rashi"
+                        "D9_MOON" -> if (isTe) "D9 చంద్రుడు" else "D9 Moon"
                         "MOON_NAKSHATRA" -> if (isTe) "నక్షత్రం" else "Nakshatra"
                         "MOON_PADA" -> if (isTe) "పాదం" else "Pada"
                         else -> tr.category
@@ -771,7 +939,7 @@ private fun PlanetaryPositionsTable(
                         modifier = Modifier.weight(1.3f),
                     )
                     Text(
-                        text = "${if (isTe) ascendant.rashi.nameTe else ascendant.rashi.nameEn} ${formatDegMin(ascendant.rashi.degreeInRashi)}",
+                        text = "${if (isTe) ascendant.rashi.nameTe else ascendant.rashi.nameEn} ${formatDegMinTab(ascendant.rashi.degreeInRashi)}",
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.weight(1.6f),
@@ -815,12 +983,12 @@ private fun PlanetaryPositionsTable(
                         }
                         Column(modifier = Modifier.weight(1.6f)) {
                             Text(
-                                text = "${if (isTe) g.rashi.nameTe else g.rashi.nameEn} ${formatDegMin(g.rashi.degreeInRashi)}",
+                                text = "${if (isTe) g.rashi.nameTe else g.rashi.nameEn} ${formatDegMinTab(g.rashi.degreeInRashi)}",
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                             )
                             Text(
-                                text = "Sid ${formatDeg(g.siderealLongitudeDeg)} • Trp ${formatDeg(g.tropicalLongitudeDeg)}",
+                                text = "Sid ${formatDegTab(g.siderealLongitudeDeg)} • Trp ${formatDegTab(g.tropicalLongitudeDeg)}",
                                 fontSize = 9.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontFamily = FontFamily.Monospace,
@@ -855,48 +1023,6 @@ private fun PlanetaryPositionsTable(
 }
 
 @Composable
-private fun WholeSignHousesCard(chart: JanmaKundaliChart, language: Language) {
-    val isTe = language == Language.TELUGU
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().testTag("kundali_whole_sign_houses"),
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = if (isTe) "సంపూర్ణ రాశి భావాలు (Whole-Sign Houses)" else "Whole-Sign Houses (Not Bhava Chalit)",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-            )
-            chart.wholeSignHouses.forEach { house ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (isTe) "${house.houseNumber}వ భావం" else "H${house.houseNumber}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.width(64.dp),
-                    )
-                    Text(
-                        text = if (isTe) house.rashi.nameTe else house.rashi.nameEn,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = if (house.occupyingGrahas.isEmpty()) "—" else house.occupyingGrahas.joinToString(", ") { it.shortLabel(language) },
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CalculationMethodCard(chart: JanmaKundaliChart, isTe: Boolean) {
     val m = chart.methodInfo
     Surface(
@@ -916,10 +1042,8 @@ private fun CalculationMethodCard(chart: JanmaKundaliChart, isTe: Boolean) {
                 )
             }
             Text(text = "• ${m.ephemerisEngine}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "• ${m.ayanamsaName}: ${formatDeg(m.ayanamsaDeg)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "• ${if (isTe) m.ayanamsaPrecisionNoteTe else m.ayanamsaPrecisionNoteEn}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "• ${m.nodeConvention}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "• ${m.houseSystem}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.ayanamsaName}: ${formatDegTab(m.ayanamsaDeg)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = "• ${m.navamsaRule} • ${m.conventionVersion}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text = "• ${m.validationStatus}", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -948,12 +1072,4 @@ private fun ResponsibleAstrologyCard(isTe: Boolean) {
             )
         }
     }
-}
-
-private fun formatDeg(deg: Double): String = String.format(Locale.US, "%.2f°", deg)
-
-private fun formatDegMin(deg: Double): String {
-    val d = deg.toInt()
-    val m = ((deg - d) * 60.0).toInt().coerceIn(0, 59)
-    return String.format(Locale.US, "%02d°%02d′", d, m)
 }

@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import com.example.astrology.kundali.AscendantCalculationResult
 import com.example.astrology.kundali.GrahaPosition
 import com.example.astrology.kundali.JanmaKundaliChart
+import com.example.astrology.kundali.NavamsaChart
+import com.example.astrology.kundali.NavamsaPlacement
 import com.example.astrology.vedic.VedicClassifier
 import com.example.data.model.Language
 import com.example.ui.theme.BrandAntiqueGold
@@ -44,7 +46,9 @@ import com.example.ui.theme.BrandDeepTeal
 import com.example.ui.theme.BrandSecondaryTeal
 
 /**
- * Fixed-sign coordinate mapping for the traditional South Indian D1 Rashi chart (4×4 perimeter ring).
+ * Fixed-sign coordinate mapping for traditional South Indian charts (4×4 perimeter ring).
+ * Shared by both D1 Rashi and D9 Navamsa charts.
+ *
  * Row 0: Meena(11), Mesha(0), Vrishabha(1), Mithuna(2)
  * Row 1: Kumbha(10), [center], [center], Karka(3)
  * Row 2: Makara(9), [center], [center], Simha(4)
@@ -83,7 +87,26 @@ object SouthIndianChartLayout {
             else -> base
         }
     }
+
+    fun formatNavamsaBadge(placement: NavamsaPlacement, language: Language): String {
+        val id = placement.id ?: return if (language == Language.TELUGU) "ల" else "La"
+        val base = id.shortLabel(language)
+        val suffix = buildString {
+            if (!id.isPhysicalPlanet) append("*")
+            if (placement.isVargottama) append(if (language == Language.TELUGU) "(వ.త)" else "(V)")
+        }
+        return "$base$suffix"
+    }
 }
+
+data class ChartCellBadge(
+    val text: String,
+    val contentLabel: String,
+    val isBold: Boolean = true,
+    val isWarning: Boolean = false,
+    val isVargottama: Boolean = false,
+    val isMuted: Boolean = false,
+)
 
 @Composable
 fun SouthIndianRashiChart(
@@ -97,6 +120,120 @@ fun SouthIndianRashiChart(
     val lagnaIndex = (chart.ascendant as? AscendantCalculationResult.Computed)?.rashi?.index
     val moonIndex = chart.janmaRashi.index
 
+    val lagnaLine = when (val asc = chart.ascendant) {
+        is AscendantCalculationResult.Computed ->
+            if (isTe) "లగ్నం: ${asc.rashi.nameTe}" else "Lagna: ${asc.rashi.nameEn}"
+        is AscendantCalculationResult.Undefined ->
+            if (isTe) "లగ్నం అందుబాటులో లేదు" else "Lagna unavailable"
+    }
+
+    SouthIndianChartGrid(
+        title = if (isTe) "జన్మ రాశి చక్రం" else "Janma Rashi",
+        subtitle = if (isTe) "D1 • సంపూర్ణ రాశి భావం" else "D1 • Whole-Sign",
+        lagnaLine = lagnaLine,
+        lagnaUnavailable = chart.ascendant is AscendantCalculationResult.Undefined,
+        secondaryLine = if (isTe) "రాశి: ${chart.janmaRashi.nameTe}" else "Moon: ${chart.janmaRashi.nameEn}",
+        lagnaRashiIndex = lagnaIndex,
+        highlightRashiIndex = moonIndex,
+        highlightBadgeText = if (isTe) "రాశి" else "M",
+        highlightDescription = if (isTe) "జన్మ రాశి" else "Moon sign",
+        cellOccupants = { rashiIdx ->
+            chart.grahasInRashi(rashiIdx).map { g ->
+                ChartCellBadge(
+                    text = SouthIndianChartLayout.formatGrahaBadge(g, language),
+                    contentLabel = g.id.displayName(language),
+                    isBold = g.id.isPhysicalPlanet,
+                    isWarning = g.isRetrogradeForChart,
+                    isMuted = !g.id.isPhysicalPlanet,
+                )
+            }
+        },
+        chartTestTag = "south_indian_rashi_chart",
+        cellTestTagPrefix = "rashi_cell",
+        language = language,
+        selectedRashiIndex = selectedRashiIndex,
+        onSelectRashi = onSelectRashi,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun SouthIndianNavamsaChart(
+    navamsa: NavamsaChart,
+    language: Language,
+    isDefiniteD9: Boolean,
+    selectedRashiIndex: Int? = null,
+    onSelectRashi: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val isTe = language == Language.TELUGU
+    val d9LagnaIndex = navamsa.navamsaLagna?.d9Rashi?.index
+    val d9MoonIndex = navamsa.grahas.firstOrNull { it.id == com.example.astrology.kundali.GrahaId.MOON }?.d9Rashi?.index
+
+    val lagnaLine = navamsa.navamsaLagna?.let {
+        if (isTe) "నవాంశ లగ్నం: ${it.d9Rashi.nameTe}" else "D9 Lagna: ${it.d9Rashi.nameEn}"
+    } ?: if (isTe) "నవాంశ లగ్నం లేదు" else "D9 Lagna unavailable"
+
+    val vCount = navamsa.vargottamaGrahas.size + if (navamsa.isLagnaVargottama) 1 else 0
+    val secondaryLine = when {
+        !isDefiniteD9 -> if (isTe) "నిర్ధారితం కాదు" else "Not definite"
+        vCount > 0 -> if (isTe) "వర్గోత్తమం: $vCount" else "Vargottama: $vCount"
+        else -> if (isTe) "వర్గ విభజన (3°20′)" else "Divisional (3°20′)"
+    }
+
+    SouthIndianChartGrid(
+        title = if (isTe) "నవాంశ చక్రం" else "Navamsa (D9)",
+        subtitle = if (isTe) "పరాశర వర్గ విభజన" else "Parashari Derived",
+        lagnaLine = lagnaLine,
+        lagnaUnavailable = navamsa.navamsaLagna == null,
+        secondaryLine = secondaryLine,
+        lagnaRashiIndex = d9LagnaIndex,
+        highlightRashiIndex = d9MoonIndex,
+        highlightBadgeText = if (isTe) "చం" else "M",
+        highlightDescription = if (isTe) "నవాంశ చంద్ర రాశి" else "D9 Moon sign",
+        cellOccupants = { rashiIdx ->
+            navamsa.grahasInD9Rashi(rashiIdx).map { p ->
+                val id = p.id
+                ChartCellBadge(
+                    text = SouthIndianChartLayout.formatNavamsaBadge(p, language),
+                    contentLabel = buildString {
+                        append(id?.displayName(language) ?: if (isTe) "లగ్నం" else "Lagna")
+                        if (p.isVargottama) append(if (isTe) " (వర్గోత్తమం)" else " (Vargottama)")
+                    },
+                    isBold = id?.isPhysicalPlanet == true || p.isVargottama,
+                    isVargottama = p.isVargottama,
+                    isMuted = id?.isPhysicalPlanet == false,
+                )
+            }
+        },
+        chartTestTag = "d9_navamsa_chart",
+        cellTestTagPrefix = "d9_cell",
+        language = language,
+        selectedRashiIndex = selectedRashiIndex,
+        onSelectRashi = onSelectRashi,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun SouthIndianChartGrid(
+    title: String,
+    subtitle: String,
+    lagnaLine: String,
+    lagnaUnavailable: Boolean,
+    secondaryLine: String,
+    lagnaRashiIndex: Int?,
+    highlightRashiIndex: Int?,
+    highlightBadgeText: String,
+    highlightDescription: String,
+    cellOccupants: (Int) -> List<ChartCellBadge>,
+    chartTestTag: String,
+    cellTestTagPrefix: String,
+    language: Language,
+    selectedRashiIndex: Int? = null,
+    onSelectRashi: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
@@ -111,49 +248,55 @@ fun SouthIndianRashiChart(
                 .widthIn(max = gridWidth)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .testTag("south_indian_rashi_chart"),
+                .testTag(chartTestTag),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Row 0: Meena, Mesha, Vrishabha, Mithuna
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     listOf(11, 0, 1, 2).forEach { rashiIdx ->
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = rashiIdx,
-                            grahas = chart.grahasInRashi(rashiIdx),
-                            isLagna = lagnaIndex == rashiIdx,
-                            isMoonSign = moonIndex == rashiIdx,
+                            badges = cellOccupants(rashiIdx),
+                            isLagna = lagnaRashiIndex == rashiIdx,
+                            isHighlighted = highlightRashiIndex == rashiIdx,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == rashiIdx,
+                            cellTestTag = "${cellTestTagPrefix}_$rashiIdx",
                             language = language,
                             onClick = { onSelectRashi(rashiIdx) },
                             modifier = Modifier.weight(1f).fillMaxSize(),
                         )
                     }
                 }
-                // Middle 2 rows: Left column (10, 9) + Center 2×2 panel + Right column (3, 4)
                 Row(modifier = Modifier.weight(2f).fillMaxWidth()) {
                     Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = 10,
-                            grahas = chart.grahasInRashi(10),
-                            isLagna = lagnaIndex == 10,
-                            isMoonSign = moonIndex == 10,
+                            badges = cellOccupants(10),
+                            isLagna = lagnaRashiIndex == 10,
+                            isHighlighted = highlightRashiIndex == 10,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == 10,
+                            cellTestTag = "${cellTestTagPrefix}_10",
                             language = language,
                             onClick = { onSelectRashi(10) },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = 9,
-                            grahas = chart.grahasInRashi(9),
-                            isLagna = lagnaIndex == 9,
-                            isMoonSign = moonIndex == 9,
+                            badges = cellOccupants(9),
+                            isLagna = lagnaRashiIndex == 9,
+                            isHighlighted = highlightRashiIndex == 9,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == 9,
+                            cellTestTag = "${cellTestTagPrefix}_9",
                             language = language,
                             onClick = { onSelectRashi(9) },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
-                    // Center D1 summary panel
                     Box(
                         modifier = Modifier
                             .weight(2f)
@@ -168,42 +311,30 @@ fun SouthIndianRashiChart(
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
-                                text = if (isTe) "జన్మ రాశి చక్రం" else "Janma Rashi",
+                                text = title,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = if (isTe) "D1 • సంపూర్ణ రాశి భావం" else "D1 • Whole-Sign",
+                                text = subtitle,
                                 fontSize = 10.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
-                            when (val asc = chart.ascendant) {
-                                is AscendantCalculationResult.Computed -> {
-                                    Text(
-                                        text = if (isTe) "లగ్నం: ${asc.rashi.nameTe}" else "Lagna: ${asc.rashi.nameEn}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = BrandSecondaryTeal,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                is AscendantCalculationResult.Undefined -> {
-                                    Text(
-                                        text = if (isTe) "లగ్నం అందుబాటులో లేదు" else "Lagna unavailable",
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.error,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
                             Text(
-                                text = if (isTe) "రాశి: ${chart.janmaRashi.nameTe}" else "Moon: ${chart.janmaRashi.nameEn}",
+                                text = lagnaLine,
                                 fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (lagnaUnavailable) MaterialTheme.colorScheme.error else BrandSecondaryTeal,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = secondaryLine,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
@@ -213,37 +344,45 @@ fun SouthIndianRashiChart(
                         }
                     }
                     Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = 3,
-                            grahas = chart.grahasInRashi(3),
-                            isLagna = lagnaIndex == 3,
-                            isMoonSign = moonIndex == 3,
+                            badges = cellOccupants(3),
+                            isLagna = lagnaRashiIndex == 3,
+                            isHighlighted = highlightRashiIndex == 3,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == 3,
+                            cellTestTag = "${cellTestTagPrefix}_3",
                             language = language,
                             onClick = { onSelectRashi(3) },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = 4,
-                            grahas = chart.grahasInRashi(4),
-                            isLagna = lagnaIndex == 4,
-                            isMoonSign = moonIndex == 4,
+                            badges = cellOccupants(4),
+                            isLagna = lagnaRashiIndex == 4,
+                            isHighlighted = highlightRashiIndex == 4,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == 4,
+                            cellTestTag = "${cellTestTagPrefix}_4",
                             language = language,
                             onClick = { onSelectRashi(4) },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
                 }
-                // Row 3: Dhanu, Vrischika, Tula, Kanya
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     listOf(8, 7, 6, 5).forEach { rashiIdx ->
-                        RashiCell(
+                        SouthIndianSignCell(
                             rashiIndex = rashiIdx,
-                            grahas = chart.grahasInRashi(rashiIdx),
-                            isLagna = lagnaIndex == rashiIdx,
-                            isMoonSign = moonIndex == rashiIdx,
+                            badges = cellOccupants(rashiIdx),
+                            isLagna = lagnaRashiIndex == rashiIdx,
+                            isHighlighted = highlightRashiIndex == rashiIdx,
+                            highlightBadgeText = highlightBadgeText,
+                            highlightDescription = highlightDescription,
                             isSelected = selectedRashiIndex == rashiIdx,
+                            cellTestTag = "${cellTestTagPrefix}_$rashiIdx",
                             language = language,
                             onClick = { onSelectRashi(rashiIdx) },
                             modifier = Modifier.weight(1f).fillMaxSize(),
@@ -257,12 +396,15 @@ fun SouthIndianRashiChart(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RashiCell(
+private fun SouthIndianSignCell(
     rashiIndex: Int,
-    grahas: List<GrahaPosition>,
+    badges: List<ChartCellBadge>,
     isLagna: Boolean,
-    isMoonSign: Boolean,
+    isHighlighted: Boolean,
+    highlightBadgeText: String,
+    highlightDescription: String,
     isSelected: Boolean,
+    cellTestTag: String,
     language: Language,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -270,15 +412,15 @@ private fun RashiCell(
     val isTe = language == Language.TELUGU
     val rashi = VedicClassifier.classifyRashi(rashiIndex * 30.0)
     val rashiName = if (isTe) rashi.nameTe else rashi.nameEn.take(3)
-    val occupantSummary = if (grahas.isEmpty()) {
+    val occupantSummary = if (badges.isEmpty()) {
         if (isTe) "ఖాళీ" else "empty"
     } else {
-        grahas.joinToString(", ") { it.id.displayName(language) }
+        badges.joinToString(", ") { it.contentLabel }
     }
     val cellDesc = buildString {
         append(if (isTe) rashi.nameTe else rashi.nameEn)
         if (isLagna) append(if (isTe) ", లగ్నం" else ", Ascendant Lagna")
-        if (isMoonSign) append(if (isTe) ", జన్మ రాశి" else ", Moon sign")
+        if (isHighlighted) append(", $highlightDescription")
         append(": ")
         append(occupantSummary)
     }
@@ -298,10 +440,9 @@ private fun RashiCell(
             )
             .clickable(onClick = onClick)
             .semantics { contentDescription = cellDesc }
-            .testTag("rashi_cell_$rashiIndex"),
+            .testTag(cellTestTag),
     ) {
         if (isLagna) {
-            // Classic South Indian double diagonal slash in top-left corner marking Lagna.
             val slashColor = BrandAntiqueGold
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val stroke = 1.6.dp.toPx()
@@ -353,14 +494,15 @@ private fun RashiCell(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                grahas.forEach { g ->
+                badges.forEach { badge ->
                     Text(
-                        text = SouthIndianChartLayout.formatGrahaBadge(g, language),
-                        fontSize = if (grahas.size >= 4) 9.sp else 10.5.sp,
-                        fontWeight = if (g.id.isPhysicalPlanet) FontWeight.Bold else FontWeight.Medium,
+                        text = badge.text,
+                        fontSize = if (badges.size >= 4) 8.5.sp else 10.sp,
+                        fontWeight = if (badge.isBold) FontWeight.Bold else FontWeight.Medium,
                         color = when {
-                            g.isRetrogradeForChart -> MaterialTheme.colorScheme.error
-                            !g.id.isPhysicalPlanet -> MaterialTheme.colorScheme.onSurfaceVariant
+                            badge.isWarning -> MaterialTheme.colorScheme.error
+                            badge.isVargottama -> BrandSecondaryTeal
+                            badge.isMuted -> MaterialTheme.colorScheme.onSurfaceVariant
                             else -> MaterialTheme.colorScheme.onSurface
                         },
                         maxLines = 1,
@@ -371,9 +513,9 @@ private fun RashiCell(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                if (isMoonSign) {
+                if (isHighlighted) {
                     Text(
-                        text = if (isTe) "రాశి" else "M",
+                        text = highlightBadgeText,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         color = BrandSecondaryTeal,
