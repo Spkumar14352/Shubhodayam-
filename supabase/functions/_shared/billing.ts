@@ -12,6 +12,7 @@ export const DEFAULT_IP_AI_DAILY_ABUSE_LIMIT = 15;
 
 const RECOVERY_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const RECOVERY_CODE_NORMALIZED_REGEX = /^SHUB[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{16}$/;
+const SHA256_HEX_REGEX = /^[a-f0-9]{64}$/i;
 
 export interface ParsedPlaySubscription {
   valid: boolean;
@@ -36,6 +37,43 @@ export interface QuotaSummary {
   remaining: number;
   resetAt: string;
 }
+
+export interface PlayApiAuthCheckResult {
+  authorized: boolean;
+  reason:
+    | "authorized"
+    | "credentials_missing"
+    | "credentials_invalid"
+    | "oauth_failed"
+    | "play_unauthorized"
+    | "product_not_found"
+    | "play_probe_failed";
+  checkedAtMs: number;
+}
+
+export interface BillingReadinessResult {
+  billingReady: boolean;
+  playApiAuthorized: boolean;
+  checkoutEnabled: boolean;
+  reason: string;
+}
+
+export interface OwnershipRecordState {
+  ownerUserId: string;
+  currentOwnerBindingHash: string;
+  originalPlayAccountBindingHash: string;
+  recoveryCodeHash: string | null;
+}
+
+export type OwnershipClaimOutcome =
+  | {
+      outcome: "created" | "updated_same_owner" | "recovered";
+      nextState: OwnershipRecordState;
+    }
+  | {
+      outcome: "account_binding_mismatch" | "conflict_owned_by_another_user";
+      nextState: OwnershipRecordState | null;
+    };
 
 /** Resolves configurable daily AI Pandit question limit for a verified tier. */
 export function resolvePanditDailyLimit(
@@ -207,17 +245,150 @@ export function parsePlaySubscriptionV2(
 /**
  * Pure ownership guard used for unit tests and pre-checks.
  * Ownership transfer is NEVER allowed solely from `isRestore = true` or submitting a token;
- * it strictly requires a verified recovery proof.
+ * it strictly requires a verified recovery proof AND matching immutable original Play binding.
  */
 export function checkTokenOwnership(
   existingOwnerUserId: string | null | undefined,
   requestingUserId: string,
-  options?: { recoveryProofVerified?: boolean },
-): { allowed: true; transferred: boolean } | { allowed: false; reason: "token_owned_by_another_user" } {
-  if (!existingOwnerUserId) return { allowed: true, transferred: false };
-  if (existingOwnerUserId === requestingUserId) return { allowed: true, transferred: false };
-  if (options?.recoveryProofVerified === true) return { allowed: true, transferred: true };
+  options?: { recoveryProofVerified?: boolean; originalPlayBindingMatches?: boolean },
+):
+  | { allowed: true; transferred: boolean }
+  | { allowed: false; reason: "token_owned_by_another_user" | "account_binding_mismatch" } {
+  if (!existingOwnerUserId) {
+    if (options?.originalPlayBindingMatches === false) {
+      return { allowed: false, reason: "account_binding_mismatch" };
+    }
+    return { allowed: true, transferred: false };
+  }
+  if (existingOwnerUserId === requestingUserId) {
+    if (options?.originalPlayBindingMatches === false) {
+      return { allowed: false, reason: "account_binding_mismatch" };
+    }
+    return { allowed: true, transferred: false };
+  }
+  if (options?.recoveryProofVerified === true && options?.originalPlayBindingMatches !== false) {
+    return { allowed: true, transferred: true };
+  }
   return { allowed: false, reason: "token_owned_by_another_user" };
+}
+
+/**
+ * Exact behavioral mirror of `verify_and_upsert_subscription` ownership transitions.
+ * - First-time claim requires Play obfuscatedAccountId hash == requesting user's binding hash.
+ * - Repeated cross-account recoveries (A -> B -> C) update `currentOwnerBindingHash` and rotate
+ *   `recoveryCodeHash` while keeping `originalPlayAccountBindingHash` strictly immutable.
+ */
+export function evaluateOwnershipClaim(
+  existing: OwnershipRecordState | null,
+  claim: {
+    requestingUserId: string;
+    currentOwnerBindingHash: string | null;
+    externalAccountIdHash: string | null;
+    recoveryCodeHash?: string | null;
+    newRecoveryCodeHash?: string | null;
+  },
+): OwnershipClaimOutcome {
+  const isHash = (v: string | null | undefined): v is string =>
+    typeof v === "string" && SHA256_HEX_REGEX.test(v);
+
+  if (!existing) {
+    if (
+      !isHash(claim.currentOwnerBindingHash) ||
+      !isHash(claim.externalAccountIdHash) ||
+      claim.externalAccountIdHash !== claim.currentOwnerBindingHash
+    ) {
+      return { outcome: "account_binding_mismatch", nextState: null };
+    }
+    return {
+      outcome: "created",
+      nextState: {
+        ownerUserId: claim.requestingUserId,
+        currentOwnerBindingHash: claim.currentOwnerBindingHash,
+        originalPlayAccountBindingHash: claim.externalAccountIdHash,
+        recoveryCodeHash: null,
+      },
+    };
+  }
+
+  if (existing.ownerUserId === claim.requestingUserId) {
+    if (
+      existing.originalPlayAccountBindingHash &&
+      (!isHash(claim.externalAccountIdHash) ||
+        existing.originalPlayAccountBindingHash !== claim.externalAccountIdHash)
+    ) {
+      return { outcome: "account_binding_mismatch", nextState: existing };
+    }
+    return {
+      outcome: "updated_same_owner",
+      nextState: {
+        ...existing,
+        currentOwnerBindingHash: isHash(claim.currentOwnerBindingHash)
+          ? claim.currentOwnerBindingHash
+          : existing.currentOwnerBindingHash,
+        // originalPlayAccountBindingHash remains immutable.
+      },
+    };
+  }
+
+  const recoveryOk =
+    isHash(claim.recoveryCodeHash) &&
+    isHash(existing.recoveryCodeHash) &&
+    existing.recoveryCodeHash === claim.recoveryCodeHash &&
+    isHash(claim.newRecoveryCodeHash) &&
+    claim.newRecoveryCodeHash !== claim.recoveryCodeHash &&
+    isHash(claim.currentOwnerBindingHash) &&
+    isHash(claim.externalAccountIdHash) &&
+    isHash(existing.originalPlayAccountBindingHash) &&
+    existing.originalPlayAccountBindingHash === claim.externalAccountIdHash;
+
+  if (!recoveryOk) {
+    return { outcome: "conflict_owned_by_another_user", nextState: existing };
+  }
+
+  return {
+    outcome: "recovered",
+    nextState: {
+      ownerUserId: claim.requestingUserId,
+      currentOwnerBindingHash: claim.currentOwnerBindingHash!,
+      // Strictly preserve original Play account binding for subsequent reinstalls (B -> C -> ...).
+      originalPlayAccountBindingHash: existing.originalPlayAccountBindingHash,
+      recoveryCodeHash: claim.newRecoveryCodeHash!,
+    },
+  };
+}
+
+/**
+ * Combines live Google Play API authorization with the explicit server checkout launch flag.
+ * Credential presence alone NEVER enables paid checkout.
+ */
+export function resolveBillingReadiness(params: {
+  playApiCheck: PlayApiAuthCheckResult;
+  checkoutEnabledEnv?: string | undefined;
+}): BillingReadinessResult {
+  const checkoutEnabled = params.checkoutEnabledEnv?.trim().toLowerCase() === "true";
+  const playApiAuthorized = params.playApiCheck.authorized === true;
+  if (!playApiAuthorized) {
+    return {
+      billingReady: false,
+      playApiAuthorized: false,
+      checkoutEnabled,
+      reason: params.playApiCheck.reason,
+    };
+  }
+  if (!checkoutEnabled) {
+    return {
+      billingReady: false,
+      playApiAuthorized: true,
+      checkoutEnabled: false,
+      reason: "checkout_disabled_pending_verification",
+    };
+  }
+  return {
+    billingReady: true,
+    playApiAuthorized: true,
+    checkoutEnabled: true,
+    reason: "ready",
+  };
 }
 
 /** Generates a CSPRNG user-storable recovery code: `SHUB-XXXX-XXXX-XXXX-XXXX`. */
@@ -355,6 +526,78 @@ export async function getPlayApiAccessToken(serviceAccountJsonRaw: string): Prom
     throw new Error("play_oauth_missing_token");
   }
   return tokenJson.access_token;
+}
+
+/**
+ * Verifies LIVE Google Play Developer API authorization against `monetization.subscriptions.get`
+ * for the target package and subscription product. Credential presence alone is NEVER accepted.
+ */
+export async function verifyPlayApiAuthorization(
+  packageName: string,
+  productId: string,
+  serviceAccountJsonRaw: string | undefined | null,
+  options?: {
+    nowMs?: number;
+    timeoutMs?: number;
+    getAccessTokenFn?: (rawJson: string) => Promise<string>;
+    fetchFn?: typeof fetch;
+  },
+): Promise<PlayApiAuthCheckResult> {
+  const nowMs = options?.nowMs ?? Date.now();
+  const raw = serviceAccountJsonRaw?.trim() ?? "";
+  if (!raw) {
+    return { authorized: false, reason: "credentials_missing", checkedAtMs: nowMs };
+  }
+  try {
+    const parsed = JSON.parse(raw) as { client_email?: unknown; private_key?: unknown };
+    if (
+      typeof parsed?.client_email !== "string" || !parsed.client_email.trim() ||
+      typeof parsed?.private_key !== "string" || !parsed.private_key.trim()
+    ) {
+      return { authorized: false, reason: "credentials_invalid", checkedAtMs: nowMs };
+    }
+  } catch {
+    return { authorized: false, reason: "credentials_invalid", checkedAtMs: nowMs };
+  }
+
+  let accessToken: string;
+  try {
+    const tokenFn = options?.getAccessTokenFn ?? getPlayApiAccessToken;
+    accessToken = await tokenFn(raw);
+    if (!accessToken?.trim()) {
+      return { authorized: false, reason: "oauth_failed", checkedAtMs: nowMs };
+    }
+  } catch {
+    return { authorized: false, reason: "oauth_failed", checkedAtMs: nowMs };
+  }
+
+  const probeUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(
+    packageName,
+  )}/subscriptions/${encodeURIComponent(productId)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? 6_000);
+  try {
+    const doFetch = options?.fetchFn ?? fetch;
+    const res = await doFetch(probeUrl, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    });
+    if (res.ok) {
+      return { authorized: true, reason: "authorized", checkedAtMs: nowMs };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { authorized: false, reason: "play_unauthorized", checkedAtMs: nowMs };
+    }
+    if (res.status === 404) {
+      return { authorized: false, reason: "product_not_found", checkedAtMs: nowMs };
+    }
+    return { authorized: false, reason: "play_probe_failed", checkedAtMs: nowMs };
+  } catch {
+    return { authorized: false, reason: "play_probe_failed", checkedAtMs: nowMs };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

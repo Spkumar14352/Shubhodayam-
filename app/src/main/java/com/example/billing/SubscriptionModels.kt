@@ -158,6 +158,9 @@ sealed interface ServerBillingResult {
         val shouldAcknowledge: Boolean = false,
         val isReplayConflict: Boolean = false,
         val billingReady: Boolean = false,
+        val playApiAuthorized: Boolean = false,
+        val checkoutEnabled: Boolean = false,
+        val billingReadinessReason: String? = null,
         val userId: String? = null,
         val obfuscatedAccountId: String? = null,
         val rotatedRecoveryCode: String? = null

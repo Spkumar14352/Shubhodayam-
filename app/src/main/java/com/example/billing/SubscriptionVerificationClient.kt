@@ -253,6 +253,9 @@ class SubscriptionVerificationClient(
                 ?: entJson.optString("expiryTime").takeIf { it.isNotBlank() }?.let { parseIsoEpochMs(it) }
             val userId = json.optString("userId").trim().takeIf { it.isNotEmpty() }
             val billingReady = json.optBoolean("billingReady", false)
+            val playApiAuthorized = json.optBoolean("playApiAuthorized", false)
+            val checkoutEnabled = json.optBoolean("checkoutEnabled", false)
+            val billingReadinessReason = json.optString("billingReadinessReason").trim().takeIf { it.isNotEmpty() }
             val obfuscatedAccountId = json.optString("obfuscatedAccountId").trim().takeIf { it.isNotEmpty() }
             val rotatedRecoveryCode = json.optString("rotatedRecoveryCode").trim().takeIf { it.isNotEmpty() }
             val hasRecoveryCode = entJson.optBoolean("hasRecoveryCode", false)
@@ -287,7 +290,10 @@ class SubscriptionVerificationClient(
             return ServerBillingResult.Success(
                 snapshot = sanitized,
                 shouldAcknowledge = shouldAck,
-                billingReady = billingReady,
+                billingReady = billingReady && playApiAuthorized && checkoutEnabled,
+                playApiAuthorized = playApiAuthorized,
+                checkoutEnabled = checkoutEnabled,
+                billingReadinessReason = billingReadinessReason,
                 userId = userId,
                 obfuscatedAccountId = obfuscatedAccountId,
                 rotatedRecoveryCode = rotatedRecoveryCode

@@ -96,7 +96,9 @@ object EntitlementManager {
     fun isBackendConfigured(): Boolean = verificationClient.isConfigured()
 
     fun isCheckoutBackendReady(): Boolean =
-        verificationClient.isConfigured() && _isBackendBillingReady.value
+        verificationClient.isConfigured() &&
+            _isBackendBillingReady.value &&
+            !_obfuscatedAccountId.value.isNullOrBlank()
 
     fun updateOffers(newOffers: List<SubscriptionPlanOffer>) {
         _offers.value = newOffers
@@ -119,17 +121,17 @@ object EntitlementManager {
     }
 
     fun canAccess(feature: AppFeature, nowEpochMs: Long = System.currentTimeMillis()): Boolean {
-        enforceActiveUserBinding()
+        enforceActiveUserBinding(nowEpochMs)
         return FeatureAccessPolicy.canAccess(feature, _entitlement.value, nowEpochMs)
     }
 
     fun isGoldActive(nowEpochMs: Long = System.currentTimeMillis()): Boolean {
-        enforceActiveUserBinding()
+        enforceActiveUserBinding(nowEpochMs)
         return FeatureAccessPolicy.isGoldUnlocked(_entitlement.value, nowEpochMs)
     }
 
     fun maxBirthProfiles(nowEpochMs: Long = System.currentTimeMillis()): Int {
-        enforceActiveUserBinding()
+        enforceActiveUserBinding(nowEpochMs)
         return FeatureAccessPolicy.maxBirthProfiles(_entitlement.value, nowEpochMs)
     }
 
@@ -137,7 +139,7 @@ object EntitlementManager {
         currentProfileCount: Int,
         nowEpochMs: Long = System.currentTimeMillis()
     ): Boolean {
-        enforceActiveUserBinding()
+        enforceActiveUserBinding(nowEpochMs)
         return FeatureAccessPolicy.canCreateBirthProfile(currentProfileCount, _entitlement.value, nowEpochMs)
     }
 
@@ -193,11 +195,17 @@ object EntitlementManager {
         val result = verificationClient.fetchEntitlementStatus()
         when (result) {
             is ServerBillingResult.Success -> {
-                _isBackendBillingReady.value = result.billingReady
+                val ready = result.billingReady &&
+                    result.playApiAuthorized &&
+                    result.checkoutEnabled &&
+                    !result.obfuscatedAccountId.isNullOrBlank()
+                _isBackendBillingReady.value = ready
                 if (!result.obfuscatedAccountId.isNullOrBlank()) {
                     _obfuscatedAccountId.value = result.obfuscatedAccountId
+                } else {
+                    _obfuscatedAccountId.value = null
                 }
-                if (!result.billingReady) {
+                if (!ready) {
                     _availability.value = BillingAvailabilityState.UNAVAILABLE_BACKEND
                 }
                 val boundSnapshot = result.snapshot.copy(
@@ -314,13 +322,13 @@ object EntitlementManager {
         }
     }
 
-    private fun enforceActiveUserBinding() {
+    private fun enforceActiveUserBinding(nowEpochMs: Long = System.currentTimeMillis()) {
         val current = _entitlement.value
         if (current.ownerUserId == null && current.tier == EntitlementTier.FREE) return
-        val checked = enforceUserBindingAndExpiry(current, verificationClient.currentUserId(), System.currentTimeMillis())
+        val checked = enforceUserBindingAndExpiry(current, verificationClient.currentUserId(), nowEpochMs)
         if (checked != current) {
             prefs?.edit()?.clear()?.apply()
-            applySnapshot(checked, persist = false)
+            applySnapshot(checked, persist = false, nowEpochMs = nowEpochMs)
         }
     }
 
@@ -453,7 +461,8 @@ object EntitlementManager {
         AdsManager.setGoldAdSuppression(false)
     }
 
-    internal fun setBackendBillingReadyForTest(ready: Boolean) {
+    internal fun setBackendBillingReadyForTest(ready: Boolean, obfuscatedAccountId: String? = "shb_test_binding") {
         _isBackendBillingReady.value = ready
+        _obfuscatedAccountId.value = if (ready) obfuscatedAccountId else null
     }
 }

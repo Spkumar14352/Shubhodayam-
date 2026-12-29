@@ -170,16 +170,24 @@ class PlayBillingManager(
             return
         }
 
+        val obfuscatedAccountId = entitlementManager.obfuscatedAccountId.value
+        if (obfuscatedAccountId.isNullOrBlank()) {
+            entitlementManager.updateActionState(
+                BillingActionState.Error(
+                    code = "account_binding_unavailable",
+                    messageEn = "Unable to bind this purchase to your account right now. Please refresh and try again.",
+                    messageTe = "ఈ కొనుగోలును ప్రస్తుతం మీ ఖాతాకు లింక్ చేయలేకపోయాము. దయచేసి రిఫ్రెష్ చేసి మళ్లీ ప్రయత్నించండి."
+                )
+            )
+            return
+        }
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
             .setOfferToken(offer.offerToken)
             .build()
         val flowBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
-        val obfuscatedAccountId = entitlementManager.obfuscatedAccountId.value
-        if (!obfuscatedAccountId.isNullOrBlank()) {
-            flowBuilder.setObfuscatedAccountId(obfuscatedAccountId)
-        }
+            .setObfuscatedAccountId(obfuscatedAccountId)
 
         entitlementManager.updateActionState(BillingActionState.InProgress("launching_play_billing"))
         val result = billingClient.launchBillingFlow(activity, flowBuilder.build())
@@ -371,6 +379,11 @@ class PlayBillingManager(
 
         internal fun mapServerFailure(failure: ServerBillingResult.Failure): BillingActionState.Error =
             when (failure.errorCode) {
+                "account_binding_mismatch" -> BillingActionState.Error(
+                    code = failure.errorCode,
+                    messageEn = "This purchase is not bound to your verified Google Play account for this claim.",
+                    messageTe = "ఈ కొనుగోలు మీ ధృవీకరించిన Google Play ఖాతాకు లింక్ చేయబడలేదు."
+                )
                 "token_owned_by_another_user" -> BillingActionState.Error(
                     code = failure.errorCode,
                     messageEn = "This subscription is linked to another account. Enter your saved Recovery Code to transfer it securely.",

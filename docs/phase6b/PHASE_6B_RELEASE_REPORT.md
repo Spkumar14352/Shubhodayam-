@@ -4,8 +4,8 @@
 - **Version:** `1.0.0` (`versionCode = 3`)
 - **SDK:** `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36.1`
 - **Supabase Project:** `https://vdumcpaxmdgjzmfxeplu.supabase.co` (`vdumcpaxmdgjzmfxeplu`)
-- **Baseline Commit:** `7fd2ae996e1ed6c1ee4dc8aefbb9f627c1a06f82` (Phase 6A.1 Live TV Stabilization)
-- **Final Release Verdict:** **`BLOCKED`** *(external production prerequisites remain unconfigured in this build environment: upload keystore / signed AAB, Supabase migration & Edge Function deployments, production AdMob IDs, Google Play Console `shubhodayam_gold` product setup + `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, and physical device UAT / live Play Billing purchase validation)*
+- **Baseline Commit:** `f903eade30af0acc50afa62d420e35adf90c8abc` *(final billing corrections continuing from Phase 6B hotfix and Billing Library `9.2.1`)*
+- **Final Release Verdict:** **`BLOCKED`** *(external production prerequisites remain unconfigured in this build environment: upload keystore / signed AAB, Supabase migrations & Edge Function deployments, production AdMob IDs, Google Play Console `shubhodayam_gold` product setup + `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `BILLING_CHECKOUT_ENABLED` kept `false` until verified, GitHub commit/push/CI sync, and physical device UAT / live Play Billing license-tester validation)*
 
 ---
 
@@ -15,17 +15,21 @@
   - States: `FREE`, `GOLD`, `PENDING`, `VERIFICATION_UNAVAILABLE`, `EXPIRED_OR_REVOKED`.
   - Strict invariant: `GOLD` unlocks **only** when `isServerVerified == true`, `tier == GOLD`, `status == GOLD`, and expiry is null or in the future. Expired records downgrade automatically on restart.
   - Existing birth profiles and user data are preserved on expiry (creation cap drops to `1`; never deletes saved records).
-- [x] **Google Play Billing Library (`com.android.billingclient:billing-ktx:7.1.1`)** (`PlayBillingManager.kt`, `SubscriptionVerificationClient.kt`)
+- [x] **Google Play Billing Library (`com.android.billingclient:billing-ktx:9.2.1`)** (`PlayBillingManager.kt`, `SubscriptionVerificationClient.kt`)
+  - Verified in merged manifest: `com.google.android.play.billingclient.version = 9.2.1`, `package="com.spk.shubhodaya"`.
   - Product ID: `shubhodayam_gold`, base plans: `monthly` (proposed INR 49) and `yearly` (proposed INR 299).
   - Localized `ProductDetails` pricing, purchase flow, pending, cancel, item-already-owned reconciliation, restore purchases, manage subscription deep link.
   - Server-side verification **before** `acknowledgePurchase`.
-  - Real checkout strictly disabled when Play products or backend verification are unavailable (zero fake checkout or simulated Gold).
+  - Enforces server-provided `obfuscatedAccountId` on `launchPurchase(...)` (refuses checkout with bilingual `account_binding_unavailable` if missing) and maps HTTP `409 account_binding_mismatch` bilingually.
+  - Real checkout strictly gated on live Play API authorization **and** `BILLING_CHECKOUT_ENABLED === "true"` (defaults to `false` pending live verification) **and** non-blank `obfuscatedAccountId`.
   - Zero Razorpay / external checkout for digital subscriptions.
-- [x] **Supabase Subscription Backend & Additive Migration**
-  - `supabase/migrations/20261229000000_phase6b_subscriptions_and_quotas.sql`: `subscription_entitlements` (unique `purchase_token_hash`), `subscription_events_audit` (idempotent `event_key`), `subscription_deletion_tombstones` (minimal non-PII retention marker), RLS enabled with zero public policies, `service_role`-only RPCs (`get_user_active_entitlement`, `get_ai_pandit_quota_status`, `try_consume_ai_pandit_quota`, `refund_ai_pandit_quota`, updated `delete_user_account_data`).
-  - `supabase/functions/_shared/billing.ts`: Play Developer API v2 parser, RS256 service-account JWT exchange, ownership replay guard, RTDN mapper, configurable limits.
-  - `supabase/functions/billing-verify/index.ts`: JWT-authenticated token verification, cross-user replay rejection (`409`), restore/reinstall recovery, idempotent upsert.
-  - `supabase/functions/billing-status/index.ts`: JWT-authenticated entitlement + daily AI Pandit quota status.
+- [x] **Supabase Subscription Backend & Additive Migrations**
+  - `supabase/migrations/20261229000000_phase6b_subscriptions_and_quotas.sql`: `subscription_entitlements` (unique `purchase_token_hash`), `subscription_events_audit` (idempotent `event_key`), `subscription_deletion_tombstones` (minimal non-PII retention marker), RLS enabled with zero public policies, `service_role`-only RPCs.
+  - `supabase/migrations/20261229120000_phase6b_hotfix_atomic_billing.sql`: atomic `verify_and_upsert_subscription(...)` transaction (`pg_advisory_xact_lock`, `for update`, `service_role`-only) and recovery code rotation.
+  - `supabase/migrations/20261229140000_phase6b_final_binding_and_recovery.sql`: separates immutable `original_play_account_binding_hash` from mutable current owner `account_binding_hash` (both in `subscription_entitlements` and `subscription_deletion_tombstones`). Enforces `p_external_account_id_hash = p_account_binding_hash` on first-time claim (`FIRST_CLAIM_BINDING_MISMATCH`), verifies original Play binding on same-owner refresh (`SAME_OWNER_BINDING_MISMATCH`), and keeps `original_play_account_binding_hash` immutable across repeated A → B → C recoveries requiring single-use rotated recovery code + matching Play binding.
+  - `supabase/functions/_shared/billing.ts`: pure `evaluateOwnershipClaim(...)`, live `verifyPlayApiAuthorization(...)` probing `androidpublisher` v3 with OAuth2 token exchange (6s timeout; HTTP 200 required), and `resolveBillingReadiness(...)` requiring both `playApiCheck.authorized === true` and `checkoutEnabledEnv === "true"`.
+  - `supabase/functions/billing-verify/index.ts`: JWT-authenticated token verification, atomic RPC invocation, HTTP `409` on `account_binding_mismatch` with sanitized logging, cross-user replay rejection, restore/reinstall recovery.
+  - `supabase/functions/billing-status/index.ts`: JWT-authenticated entitlement + daily AI Pandit quota status; cached live `verifyPlayApiAuthorization` check (5-min success / 60s failure TTL keyed by credential fingerprint) + `BILLING_CHECKOUT_ENABLED` gate (defaults `false`); returns `billingReady`, `playApiAuthorized`, `checkoutEnabled`, `billingReadinessReason`.
   - `supabase/functions/billing-rtdn/index.ts`: Google Pub/Sub OIDC-authenticated webhook reconciling renewals, cancellations, grace periods, pauses, expirations, and revocations via Play API v2.
   - `supabase/functions/delete-account/index.ts`: Added `subscriptionNote` reminding subscribers that deleting an app account does not cancel recurring Google Play billing.
 - [x] **Plan-Based AI Pandit Daily Quotas** (`supabase/functions/ai-proxy/index.ts`, `AiPanditService.kt`, `AiPanditChatUi.kt`)
@@ -48,7 +52,7 @@
 
 ## 2. GitHub Commit ID & Changed Files
 
-- **Baseline Commit:** `7fd2ae996e1ed6c1ee4dc8aefbb9f627c1a06f82`
+- **Baseline Commit:** `f903eade30af0acc50afa62d420e35adf90c8abc`
 - **Container Git Status:** No `.git` repository and no `gh` CLI exist inside this cloud build container; therefore **no git commit, branch push, or remote GitHub Actions CI run was performed from this environment**.
 
 ### Files Added
@@ -60,6 +64,8 @@
 - `app/src/main/java/com/example/ui/components/PremiumUiComponents.kt`
 - `app/src/test/java/com/example/Phase6BMonetizationTest.kt`
 - `supabase/migrations/20261229000000_phase6b_subscriptions_and_quotas.sql`
+- `supabase/migrations/20261229120000_phase6b_hotfix_atomic_billing.sql`
+- `supabase/migrations/20261229140000_phase6b_final_binding_and_recovery.sql`
 - `supabase/functions/_shared/billing.ts`
 - `supabase/functions/billing-verify/index.ts`
 - `supabase/functions/billing-status/index.ts`
@@ -94,12 +100,11 @@
 | Check | Command / Scope | Result |
 |---|---|---|
 | Static Secret & Permission Hygiene | `node .github/scripts/check_static_hygiene.mjs` | **PASS** (0 findings) |
-| Backend Contract & Billing Tests | `node --test supabase/tests/*.test.mjs .github/scripts/check_static_hygiene.test.mjs` | **PASS** (50 / 50 passed, 0 failed) |
-| Android Unit & Robolectric Tests (prior baseline) | `:app:testDebugUnitTest` (59 prior suites) | **PASS** (375 / 375 passed) |
-| Android Unit & Robolectric Tests (Phase 6B) | `:app:testDebugUnitTest --tests "com.example.Phase6BMonetizationTest"` | **PASS** (6 / 6 passed; **60 suites / 381 tests total, 0 failures, 0 skipped**) |
-| Debug APK Assembly | `:app:assembleDebug` | **PASS** (`app-debug.apk`, 34,901,594 bytes) |
-| Android Lint (Debug) | `:app:lintDebug` | **PASS** (0 Errors, 0 Fatal, 147 Warnings, 2 Hints) |
-| 16 KB ELF Page Alignment | `arm64-v8a` & `x86_64` `.so` inspection inside `app-debug.apk` | **PASS** (`libandroidx.graphics.path.so` & `libdatastore_shared_counter.so`: uncompressed `zip_compress=0`, `PT_LOAD p_align=16384`) |
+| Backend Contract & Billing Tests | `node --test supabase/tests/backend_contracts.test.mjs supabase/tests/live_status_discovery.test.mjs supabase/tests/ai_proxy_pandit.test.mjs supabase/tests/ai_proxy_personalized.test.mjs supabase/tests/billing_and_quota.test.mjs .github/scripts/check_static_hygiene.test.mjs` | **PASS** (53 / 53 passed, 0 failed, 0 skipped) |
+| Android Unit & Robolectric Tests (Full Suite) | `:app:testDebugUnitTest` (incl. `Phase6BMonetizationTest` & `EntitlementManager` `nowEpochMs` fix) | **PASS** (**60 suites / 383 tests passed, 0 failures, 0 errors, 0 skipped**) |
+| Debug APK Assembly | `:app:assembleDebug` | **PASS** (`app-debug.apk`, 35,458,159 bytes) |
+| Merged Manifest Verification | `processDebugManifest/AndroidManifest.xml` | **PASS** (`package="com.spk.shubhodaya"`, `com.google.android.play.billingclient.version="9.2.1"`) |
+| Android Lint (Debug) | `:app:lintDebug` | **PASS** (0 Errors, 0 Fatal, 153 Warnings, 2 Hints) |
 | `targetSdk` Compliance | `app/build.gradle.kts` | `targetSdk = 36`, `compileSdk = 36.1` |
 
 *(Initial `check_static_hygiene.mjs` flagged a literal PEM header regex inside `supabase/functions/_shared/billing.ts`; refactored to filter lines starting with `-----` and re-verified 0 findings.)*
@@ -110,9 +115,8 @@
 
 | Artifact | Path | Size / SHA-256 | Status |
 |---|---|---|---|
-| Debug APK | `app/build/outputs/apk/debug/app-debug.apk` | `34,901,594` bytes / `2733d166fc790deeacabea63c73c35e9adac82206fd445c0fd5d50e526dc4caf` | Built (offline-capable debug; official Google test AdMob IDs) |
-| Checksum File | `app/build/outputs/apk/debug/SHA256SUMS.txt` | Matches above | Generated |
-| Build Manifest | `app/build/outputs/apk/debug/build-manifest.json` | Secret-free JSON | Generated |
+| Debug APK | `app/build/outputs/apk/debug/app-debug.apk` | `35,458,159` bytes / `c4141c9493d03c67d7ef93cc009c9631d2cb31f876b5d93e704cdcf53b70f5ca` | Built (offline-capable debug; official Google test AdMob IDs; Billing Library `9.2.1`) |
+| Checksum File | `app/build/outputs/apk/debug/SHA256SUMS.txt` | Matches above | Updated |
 | Signed Release AAB | *(not generated)* | — | **BLOCKED** — upload keystore & release secrets (`UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `SUPABASE_ANON_KEY`, production AdMob IDs) are not present in this container |
 
 ---
@@ -123,7 +127,10 @@ Target project: `https://vdumcpaxmdgjzmfxeplu.supabase.co` (`vdumcpaxmdgjzmfxepl
 
 ### SQL Migrations (apply in order via Supabase Dashboard SQL Editor or `supabase db push`)
 1. Prior pending check: confirm `20261218000000_proxy_cache_and_rate_limits.sql`, `20261221000000_phase3_security_hardening_and_reports.sql`, `20261222000000_phase3_1_report_idempotency_and_maintenance.sql`, `20261223000000_phase5a1_account_deletion.sql` are applied.
-2. **New (Phase 6B):** `supabase/migrations/20261229000000_phase6b_subscriptions_and_quotas.sql`
+2. **Phase 6B migrations (apply in exact order):**
+   - `supabase/migrations/20261229000000_phase6b_subscriptions_and_quotas.sql`
+   - `supabase/migrations/20261229120000_phase6b_hotfix_atomic_billing.sql`
+   - `supabase/migrations/20261229140000_phase6b_final_binding_and_recovery.sql`
 
 ### Edge Functions Requiring Deploy
 - **New:** `billing-verify` (`--no-verify-jwt` optional only if handled internally; function strictly verifies Supabase Auth JWT in code)
@@ -154,6 +161,8 @@ Target project: `https://vdumcpaxmdgjzmfxeplu.supabase.co` (`vdumcpaxmdgjzmfxepl
 - `SUPABASE_SERVICE_ROLE_KEY` *(auto-injected)*
 - `GEMINI_API_KEY`
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` *(Google Cloud service account granted Play Console `View financial data` / `Manage orders and subscriptions`)*
+- `BILLING_CHECKOUT_ENABLED` *(defaults to `false`; set to `"true"` **only** after live Play API authorization and license-tester purchases are verified)*
+- `BILLING_ACCOUNT_BINDING_PEPPER` *(recommended strong secret pepper for HMAC `obfuscatedAccountId` derivation)*
 - `GOOGLE_PLAY_RTDN_AUDIENCE` *(HTTPS URL of `billing-rtdn` Edge Function)*
 - `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT_EMAIL` *(Pub/Sub push subscription service account email)*
 - *(Existing media/cricket secrets from Phase 6A: `YOUTUBE_API_KEY`, `CRICKET_API_KEY`)*
@@ -182,9 +191,9 @@ Target project: `https://vdumcpaxmdgjzmfxeplu.supabase.co` (`vdumcpaxmdgjzmfxepl
 
 ## 8. Remaining Manual Owner Actions
 
-1. Commit and push Phase 6B changes to `Spkumar14352/Shubhodayam-` and confirm GitHub Actions CI passes (including `billing_and_quota.test.mjs`).
-2. Apply `20261229000000_phase6b_subscriptions_and_quotas.sql` (and confirm all prior migrations) on Supabase project `vdumcpaxmdgjzmfxeplu`.
-3. Configure `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_RTDN_AUDIENCE`, `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT_EMAIL`, and verify `GEMINI_API_KEY` in Supabase Secrets.
+1. Commit and push Phase 6B final billing corrections to `Spkumar14352/Shubhodayam-` and confirm GitHub Actions CI passes (not possible from this container: no `.git` repo or `gh` CLI).
+2. Apply `20261229000000_phase6b_subscriptions_and_quotas.sql`, `20261229120000_phase6b_hotfix_atomic_billing.sql`, and `20261229140000_phase6b_final_binding_and_recovery.sql` in order on Supabase project `vdumcpaxmdgjzmfxeplu`.
+3. Configure `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `BILLING_CHECKOUT_ENABLED` (keep `false` initially), recommended `BILLING_ACCOUNT_BINDING_PEPPER`, `GOOGLE_PLAY_RTDN_AUDIENCE`, `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT_EMAIL`, and verify `GEMINI_API_KEY` in Supabase Secrets.
 4. Deploy `billing-verify`, `billing-status`, `billing-rtdn`, `ai-proxy`, and `delete-account`.
 5. Configure `shubhodayam_gold` (`monthly`, `yearly`) and RTDN Pub/Sub in Google Play Console.
 6. Populate GitHub Actions release secrets (upload keystore + `SUPABASE_ANON_KEY` + real production AdMob IDs) and trigger the `release-candidate` workflow to generate the **signed AAB** (`versionCode >= 4` if Play Console already holds `3`).
@@ -214,4 +223,4 @@ Target project: `https://vdumcpaxmdgjzmfxeplu.supabase.co` (`vdumcpaxmdgjzmfxepl
 
 **`BLOCKED`**
 
-All Phase 6B code, Play Billing integration, Supabase migration/Edge Functions, AI Pandit plan-based quotas, AdMob Gold suppression, contextual UI gating, static hygiene checks, 50/50 Node tests, 381/381 Android tests, debug APK assembly, 16 KB `.so` alignment, and zero-error Android lint are complete and verified locally. Public release and closed-testing checkout remain **blocked** strictly on the external owner actions listed in Section 8 (signed release AAB via upload keystore & production secrets, Supabase migration/function deployment, Google Play Console subscription setup, GitHub push/CI verification, and physical device UAT).
+All Phase 6B final billing corrections (Play Billing Library `9.2.1` verified in merged manifest, strict first-claim `obfuscatedExternalAccountId` binding, immutable `original_play_account_binding_hash` enabling repeated A → B → C recovery without unauthorized transfers, live `verifyPlayApiAuthorization` readiness probe, and default-disabled `BILLING_CHECKOUT_ENABLED` gate), static hygiene checks (0 findings), Node backend tests (`53/53`), Android unit/Robolectric tests (`60 suites / 383 tests, 0 failures`), debug APK assembly (`app-debug.apk`), and zero-error Android lint (`0 Errors, 0 Fatal, 153 Warnings, 2 Hints`) are verified locally. Public release and closed-testing checkout remain **blocked** strictly on the external owner actions listed in Section 8 (git commit/push/CI sync, Supabase migration/function deployments, live Google Play Console configuration & license-tester purchases, and signed release AAB).

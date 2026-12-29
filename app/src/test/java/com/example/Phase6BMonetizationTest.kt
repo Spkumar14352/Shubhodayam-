@@ -65,12 +65,12 @@ class Phase6BMonetizationTest {
                 isGoldAdSuppressed = false
             )
         )
-        EntitlementManager.resetForTest()
+        EntitlementManager.resetForTest(client = SubscriptionVerificationClient(currentUserIdProvider = { null }))
     }
 
     @After
     fun tearDown() {
-        EntitlementManager.resetForTest()
+        EntitlementManager.resetForTest(client = SubscriptionVerificationClient(currentUserIdProvider = { null }))
         AdsManager.resetForTest()
     }
 
@@ -267,10 +267,13 @@ class Phase6BMonetizationTest {
             currentUserIdProvider = { "user-123" }
         )
         EntitlementManager.resetForTest(client = fakeClient)
-        // Even with valid URLs, checkout MUST stay disabled until live server returns billingReady=true.
+        // Even with valid URLs, checkout MUST stay disabled until live server confirms authorization,
+        // checkoutEnabled, AND provides an obfuscatedAccountId for purchase binding.
         assertTrue(EntitlementManager.isBackendConfigured())
         assertFalse(EntitlementManager.isCheckoutBackendReady())
-        EntitlementManager.setBackendBillingReadyForTest(true)
+        EntitlementManager.setBackendBillingReadyForTest(true, obfuscatedAccountId = null)
+        assertFalse(EntitlementManager.isCheckoutBackendReady())
+        EntitlementManager.setBackendBillingReadyForTest(true, obfuscatedAccountId = "shb_verified_binding")
         assertTrue(EntitlementManager.isCheckoutBackendReady())
 
         val header = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"alg":"HS256"}""".toByteArray())
@@ -287,6 +290,9 @@ class Phase6BMonetizationTest {
             {
               "userId": "u-42",
               "billingReady": true,
+              "playApiAuthorized": true,
+              "checkoutEnabled": true,
+              "billingReadinessReason": "ready",
               "obfuscatedAccountId": "shb_opaque123",
               "rotatedRecoveryCode": "SHUB-AAAA-BBBB-CCCC-DDDD",
               "entitlement": {
@@ -313,16 +319,49 @@ class Phase6BMonetizationTest {
         val ok = SubscriptionVerificationClient.parseSuccessResponse(activeBody, true, now) as ServerBillingResult.Success
         assertTrue(ok.shouldAcknowledge)
         assertTrue(ok.billingReady)
+        assertTrue(ok.playApiAuthorized)
+        assertTrue(ok.checkoutEnabled)
+        assertEquals("ready", ok.billingReadinessReason)
         assertEquals("u-42", ok.userId)
         assertEquals("shb_opaque123", ok.obfuscatedAccountId)
         assertEquals("SHUB-AAAA-BBBB-CCCC-DDDD", ok.rotatedRecoveryCode)
         assertTrue(FeatureAccessPolicy.isGoldUnlocked(ok.snapshot, now))
         assertEquals(26, ok.snapshot.aiQuota.remaining)
 
+        // Even if billingReady claims true, missing playApiAuthorized or checkoutEnabled MUST keep checkout disabled.
+        val unverifiedAuthBody = """
+            {
+              "billingReady": true,
+              "playApiAuthorized": false,
+              "checkoutEnabled": true,
+              "billingReadinessReason": "play_unauthorized",
+              "entitlement": { "tier": "FREE", "status": "FREE", "verified": true }
+            }
+        """.trimIndent()
+        val unauthRes = SubscriptionVerificationClient.parseSuccessResponse(unverifiedAuthBody, false, now) as ServerBillingResult.Success
+        assertFalse(unauthRes.billingReady)
+        assertFalse(unauthRes.playApiAuthorized)
+
+        val checkoutFlagOffBody = """
+            {
+              "billingReady": true,
+              "playApiAuthorized": true,
+              "checkoutEnabled": false,
+              "billingReadinessReason": "checkout_disabled_pending_verification",
+              "entitlement": { "tier": "FREE", "status": "FREE", "verified": true }
+            }
+        """.trimIndent()
+        val flagOffRes = SubscriptionVerificationClient.parseSuccessResponse(checkoutFlagOffBody, false, now) as ServerBillingResult.Success
+        assertFalse(flagOffRes.billingReady)
+        assertTrue(flagOffRes.playApiAuthorized)
+        assertFalse(flagOffRes.checkoutEnabled)
+
         // Null expiry from server MUST downgrade to FREE and suppress acknowledgement.
         val missingExpiryBody = """
             {
               "billingReady": true,
+              "playApiAuthorized": true,
+              "checkoutEnabled": true,
               "entitlement": {
                 "tier": "GOLD",
                 "status": "GOLD",
@@ -383,6 +422,7 @@ class Phase6BMonetizationTest {
     @Test
     fun accountDeletionResetsEntitlementAndAdSuppression_andServerErrorsMapBilingually() {
         val now = 1_750_000_000_000L
+        EntitlementManager.resetForTest(client = SubscriptionVerificationClient(currentUserIdProvider = { "u-1" }))
         EntitlementManager.applySnapshot(
             EntitlementSnapshot(
                 tier = EntitlementTier.GOLD,
@@ -403,6 +443,12 @@ class Phase6BMonetizationTest {
         assertFalse(EntitlementManager.isBackendBillingReady.value)
         assertFalse(AdsManager.uiState.value.isGoldAdSuppressed)
         assertEquals(AiQuotaSnapshot().limit, EntitlementManager.entitlement.value.aiQuota.limit)
+
+        val bindingErr = PlayBillingManager.mapServerFailure(
+            ServerBillingResult.Failure(409, "account_binding_mismatch", "mismatch", isConflict = true)
+        )
+        assertTrue(bindingErr.messageEn.contains("Google Play account"))
+        assertTrue(bindingErr.messageTe.isNotBlank())
 
         val conflictErr = PlayBillingManager.mapServerFailure(
             ServerBillingResult.Failure(409, "token_owned_by_another_user", "owned", isConflict = true)

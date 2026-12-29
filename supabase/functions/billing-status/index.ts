@@ -14,11 +14,46 @@ import {
   generateRecoveryCode,
   isGoldEntitlementValid,
   normalizeRecoveryCode,
+  type PlayApiAuthCheckResult,
+  resolveBillingReadiness,
   resolvePanditDailyLimit,
+  verifyPlayApiAuthorization,
 } from "../_shared/billing.ts";
 
 interface StatusActionBody {
   action?: unknown;
+}
+
+// Short isolate-scoped cache for live Play Developer API authorization probes.
+// Failure TTL is kept brief so newly fixed credentials recover rapidly; success TTL
+// stays short enough to detect revoked keys quickly without spamming Play API.
+const AUTH_CACHE_SUCCESS_TTL_MS = 5 * 60 * 1000;
+const AUTH_CACHE_FAILURE_TTL_MS = 60 * 1000;
+let cachedAuthCheck: PlayApiAuthCheckResult | null = null;
+let cachedCredentialsFingerprint: string | null = null;
+
+async function getCachedPlayApiAuthCheck(serviceAccountJsonRaw: string | undefined): Promise<PlayApiAuthCheckResult> {
+  const nowMs = Date.now();
+  const fingerprint = serviceAccountJsonRaw?.trim()
+    ? await sha256Hex(`play_sa_fp:${serviceAccountJsonRaw.trim()}`)
+    : "missing";
+
+  if (cachedAuthCheck && cachedCredentialsFingerprint === fingerprint) {
+    const ttl = cachedAuthCheck.authorized ? AUTH_CACHE_SUCCESS_TTL_MS : AUTH_CACHE_FAILURE_TTL_MS;
+    if (nowMs - cachedAuthCheck.checkedAtMs < ttl) {
+      return cachedAuthCheck;
+    }
+  }
+
+  const check = await verifyPlayApiAuthorization(
+    EXPECTED_PACKAGE_NAME,
+    EXPECTED_PRODUCT_ID,
+    serviceAccountJsonRaw,
+    { nowMs },
+  );
+  cachedAuthCheck = check;
+  cachedCredentialsFingerprint = fingerprint;
+  return check;
 }
 
 Deno.serve(async (req) => {
@@ -45,7 +80,13 @@ Deno.serve(async (req) => {
     });
   }
 
-  const billingReady = Boolean(Deno.env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON")?.trim());
+  const serviceAccountJson = Deno.env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON");
+  const playApiCheck = await getCachedPlayApiAuthCheck(serviceAccountJson);
+  const readiness = resolveBillingReadiness({
+    playApiCheck,
+    checkoutEnabledEnv: Deno.env.get("BILLING_CHECKOUT_ENABLED"),
+  });
+
   const accountPepper = Deno.env.get("BILLING_ACCOUNT_BINDING_PEPPER")?.trim() || "shubhodayam_play_v1";
   const obfuscatedAccountId = await computeObfuscatedAccountId(ctx.userId, accountPepper);
 
@@ -132,7 +173,10 @@ Deno.serve(async (req) => {
 
   return jsonResponse({
     userId: ctx.userId,
-    billingReady,
+    billingReady: readiness.billingReady,
+    playApiAuthorized: readiness.playApiAuthorized,
+    checkoutEnabled: readiness.checkoutEnabled,
+    billingReadinessReason: readiness.reason,
     packageName: EXPECTED_PACKAGE_NAME,
     productId: EXPECTED_PRODUCT_ID,
     allowedBasePlans: ALLOWED_BASE_PLANS_LIST,

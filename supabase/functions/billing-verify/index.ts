@@ -206,6 +206,16 @@ Deno.serve(async (req) => {
   }
 
   const outcome = String((rpcData as Record<string, unknown> | null)?.outcome ?? "");
+  if (outcome === "account_binding_mismatch") {
+    logSanitized("billing_verify_binding_mismatch", { productId, isRestore });
+    return jsonResponse(
+      {
+        error: "account_binding_mismatch",
+        message: "This purchase is not bound to the verified Google Play account for this claim.",
+      },
+      409,
+    );
+  }
   if (outcome === "conflict_owned_by_another_user") {
     logSanitized("billing_verify_replay_blocked", { productId, isRestore, hasRecoveryInput });
     return jsonResponse(
