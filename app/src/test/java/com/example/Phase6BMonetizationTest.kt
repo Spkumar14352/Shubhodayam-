@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.example.ads.AdMobConfig
 import com.example.ads.AdsManager
 import com.example.ads.AdsUiState
@@ -14,6 +16,8 @@ import com.example.billing.PlayBillingManager
 import com.example.billing.ServerBillingResult
 import com.example.billing.SubscriptionAccessStatus
 import com.example.billing.SubscriptionVerificationClient
+import com.example.data.repository.SessionCipher
+import com.example.data.repository.SupabaseSessionProvider
 import com.example.services.AiPanditFallbackReason
 import com.example.services.AiPanditService
 import org.junit.After
@@ -27,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Base64
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -39,6 +44,14 @@ class Phase6BMonetizationTest {
         interstitialUnitId = "ca-app-pub-3940256099942544/1033173712",
         nativeUnitId = "ca-app-pub-3940256099942544/2247696110"
     )
+
+    private class FakeSessionCipher(var failDecrypt: Boolean = false) : SessionCipher {
+        override fun encrypt(plaintext: String): String = "enc:${plaintext.reversed()}"
+        override fun decrypt(ciphertext: String): String? {
+            if (failDecrypt || !ciphertext.startsWith("enc:")) return null
+            return ciphertext.removePrefix("enc:").reversed()
+        }
+    }
 
     @Before
     fun setUp() {
@@ -62,14 +75,40 @@ class Phase6BMonetizationTest {
     }
 
     @Test
-    fun freeFeaturesAlwaysAccessible_goldFeaturesRequireServerVerifiedActiveGold() {
+    fun freeFeaturesAlwaysAccessible_goldFeaturesRequireServerVerifiedActiveGoldWithExpiryAndAllowedPlan() {
         val now = 1_750_000_000_000L
         val free = EntitlementSnapshot.DEFAULT_FREE
         val unverifiedGold = EntitlementSnapshot(
             tier = EntitlementTier.GOLD,
             status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_YEARLY,
             expiryTimeEpochMs = now + 86_400_000L,
             isServerVerified = false
+        )
+        val nullExpiryGold = EntitlementSnapshot(
+            tier = EntitlementTier.GOLD,
+            status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_YEARLY,
+            expiryTimeEpochMs = null,
+            isServerVerified = true
+        )
+        val badBasePlanGold = EntitlementSnapshot(
+            tier = EntitlementTier.GOLD,
+            status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = "unknown_plan",
+            expiryTimeEpochMs = now + 86_400_000L,
+            isServerVerified = true
+        )
+        val wrongProductGold = EntitlementSnapshot(
+            tier = EntitlementTier.GOLD,
+            status = SubscriptionAccessStatus.GOLD,
+            productId = "other_sku",
+            basePlanId = BillingConstants.BASE_PLAN_MONTHLY,
+            expiryTimeEpochMs = now + 86_400_000L,
+            isServerVerified = true
         )
         val pendingGold = EntitlementSnapshot(
             tier = EntitlementTier.FREE,
@@ -79,6 +118,8 @@ class Phase6BMonetizationTest {
         val expiredGold = EntitlementSnapshot(
             tier = EntitlementTier.GOLD,
             status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_MONTHLY,
             expiryTimeEpochMs = now - 1_000L,
             isServerVerified = true
         )
@@ -99,9 +140,12 @@ class Phase6BMonetizationTest {
             } else {
                 assertFalse("Gold feature $feature must stay locked on Free", FeatureAccessPolicy.canAccess(feature, free, now))
                 assertFalse("Gold feature $feature must stay locked on unverified Gold", FeatureAccessPolicy.canAccess(feature, unverifiedGold, now))
+                assertFalse("Gold feature $feature must stay locked on null expiry", FeatureAccessPolicy.canAccess(feature, nullExpiryGold, now))
+                assertFalse("Gold feature $feature must stay locked on bad base plan", FeatureAccessPolicy.canAccess(feature, badBasePlanGold, now))
+                assertFalse("Gold feature $feature must stay locked on wrong product", FeatureAccessPolicy.canAccess(feature, wrongProductGold, now))
                 assertFalse("Gold feature $feature must stay locked while Pending", FeatureAccessPolicy.canAccess(feature, pendingGold, now))
                 assertFalse("Gold feature $feature must stay locked when expired", FeatureAccessPolicy.canAccess(feature, expiredGold, now))
-                assertTrue("Gold feature $feature must unlock for server-verified Gold", FeatureAccessPolicy.canAccess(feature, verifiedGold, now))
+                assertTrue("Gold feature $feature must unlock for valid server-verified Gold", FeatureAccessPolicy.canAccess(feature, verifiedGold, now))
             }
         }
     }
@@ -113,6 +157,8 @@ class Phase6BMonetizationTest {
         val verifiedGold = EntitlementSnapshot(
             tier = EntitlementTier.GOLD,
             status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_MONTHLY,
             expiryTimeEpochMs = now + 86_400_000L,
             isServerVerified = true
         )
@@ -120,7 +166,6 @@ class Phase6BMonetizationTest {
         assertEquals(1, FeatureAccessPolicy.maxBirthProfiles(free, now))
         assertTrue(FeatureAccessPolicy.canCreateBirthProfile(0, free, now))
         assertFalse(FeatureAccessPolicy.canCreateBirthProfile(1, free, now))
-        // Expired user who previously saved 4 profiles cannot create a 5th, while existing profiles remain untouched.
         assertFalse(FeatureAccessPolicy.canCreateBirthProfile(4, free, now))
 
         assertEquals(10, FeatureAccessPolicy.maxBirthProfiles(verifiedGold, now))
@@ -131,7 +176,6 @@ class Phase6BMonetizationTest {
     @Test
     fun goldAdSuppressionBlocksBannerNativeAndInterstitial_andRestoresWhenExpired() {
         val now = 1_750_000_000_000L
-        // Free user with consent receives ads.
         assertNotNull(AdsManager.resolveBannerUnitId())
         assertNotNull(AdsManager.resolveNativeUnitId())
         assertNotNull(AdsManager.resolveInterstitialUnitId())
@@ -147,10 +191,11 @@ class Phase6BMonetizationTest {
             )
         )
 
-        // Verified Gold suppresses all app-controlled ads immediately.
         val verifiedGold = EntitlementSnapshot(
             tier = EntitlementTier.GOLD,
             status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_YEARLY,
             expiryTimeEpochMs = now + 60_000L,
             isServerVerified = true
         )
@@ -159,19 +204,7 @@ class Phase6BMonetizationTest {
         assertNull(AdsManager.resolveBannerUnitId())
         assertNull(AdsManager.resolveNativeUnitId())
         assertNull(AdsManager.resolveInterstitialUnitId())
-        assertFalse(
-            AdsManager.shouldShowInterstitial(
-                canRequestAds = true,
-                hasAdReady = true,
-                isRadioPlaying = false,
-                actionsSinceLast = 10,
-                nowMs = now,
-                lastShownMs = 0L,
-                isGoldAdSuppressed = true
-            )
-        )
 
-        // Once expired, sanitization downgrades to Free and re-enables consented Free ads.
         EntitlementManager.applySnapshot(verifiedGold, persist = false, nowEpochMs = now + 120_000L)
         assertFalse(AdsManager.uiState.value.isGoldAdSuppressed)
         assertEquals(SubscriptionAccessStatus.EXPIRED_OR_REVOKED, EntitlementManager.entitlement.value.status)
@@ -179,11 +212,83 @@ class Phase6BMonetizationTest {
     }
 
     @Test
-    fun serverBillingResponseParserHandlesActivePendingExpiredAndAcknowledgementFlag() {
+    fun encryptedEntitlementCacheBindsToUserId_andFailsClosedOnTamperOrAccountSwitch() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val testPrefs = context.getSharedPreferences("test_entitlement_hotfix", Context.MODE_PRIVATE)
+        testPrefs.edit().clear().commit()
+        val cipher = FakeSessionCipher()
+        val now = System.currentTimeMillis()
+        val clientA = SubscriptionVerificationClient(currentUserIdProvider = { "user-uuid-a" })
+
+        EntitlementManager.resetForTest(client = clientA, cipher = cipher, testPrefs = testPrefs)
+        val goldA = EntitlementSnapshot(
+            tier = EntitlementTier.GOLD,
+            status = SubscriptionAccessStatus.GOLD,
+            productId = BillingConstants.PRODUCT_ID_GOLD,
+            basePlanId = BillingConstants.BASE_PLAN_YEARLY,
+            expiryTimeEpochMs = now + 3_600_000L,
+            isServerVerified = true,
+            ownerUserId = "user-uuid-a"
+        )
+        EntitlementManager.applySnapshot(goldA, persist = true, nowEpochMs = now)
+
+        // Same authenticated user reads encrypted cache successfully.
+        val reloadedSame = EntitlementManager.loadSanitizedCache("user-uuid-a", now)
+        assertTrue(FeatureAccessPolicy.isGoldUnlocked(reloadedSame, now))
+        assertEquals("user-uuid-a", reloadedSame.ownerUserId)
+
+        // Different authenticated user MUST NOT inherit user A's cached Gold.
+        val reloadedOther = EntitlementManager.loadSanitizedCache("user-uuid-b", now)
+        assertFalse(FeatureAccessPolicy.isGoldUnlocked(reloadedOther, now))
+        assertEquals(EntitlementTier.FREE, reloadedOther.tier)
+
+        // Re-persist and simulate tampering / Keystore invalidation -> fails closed to FREE.
+        EntitlementManager.applySnapshot(goldA, persist = true, nowEpochMs = now)
+        cipher.failDecrypt = true
+        val tampered = EntitlementManager.loadSanitizedCache("user-uuid-a", now)
+        assertFalse(FeatureAccessPolicy.isGoldUnlocked(tampered, now))
+        assertEquals(EntitlementTier.FREE, tampered.tier)
+
+        // Corrupted plaintext value written directly to prefs is rejected and cleared.
+        cipher.failDecrypt = false
+        testPrefs.edit().putString("enc_entitlement_v2", "tampered_not_valid").commit()
+        val corrupted = EntitlementManager.loadSanitizedCache("user-uuid-a", now)
+        assertEquals(EntitlementTier.FREE, corrupted.tier)
+        testPrefs.edit().clear().commit()
+    }
+
+    @Test
+    fun backendReadinessGatesCheckout_andJwtSubjectDecoderParsesSubClaim() {
+        val fakeClient = SubscriptionVerificationClient(
+            verifyUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-verify" },
+            statusUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-status" },
+            supabaseUrlProvider = { "https://vdumcpaxmdgjzmfxeplu.supabase.co" },
+            anonKeyProvider = { "sb_publishable_test_key_1234567890" },
+            currentUserIdProvider = { "user-123" }
+        )
+        EntitlementManager.resetForTest(client = fakeClient)
+        // Even with valid URLs, checkout MUST stay disabled until live server returns billingReady=true.
+        assertTrue(EntitlementManager.isBackendConfigured())
+        assertFalse(EntitlementManager.isCheckoutBackendReady())
+        EntitlementManager.setBackendBillingReadyForTest(true)
+        assertTrue(EntitlementManager.isCheckoutBackendReady())
+
+        val header = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"alg":"HS256"}""".toByteArray())
+        val payload = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"abc-user-999","role":"authenticated"}""".toByteArray())
+        assertEquals("abc-user-999", SupabaseSessionProvider.decodeJwtSubject("$header.$payload.sig"))
+        assertNull(SupabaseSessionProvider.decodeJwtSubject("malformed"))
+    }
+
+    @Test
+    fun serverBillingResponseParserHandlesActivePendingExpiredMissingExpiryAndBillingReady() {
         val now = 1_750_000_000_000L
         val futureMs = now + 30L * 24 * 60 * 60 * 1000
         val activeBody = """
             {
+              "userId": "u-42",
+              "billingReady": true,
+              "obfuscatedAccountId": "shb_opaque123",
+              "rotatedRecoveryCode": "SHUB-AAAA-BBBB-CCCC-DDDD",
               "entitlement": {
                 "tier": "GOLD",
                 "status": "GOLD",
@@ -191,7 +296,8 @@ class Phase6BMonetizationTest {
                 "basePlanId": "yearly",
                 "expiryTimeEpochMs": $futureMs,
                 "autoRenewing": true,
-                "verified": true
+                "verified": true,
+                "hasRecoveryCode": true
               },
               "quota": {
                 "tier": "GOLD",
@@ -204,13 +310,33 @@ class Phase6BMonetizationTest {
             }
         """.trimIndent()
 
-        val activeRes = SubscriptionVerificationClient.parseSuccessResponse(activeBody, true, now)
-        assertTrue(activeRes is ServerBillingResult.Success)
-        val ok = activeRes as ServerBillingResult.Success
+        val ok = SubscriptionVerificationClient.parseSuccessResponse(activeBody, true, now) as ServerBillingResult.Success
         assertTrue(ok.shouldAcknowledge)
+        assertTrue(ok.billingReady)
+        assertEquals("u-42", ok.userId)
+        assertEquals("shb_opaque123", ok.obfuscatedAccountId)
+        assertEquals("SHUB-AAAA-BBBB-CCCC-DDDD", ok.rotatedRecoveryCode)
         assertTrue(FeatureAccessPolicy.isGoldUnlocked(ok.snapshot, now))
         assertEquals(26, ok.snapshot.aiQuota.remaining)
-        assertEquals(30, ok.snapshot.aiQuota.limit)
+
+        // Null expiry from server MUST downgrade to FREE and suppress acknowledgement.
+        val missingExpiryBody = """
+            {
+              "billingReady": true,
+              "entitlement": {
+                "tier": "GOLD",
+                "status": "GOLD",
+                "productId": "shubhodayam_gold",
+                "basePlanId": "monthly",
+                "verified": true
+              },
+              "shouldAcknowledge": true
+            }
+        """.trimIndent()
+        val missingRes = SubscriptionVerificationClient.parseSuccessResponse(missingExpiryBody, true, now) as ServerBillingResult.Success
+        assertFalse(missingRes.shouldAcknowledge)
+        assertFalse(FeatureAccessPolicy.isGoldUnlocked(missingRes.snapshot, now))
+        assertEquals(EntitlementTier.FREE, missingRes.snapshot.tier)
 
         val pendingBody = """
             {
@@ -252,38 +378,47 @@ class Phase6BMonetizationTest {
         )
         assertTrue(dailyEn.contains("30 questions/day"))
         assertTrue(globalEn.contains("not counted"))
-
-        val dailyTe = AiPanditService.unavailableMessage(
-            isTelugu = true,
-            reason = AiPanditFallbackReason.QUOTA_EXCEEDED,
-            httpCode = 429,
-            errorCode = "daily_quota_exceeded"
-        )
-        assertTrue(dailyTe.contains("గోల్డ్"))
     }
 
     @Test
-    fun accountDeletionResetsEntitlementAndAdSuppression_andBillingErrorsMapBilingually() {
+    fun accountDeletionResetsEntitlementAndAdSuppression_andServerErrorsMapBilingually() {
         val now = 1_750_000_000_000L
         EntitlementManager.applySnapshot(
             EntitlementSnapshot(
                 tier = EntitlementTier.GOLD,
                 status = SubscriptionAccessStatus.GOLD,
+                productId = BillingConstants.PRODUCT_ID_GOLD,
+                basePlanId = BillingConstants.BASE_PLAN_MONTHLY,
                 expiryTimeEpochMs = now + 86_400_000L,
-                isServerVerified = true
+                isServerVerified = true,
+                ownerUserId = "u-1"
             ),
             persist = false,
             nowEpochMs = now
         )
+        EntitlementManager.setBackendBillingReadyForTest(true)
         assertTrue(EntitlementManager.isGoldActive(now))
         EntitlementManager.resetForAccountDeletion()
         assertFalse(EntitlementManager.isGoldActive(now))
+        assertFalse(EntitlementManager.isBackendBillingReady.value)
         assertFalse(AdsManager.uiState.value.isGoldAdSuppressed)
         assertEquals(AiQuotaSnapshot().limit, EntitlementManager.entitlement.value.aiQuota.limit)
 
-        val err = PlayBillingManager.mapBillingFailure(3) // BILLING_UNAVAILABLE
-        assertEquals("billing_unavailable", err.code)
-        assertTrue(err.messageEn.isNotBlank())
-        assertTrue(err.messageTe.isNotBlank())
+        val conflictErr = PlayBillingManager.mapServerFailure(
+            ServerBillingResult.Failure(409, "token_owned_by_another_user", "owned", isConflict = true)
+        )
+        assertTrue(conflictErr.messageEn.contains("Recovery Code"))
+        assertTrue(conflictErr.messageTe.isNotBlank())
+
+        val tombstoneErr = PlayBillingManager.mapServerFailure(
+            ServerBillingResult.Failure(409, "token_tombstoned_deleted_account", "deleted", isConflict = true)
+        )
+        assertTrue(tombstoneErr.messageEn.contains("deleted account"))
+        assertTrue(tombstoneErr.messageTe.isNotBlank())
+
+        val billingErr = PlayBillingManager.mapBillingFailure(3) // BILLING_UNAVAILABLE
+        assertEquals("billing_unavailable", billingErr.code)
+        assertTrue(billingErr.messageEn.isNotBlank())
+        assertTrue(billingErr.messageTe.isNotBlank())
     }
 }

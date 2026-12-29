@@ -20,13 +20,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Production Google Play Billing Library (7.1.1) integration for Shubhodayam Gold.
+ * Production Google Play Billing Library (9.2.1) integration for Shubhodayam Gold.
  *
  * Security & policy invariants:
  * - No simulated checkout or client-only Gold unlock.
- * - Real purchase flow is enabled strictly when Play [ProductDetails] AND backend verification are available.
+ * - Real purchase flow is enabled strictly when Play [ProductDetails] AND live server readiness
+ *   ([EntitlementManager.isCheckoutBackendReady] == true) are confirmed.
+ * - Attaches backend-derived opaque [BillingFlowParams.Builder.setObfuscatedAccountId] when available.
  * - Purchases are acknowledged ONLY AFTER server-side verification succeeds.
- * - Never logs raw purchase tokens or billing secrets.
+ * - Never retries infinitely on [BillingClient.BillingResponseCode.BILLING_UNAVAILABLE].
+ * - Never logs raw purchase tokens, recovery codes, or billing secrets.
  */
 class PlayBillingManager(
     context: Context,
@@ -37,6 +40,7 @@ class PlayBillingManager(
 
     private var productDetails: ProductDetails? = null
     private var isConnecting = false
+    private var billingUnavailableTerminal = false
 
     private val billingClient: BillingClient = BillingClient.newBuilder(appContext)
         .setListener(this)
@@ -45,30 +49,46 @@ class PlayBillingManager(
                 .enableOneTimeProducts()
                 .build()
         )
+        .enableAutoServiceReconnection()
         .build()
 
     fun startConnection() {
+        if (billingUnavailableTerminal) {
+            entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_PLAY_STORE)
+            return
+        }
+        if (!entitlementManager.isBackendConfigured()) {
+            entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_BACKEND)
+            return
+        }
         if (billingClient.isReady) {
             queryGoldProductDetails()
             return
         }
         if (isConnecting) return
-        if (!entitlementManager.isBackendConfigured()) {
-            entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_BACKEND)
-            return
-        }
         isConnecting = true
         entitlementManager.updateAvailability(BillingAvailabilityState.CONNECTING)
         try {
             billingClient.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
                     isConnecting = false
-                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                        queryGoldProductDetails()
-                        reconcileExistingPurchases(isUserInitiatedRestore = false)
-                    } else {
-                        Log.w(TAG, "Play Billing unavailable (code=${result.responseCode})")
-                        entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_PLAY_STORE)
+                    when (result.responseCode) {
+                        BillingClient.BillingResponseCode.OK -> {
+                            billingUnavailableTerminal = false
+                            queryGoldProductDetails()
+                            reconcileExistingPurchases(isUserInitiatedRestore = false, recoveryCode = null)
+                        }
+                        BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> {
+                            // In PBL 9+, blocked Play Store / unsupported device reports BILLING_UNAVAILABLE.
+                            // Do not enter an infinite reconnect loop.
+                            billingUnavailableTerminal = true
+                            Log.w(TAG, "Play Billing unavailable on device (terminal code=${result.responseCode})")
+                            entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_PLAY_STORE)
+                        }
+                        else -> {
+                            Log.w(TAG, "Play Billing setup failed (code=${result.responseCode})")
+                            entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_PLAY_STORE)
+                        }
                     }
                 }
 
@@ -96,11 +116,16 @@ class PlayBillingManager(
             .setProductList(listOf(product))
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { result, detailsList ->
+        billingClient.queryProductDetailsAsync(params) { result, productDetailsResult ->
             if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                 entitlementManager.updateOffers(emptyList())
                 entitlementManager.updateAvailability(BillingAvailabilityState.UNAVAILABLE_PLAY_STORE)
                 return@queryProductDetailsAsync
+            }
+            val detailsList = productDetailsResult.productDetailsList
+            val unfetchedCount = productDetailsResult.unfetchedProductList.size
+            if (unfetchedCount > 0) {
+                Log.w(TAG, "Play Billing reported $unfetchedCount unfetched product(s)")
             }
             val matched = detailsList.firstOrNull { it.productId == BillingConstants.PRODUCT_ID_GOLD }
             if (matched == null) {
@@ -113,19 +138,17 @@ class PlayBillingManager(
             val mappedOffers = mapOffers(matched)
             entitlementManager.updateOffers(mappedOffers)
             entitlementManager.updateAvailability(
-                if (mappedOffers.isNotEmpty() && entitlementManager.isBackendConfigured()) {
-                    BillingAvailabilityState.READY
-                } else if (!entitlementManager.isBackendConfigured()) {
-                    BillingAvailabilityState.UNAVAILABLE_BACKEND
-                } else {
-                    BillingAvailabilityState.PRODUCT_NOT_CONFIGURED
+                when {
+                    !entitlementManager.isCheckoutBackendReady() -> BillingAvailabilityState.UNAVAILABLE_BACKEND
+                    mappedOffers.isNotEmpty() -> BillingAvailabilityState.READY
+                    else -> BillingAvailabilityState.PRODUCT_NOT_CONFIGURED
                 }
             )
         }
     }
 
     fun launchPurchase(activity: Activity, offer: SubscriptionPlanOffer) {
-        if (!entitlementManager.isBackendConfigured()) {
+        if (!entitlementManager.isCheckoutBackendReady()) {
             entitlementManager.updateActionState(
                 BillingActionState.Error(
                     code = "backend_unavailable",
@@ -151,19 +174,22 @@ class PlayBillingManager(
             .setProductDetails(details)
             .setOfferToken(offer.offerToken)
             .build()
-        val flowParams = BillingFlowParams.newBuilder()
+        val flowBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
-            .build()
+        val obfuscatedAccountId = entitlementManager.obfuscatedAccountId.value
+        if (!obfuscatedAccountId.isNullOrBlank()) {
+            flowBuilder.setObfuscatedAccountId(obfuscatedAccountId)
+        }
 
         entitlementManager.updateActionState(BillingActionState.InProgress("launching_play_billing"))
-        val result = billingClient.launchBillingFlow(activity, flowParams)
+        val result = billingClient.launchBillingFlow(activity, flowBuilder.build())
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             entitlementManager.updateActionState(mapBillingFailure(result.responseCode))
         }
     }
 
-    fun restorePurchases() {
-        if (!entitlementManager.isBackendConfigured()) {
+    fun restorePurchases(recoveryCode: String? = null) {
+        if (!entitlementManager.isCheckoutBackendReady()) {
             entitlementManager.updateActionState(
                 BillingActionState.Error(
                     code = "backend_unavailable",
@@ -185,10 +211,16 @@ class PlayBillingManager(
             return
         }
         entitlementManager.updateActionState(BillingActionState.InProgress("restoring"))
-        reconcileExistingPurchases(isUserInitiatedRestore = true)
+        reconcileExistingPurchases(
+            isUserInitiatedRestore = true,
+            recoveryCode = recoveryCode?.trim()?.takeIf { it.isNotEmpty() }
+        )
     }
 
-    private fun reconcileExistingPurchases(isUserInitiatedRestore: Boolean) {
+    private fun reconcileExistingPurchases(
+        isUserInitiatedRestore: Boolean,
+        recoveryCode: String?
+    ) {
         val params = QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS)
             .build()
@@ -215,11 +247,16 @@ class PlayBillingManager(
             }
             scope.launch {
                 var verifiedCount = 0
+                var sawFailure = false
                 matching.forEach { purchase ->
-                    val ok = processPurchase(purchase, isRestore = isUserInitiatedRestore)
-                    if (ok) verifiedCount += 1
+                    val ok = processPurchase(
+                        purchase = purchase,
+                        isRestore = isUserInitiatedRestore,
+                        recoveryCode = recoveryCode
+                    )
+                    if (ok) verifiedCount += 1 else sawFailure = true
                 }
-                if (isUserInitiatedRestore) {
+                if (isUserInitiatedRestore && !sawFailure) {
                     entitlementManager.updateActionState(
                         BillingActionState.Restored(entitlementManager.entitlement.value, verifiedCount)
                     )
@@ -239,14 +276,14 @@ class PlayBillingManager(
                     return
                 }
                 scope.launch {
-                    list.forEach { processPurchase(it, isRestore = false) }
+                    list.forEach { processPurchase(it, isRestore = false, recoveryCode = null) }
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 entitlementManager.updateActionState(BillingActionState.Canceled)
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                reconcileExistingPurchases(isUserInitiatedRestore = true)
+                reconcileExistingPurchases(isUserInitiatedRestore = true, recoveryCode = null)
             }
             else -> {
                 entitlementManager.updateActionState(mapBillingFailure(result.responseCode))
@@ -254,7 +291,11 @@ class PlayBillingManager(
         }
     }
 
-    private suspend fun processPurchase(purchase: Purchase, isRestore: Boolean): Boolean {
+    private suspend fun processPurchase(
+        purchase: Purchase,
+        isRestore: Boolean,
+        recoveryCode: String?
+    ): Boolean {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PENDING -> {
                 entitlementManager.markPendingPurchase()
@@ -266,7 +307,8 @@ class PlayBillingManager(
                     productId = BillingConstants.PRODUCT_ID_GOLD,
                     purchaseToken = purchase.purchaseToken,
                     basePlanId = null,
-                    isRestore = isRestore
+                    isRestore = isRestore,
+                    recoveryCode = recoveryCode
                 )
                 return when (verification) {
                     is ServerBillingResult.Success -> {
@@ -281,21 +323,7 @@ class PlayBillingManager(
                         FeatureAccessPolicy.isGoldUnlocked(verification.snapshot)
                     }
                     is ServerBillingResult.Failure -> {
-                        entitlementManager.updateActionState(
-                            BillingActionState.Error(
-                                code = verification.errorCode,
-                                messageEn = if (verification.isConflict) {
-                                    "This subscription is linked to another account. Please sign in with the original account."
-                                } else {
-                                    "Unable to verify your purchase right now. Gold access stays paused until verification completes."
-                                },
-                                messageTe = if (verification.isConflict) {
-                                    "ఈ సబ్‌స్క్రిప్షన్ మరొక ఖాతాకు లింక్ చేయబడింది. దయచేసి అసలు ఖాతాతో సైన్ ఇన్ చేయండి."
-                                } else {
-                                    "మీ కొనుగోలును ప్రస్తుతం ధృవీకరించలేకపోయాము. ధృవీకరణ పూర్తయ్యే వరకు గోల్డ్ యాక్సెస్ నిలిపివేయబడుతుంది."
-                                }
-                            )
-                        )
+                        entitlementManager.updateActionState(mapServerFailure(verification))
                         false
                     }
                 }
@@ -324,7 +352,7 @@ class PlayBillingManager(
         private fun mapOffers(details: ProductDetails): List<SubscriptionPlanOffer> {
             val rawOffers = details.subscriptionOfferDetails.orEmpty()
             return rawOffers
-                .filter { it.basePlanId == BillingConstants.BASE_PLAN_MONTHLY || it.basePlanId == BillingConstants.BASE_PLAN_YEARLY }
+                .filter { it.basePlanId in BillingConstants.ALLOWED_BASE_PLANS }
                 .distinctBy { it.basePlanId }
                 .mapNotNull { offer ->
                     val pricing = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return@mapNotNull null
@@ -340,6 +368,30 @@ class PlayBillingManager(
                 }
                 .sortedBy { if (it.basePlanId == BillingConstants.BASE_PLAN_MONTHLY) 0 else 1 }
         }
+
+        internal fun mapServerFailure(failure: ServerBillingResult.Failure): BillingActionState.Error =
+            when (failure.errorCode) {
+                "token_owned_by_another_user" -> BillingActionState.Error(
+                    code = failure.errorCode,
+                    messageEn = "This subscription is linked to another account. Enter your saved Recovery Code to transfer it securely.",
+                    messageTe = "ఈ సబ్‌స్క్రిప్షన్ మరొక ఖాతాకు లింక్ చేయబడింది. సురక్షితంగా బదిలీ చేయడానికి మీ సేవ్ చేసిన రికవరీ కోడ్‌ను నమోదు చేయండి."
+                )
+                "token_tombstoned_deleted_account" -> BillingActionState.Error(
+                    code = failure.errorCode,
+                    messageEn = "This subscription belonged to a deleted account and cannot be re-claimed automatically. Please contact support.",
+                    messageTe = "ఈ సబ్‌స్క్రిప్షన్ తొలగించిన ఖాతాకు చెందినది మరియు స్వయంచాలకంగా పునరుద్ధరించబడదు. దయచేసి సపోర్ట్‌ను సంప్రదించండి."
+                )
+                "invalid_recovery_code" -> BillingActionState.Error(
+                    code = failure.errorCode,
+                    messageEn = "Recovery code format is invalid. Check the code and try again.",
+                    messageTe = "రికవరీ కోడ్ ఫార్మాట్ సరైనది కాదు. కోడ్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
+                )
+                else -> BillingActionState.Error(
+                    code = failure.errorCode,
+                    messageEn = "Unable to verify your purchase right now. Gold access stays paused until verification completes.",
+                    messageTe = "మీ కొనుగోలును ప్రస్తుతం ధృవీకరించలేకపోయాము. ధృవీకరణ పూర్తయ్యే వరకు గోల్డ్ యాక్సెస్ నిలిపివేయబడుతుంది."
+                )
+            }
 
         internal fun mapBillingFailure(responseCode: Int): BillingActionState.Error =
             when (responseCode) {

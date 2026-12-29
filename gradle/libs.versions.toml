@@ -49,7 +49,7 @@ ump = "3.2.0"
 workRuntimeKtx = "2.10.0"
 desugarJdkLibs = "2.1.5"
 coreSplashscreen = "1.0.1"
-billingClient = "7.1.1"
+billingClient = "9.2.1"
 
 
 [libraries]

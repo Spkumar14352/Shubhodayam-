@@ -148,6 +148,12 @@ class SupabaseSessionProvider(
         return !cachedAccessToken.isNullOrBlank() || !cachedRefreshToken.isNullOrBlank()
     }
 
+    /** Returns the authenticated user ID (`sub` claim) from the cached Supabase JWT, or null. */
+    fun currentUserId(): String? {
+        loadFromStorageIfNeeded()
+        return decodeJwtSubject(cachedAccessToken)
+    }
+
     suspend fun revokeAndClearSession() = withContext(Dispatchers.IO) {
         val baseUrl = BackendConfigValidator.validateSupabaseBaseUrl(supabaseUrlProvider())
         val anonKey = BackendConfigValidator.validatePublicAnonKey(anonKeyProvider())
@@ -247,6 +253,9 @@ class SupabaseSessionProvider(
         fun hasDefaultStoredSession(): Boolean =
             (sharedInstance ?: SupabaseSessionProvider()).hasStoredSession()
 
+        fun defaultCurrentUserId(): String? =
+            (sharedInstance ?: SupabaseSessionProvider()).currentUserId()
+
         suspend fun defaultAuthHeaders(forceRefresh: Boolean = false): ProxyAuthHeaders? =
             (sharedInstance ?: SupabaseSessionProvider()).getAuthHeaders(forceRefresh)
 
@@ -256,6 +265,19 @@ class SupabaseSessionProvider(
 
         fun defaultClearSession() {
             (sharedInstance ?: SupabaseSessionProvider()).clearSession()
+        }
+
+        internal fun decodeJwtSubject(jwt: String?): String? {
+            if (jwt.isNullOrBlank()) return null
+            return try {
+                val parts = jwt.split('.')
+                if (parts.size != 3) return null
+                val payloadBytes = java.util.Base64.getUrlDecoder().decode(parts[1])
+                val json = JSONObject(String(payloadBytes, Charsets.UTF_8))
+                json.optString("sub").trim().takeIf { it.isNotEmpty() }
+            } catch (_: Exception) {
+                null
+            }
         }
 
         internal fun resetForTest() {

@@ -68,6 +68,13 @@ class MainActivity : ComponentActivity() {
         com.example.services.AiReportSyncScheduler.syncIfPending(applicationContext)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (hasInitializedAds) {
+            com.example.billing.EntitlementManager.refreshOnResume()
+        }
+    }
+
     override fun onDestroy() {
         splashTimeoutHandler.removeCallbacksAndMessages(null)
         super.onDestroy()

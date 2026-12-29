@@ -75,6 +75,7 @@ object BillingConstants {
     const val PRODUCT_ID_GOLD = "shubhodayam_gold"
     const val BASE_PLAN_MONTHLY = "monthly"
     const val BASE_PLAN_YEARLY = "yearly"
+    val ALLOWED_BASE_PLANS: Set<String> = setOf(BASE_PLAN_MONTHLY, BASE_PLAN_YEARLY)
 
     const val FREE_MAX_BIRTH_PROFILES = 1
     const val GOLD_MAX_BIRTH_PROFILES = 10
@@ -110,6 +111,8 @@ data class EntitlementSnapshot(
     val autoRenewing: Boolean = false,
     val isServerVerified: Boolean = false,
     val lastVerifiedEpochMs: Long = 0L,
+    val ownerUserId: String? = null,
+    val hasRecoveryCode: Boolean = false,
     val aiQuota: AiQuotaSnapshot = AiQuotaSnapshot(),
     val statusMessage: String? = null
 ) {
@@ -153,7 +156,11 @@ sealed interface ServerBillingResult {
     data class Success(
         val snapshot: EntitlementSnapshot,
         val shouldAcknowledge: Boolean = false,
-        val isReplayConflict: Boolean = false
+        val isReplayConflict: Boolean = false,
+        val billingReady: Boolean = false,
+        val userId: String? = null,
+        val obfuscatedAccountId: String? = null,
+        val rotatedRecoveryCode: String? = null
     ) : ServerBillingResult
 
     data class Failure(
@@ -163,4 +170,9 @@ sealed interface ServerBillingResult {
         val isConflict: Boolean = false,
         val isUnavailable: Boolean = false
     ) : ServerBillingResult
+}
+
+sealed interface RecoveryCodeResult {
+    data class Issued(val recoveryCode: String) : RecoveryCodeResult
+    data class Failure(val errorCode: String, val message: String) : RecoveryCodeResult
 }

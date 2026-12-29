@@ -1,13 +1,17 @@
 // Shared pure billing helpers for Shubhodayam Google Play Subscriptions v2 verification.
-// Zero raw purchase tokens, private keys, or service-account JSONs are ever logged.
+// Zero raw purchase tokens, recovery codes, private keys, or service-account JSONs are ever logged.
 
 export const EXPECTED_PACKAGE_NAME = "com.spk.shubhodaya";
 export const EXPECTED_PRODUCT_ID = "shubhodayam_gold";
-export const ALLOWED_BASE_PLANS = new Set(["monthly", "yearly"]);
+export const ALLOWED_BASE_PLANS_LIST = ["monthly", "yearly"] as const;
+export const ALLOWED_BASE_PLANS = new Set<string>(ALLOWED_BASE_PLANS_LIST);
 
 export const DEFAULT_FREE_AI_DAILY_LIMIT = 3;
 export const DEFAULT_GOLD_AI_DAILY_LIMIT = 30;
 export const DEFAULT_IP_AI_DAILY_ABUSE_LIMIT = 15;
+
+const RECOVERY_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const RECOVERY_CODE_NORMALIZED_REGEX = /^SHUB[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{16}$/;
 
 export interface ParsedPlaySubscription {
   valid: boolean;
@@ -22,6 +26,7 @@ export interface ParsedPlaySubscription {
   expiryTimeIso: string | null;
   expiryTimeEpochMs: number | null;
   shouldAcknowledge: boolean;
+  obfuscatedExternalAccountId: string | null;
 }
 
 export interface QuotaSummary {
@@ -48,6 +53,33 @@ export function resolvePanditDailyLimit(
     : parsePos(envFreeRaw, DEFAULT_FREE_AI_DAILY_LIMIT);
 }
 
+/**
+ * Checks whether an entitlement object strictly qualifies for active Gold access:
+ * verified, GOLD tier & status, exact product, allowed base plan, and non-null unexpired expiry.
+ */
+export function isGoldEntitlementValid(
+  entitlement: {
+    tier?: unknown;
+    status?: unknown;
+    productId?: unknown;
+    basePlanId?: unknown;
+    expiryTimeEpochMs?: unknown;
+    verified?: unknown;
+  },
+  nowMs = Date.now(),
+): boolean {
+  if (entitlement.verified === false) return false;
+  if (entitlement.tier !== "GOLD" || entitlement.status !== "GOLD") return false;
+  if (entitlement.productId !== EXPECTED_PRODUCT_ID) return false;
+  if (typeof entitlement.basePlanId !== "string" || !ALLOWED_BASE_PLANS.has(entitlement.basePlanId)) {
+    return false;
+  }
+  if (typeof entitlement.expiryTimeEpochMs !== "number" || !Number.isFinite(entitlement.expiryTimeEpochMs)) {
+    return false;
+  }
+  return entitlement.expiryTimeEpochMs > nowMs;
+}
+
 /** Validates Google Play Developer API `subscriptionsv2.get` response safely. */
 export function parsePlaySubscriptionV2(
   raw: Record<string, unknown> | null | undefined,
@@ -67,6 +99,7 @@ export function parsePlaySubscriptionV2(
     expiryTimeIso: null,
     expiryTimeEpochMs: null,
     shouldAcknowledge: false,
+    obfuscatedExternalAccountId: null,
   });
 
   if (!raw || typeof raw !== "object") return emptyFail("empty_play_response");
@@ -85,7 +118,10 @@ export function parsePlaySubscriptionV2(
   const rawBasePlanId = typeof offerDetails.basePlanId === "string"
     ? offerDetails.basePlanId.trim()
     : null;
-  const basePlanId = rawBasePlanId && ALLOWED_BASE_PLANS.has(rawBasePlanId) ? rawBasePlanId : rawBasePlanId;
+  if (!rawBasePlanId || !ALLOWED_BASE_PLANS.has(rawBasePlanId)) {
+    return emptyFail("invalid_base_plan");
+  }
+  const basePlanId = rawBasePlanId;
 
   const subscriptionState = typeof raw.subscriptionState === "string"
     ? raw.subscriptionState.trim()
@@ -99,11 +135,20 @@ export function parsePlaySubscriptionV2(
   const autoRenewingPlan = matchingItem.autoRenewingPlan as Record<string, unknown> | undefined;
   const autoRenewing = Boolean(autoRenewingPlan?.autoRenewEnabled === true);
 
+  const externalIds = (raw.externalAccountIdentifiers ?? {}) as Record<string, unknown>;
+  const rawExternalId = typeof externalIds.obfuscatedExternalAccountId === "string"
+    ? externalIds.obfuscatedExternalAccountId.trim()
+    : "";
+  const obfuscatedExternalAccountId = rawExternalId.length > 0 && rawExternalId.length <= 128
+    ? rawExternalId
+    : null;
+
   const rawExpiry = typeof matchingItem.expiryTime === "string" ? matchingItem.expiryTime.trim() : null;
   const parsedExpiryMs = rawExpiry ? Date.parse(rawExpiry) : NaN;
   const expiryTimeEpochMs = Number.isFinite(parsedExpiryMs) ? parsedExpiryMs : null;
   const expiryTimeIso = expiryTimeEpochMs !== null ? new Date(expiryTimeEpochMs).toISOString() : null;
-  const isUnexpired = expiryTimeEpochMs === null || expiryTimeEpochMs > nowMs;
+  // Null or missing expiry timestamps MUST NEVER grant Gold access.
+  const hasValidUnexpiredExpiry = expiryTimeEpochMs !== null && expiryTimeEpochMs > nowMs;
 
   let tier: "FREE" | "GOLD" = "FREE";
   let status: "FREE" | "GOLD" | "PENDING" | "EXPIRED_OR_REVOKED" = "EXPIRED_OR_REVOKED";
@@ -111,7 +156,7 @@ export function parsePlaySubscriptionV2(
   switch (subscriptionState) {
     case "SUBSCRIPTION_STATE_ACTIVE":
     case "SUBSCRIPTION_STATE_IN_GRACE_PERIOD":
-      if (isUnexpired) {
+      if (hasValidUnexpiredExpiry) {
         tier = "GOLD";
         status = "GOLD";
       } else {
@@ -120,8 +165,8 @@ export function parsePlaySubscriptionV2(
       }
       break;
     case "SUBSCRIPTION_STATE_CANCELED":
-      // Canceled subscriptions remain active until the end of the already-paid period.
-      if (isUnexpired && expiryTimeEpochMs !== null) {
+      // Canceled subscriptions remain active strictly until the verified paid expiry timestamp.
+      if (hasValidUnexpiredExpiry) {
         tier = "GOLD";
         status = "GOLD";
       } else {
@@ -155,17 +200,57 @@ export function parsePlaySubscriptionV2(
     expiryTimeIso,
     expiryTimeEpochMs,
     shouldAcknowledge: tier === "GOLD" && status === "GOLD" && !acknowledged,
+    obfuscatedExternalAccountId,
   };
 }
 
-/** Prevents one user from replaying another user's purchase token. */
+/**
+ * Pure ownership guard used for unit tests and pre-checks.
+ * Ownership transfer is NEVER allowed solely from `isRestore = true` or submitting a token;
+ * it strictly requires a verified recovery proof.
+ */
 export function checkTokenOwnership(
   existingOwnerUserId: string | null | undefined,
   requestingUserId: string,
-): { allowed: true } | { allowed: false; reason: "token_owned_by_another_user" } {
-  if (!existingOwnerUserId) return { allowed: true };
-  if (existingOwnerUserId === requestingUserId) return { allowed: true };
+  options?: { recoveryProofVerified?: boolean },
+): { allowed: true; transferred: boolean } | { allowed: false; reason: "token_owned_by_another_user" } {
+  if (!existingOwnerUserId) return { allowed: true, transferred: false };
+  if (existingOwnerUserId === requestingUserId) return { allowed: true, transferred: false };
+  if (options?.recoveryProofVerified === true) return { allowed: true, transferred: true };
   return { allowed: false, reason: "token_owned_by_another_user" };
+}
+
+/** Generates a CSPRNG user-storable recovery code: `SHUB-XXXX-XXXX-XXXX-XXXX`. */
+export function generateRecoveryCode(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let raw = "";
+  for (let i = 0; i < 16; i += 1) {
+    raw += RECOVERY_CODE_ALPHABET[bytes[i] % RECOVERY_CODE_ALPHABET.length];
+  }
+  return `SHUB-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
+}
+
+/** Normalizes and validates a user-entered recovery code; returns null if malformed. */
+export function normalizeRecoveryCode(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return RECOVERY_CODE_NORMALIZED_REGEX.test(compact) ? compact : null;
+}
+
+/** Derives an opaque, non-PII obfuscatedAccountId (<= 64 chars) for Google Play BillingFlowParams. */
+export async function computeObfuscatedAccountId(userId: string, pepper = "shubhodayam_play_v1"): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(pepper),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`uid:${userId}`)));
+  const hex = Array.from(sig).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `shb_${hex.slice(0, 44)}`;
 }
 
 /** Maps Google Play RTDN notification type integers to readable audit names. */

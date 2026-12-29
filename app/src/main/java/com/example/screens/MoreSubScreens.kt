@@ -82,7 +82,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -2624,7 +2626,7 @@ private fun SettingsLinkRow(
 }
 
 // =========================================================================
-// 7. Shubhodayam Gold Subscription Screen (Google Play Billing v7.1.1)
+// 7. Shubhodayam Gold Subscription Screen (Google Play Billing v9.2.1)
 // =========================================================================
 @Composable
 fun PremiumSubScreen(
@@ -2641,6 +2643,12 @@ fun PremiumSubScreen(
     val offers by com.example.billing.EntitlementManager.offers.collectAsStateWithLifecycle()
     val availability by com.example.billing.EntitlementManager.availability.collectAsStateWithLifecycle()
     val actionState by com.example.billing.EntitlementManager.actionState.collectAsStateWithLifecycle()
+    val isBackendBillingReady by com.example.billing.EntitlementManager.isBackendBillingReady.collectAsStateWithLifecycle()
+    val lastIssuedRecoveryCode by com.example.billing.EntitlementManager.lastIssuedRecoveryCode.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    var showRecoveryRestoreField by remember { mutableStateOf(false) }
+    var recoveryCodeInput by remember { mutableStateOf("") }
+    var isIssuingRecovery by remember { mutableStateOf(false) }
 
     val billingManager = remember(context) {
         com.example.billing.PlayBillingManager(context)
@@ -2677,6 +2685,7 @@ fun PremiumSubScreen(
 
     val selectedOffer = offers.firstOrNull { it.basePlanId == selectedBasePlan } ?: offers.firstOrNull()
     val canLaunchRealPurchase = !isGoldActive &&
+        isBackendBillingReady &&
         availability == com.example.billing.BillingAvailabilityState.READY &&
         selectedOffer != null &&
         activity != null &&
@@ -3067,6 +3076,127 @@ fun PremiumSubScreen(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                }
+            }
+
+            // Minimal Recovery Code backup / reinstall transfer section (server-verified ownership proof)
+            item {
+                if (isGoldActive) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testTag("recovery_code_owner_card"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isTelugu) "రికవరీ కోడ్ (యాప్ మళ్లీ ఇన్‌స్టాల్ చేసినప్పుడు)" else "Account Recovery Code",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isTelugu) {
+                                    "యాప్‌ను మళ్లీ ఇన్‌స్టాల్ చేస్తే మీ గోల్డ్ సబ్‌స్క్రిప్షన్‌ను సురక్షితంగా పునరుద్ధరించడానికి ఈ వన్-టైమ్ కోడ్‌ను భద్రపరచండి."
+                                } else {
+                                    "Save this single-use code safely to transfer Gold if you reinstall the app with a new account ID."
+                                },
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (!lastIssuedRecoveryCode.isNullOrBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().testTag("recovery_code_value")
+                                ) {
+                                    Text(
+                                        text = lastIssuedRecoveryCode.orEmpty(),
+                                        fontFamily = RobotoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (!isIssuingRecovery) {
+                                            isIssuingRecovery = true
+                                            coroutineScope.launch {
+                                                com.example.billing.EntitlementManager.issueRecoveryCode()
+                                                isIssuingRecovery = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !isIssuingRecovery && isBackendBillingReady,
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("generate_recovery_code_btn"),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (isTelugu) "కొత్త కోడ్ సృష్టించండి" else "Generate Recovery Code",
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                if (!lastIssuedRecoveryCode.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            cm?.setPrimaryClip(
+                                                android.content.ClipData.newPlainText(
+                                                    "Shubhodayam Recovery Code",
+                                                    lastIssuedRecoveryCode.orEmpty()
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp).testTag("copy_recovery_code_btn"),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(if (isTelugu) "కాపీ" else "Copy", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            onClick = { showRecoveryRestoreField = !showRecoveryRestoreField },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_recovery_restore_btn")
+                        ) {
+                            Text(
+                                text = if (isTelugu) "రికవరీ కోడ్‌తో పునరుద్ధరించండి" else "Restore with Recovery Code",
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (showRecoveryRestoreField) {
+                            OutlinedTextField(
+                                value = recoveryCodeInput,
+                                onValueChange = { recoveryCodeInput = it.uppercase().take(24) },
+                                label = { Text(if (isTelugu) "రికవరీ కోడ్" else "Recovery Code (SHUB-...)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("recovery_code_input")
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    billingManager.restorePurchases(recoveryCode = recoveryCodeInput)
+                                    recoveryCodeInput = ""
+                                },
+                                enabled = recoveryCodeInput.trim().length >= 16 && isBackendBillingReady,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("submit_recovery_restore_btn"),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = if (isTelugu) "ధృవీకరించి పునరుద్ధరించండి" else "Verify & Restore",
+                                    fontSize = 12.5.sp
+                                )
+                            }
+                        }
                     }
                 }
             }

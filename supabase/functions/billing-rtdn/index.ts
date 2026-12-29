@@ -114,25 +114,6 @@ Deno.serve(async (req) => {
   });
 
   const eventKey = `rtdn:${messageId || `${tokenHash}:${notificationType}:${notif.eventTimeMillis ?? "0"}`}`;
-  const { data: existingEvent } = await db
-    .from("subscription_events_audit")
-    .select("id")
-    .eq("event_key", eventKey)
-    .maybeSingle();
-  if (existingEvent) {
-    return jsonResponse({ ok: true, deduplicated: true }, 200);
-  }
-
-  const { data: existingRow } = await db
-    .from("subscription_entitlements")
-    .select("user_id")
-    .eq("purchase_token_hash", tokenHash)
-    .maybeSingle();
-  if (!existingRow?.user_id) {
-    // Token has not yet been linked to an authenticated user; client verify/restore will sync it.
-    logSanitized("rtdn_unlinked_token", { notificationType });
-    return jsonResponse({ ok: true, ignored: "unlinked_token" }, 200);
-  }
 
   let accessToken: string;
   try {
@@ -148,38 +129,37 @@ Deno.serve(async (req) => {
   }
 
   const parsed = parsePlaySubscriptionV2(playRes.data, EXPECTED_PRODUCT_ID);
-  const nowIso = new Date().toISOString();
-  const { error: updateErr } = await db
-    .from("subscription_entitlements")
-    .update({
-      base_plan_id: parsed.basePlanId,
-      subscription_state: parsed.subscriptionState,
-      tier: parsed.tier,
-      status: parsed.status,
-      auto_renewing: parsed.autoRenewing,
-      acknowledged: parsed.acknowledged,
-      expiry_time: parsed.expiryTimeIso,
-      last_verified_at: nowIso,
-      last_event_source: "rtdn",
-      updated_at: nowIso,
-    })
-    .eq("purchase_token_hash", tokenHash);
+  if (!parsed.valid) {
+    logSanitized("rtdn_parse_rejected", { reason: parsed.reason ?? "invalid", notificationType });
+    return jsonResponse({ ok: true, ignored: parsed.reason ?? "invalid_subscription" }, 200);
+  }
 
-  if (updateErr) {
-    logSanitized("rtdn_update_failed", { code: updateErr.code ?? "unknown" });
+  const { data: rpcData, error: rpcErr } = await db.rpc("update_subscription_from_rtdn", {
+    p_purchase_token_hash: tokenHash,
+    p_base_plan_id: parsed.basePlanId,
+    p_subscription_state: parsed.subscriptionState,
+    p_tier: parsed.tier,
+    p_status: parsed.status,
+    p_auto_renewing: parsed.autoRenewing,
+    p_acknowledged: parsed.acknowledged,
+    p_expiry_time: parsed.expiryTimeIso,
+    p_event_key: eventKey,
+    p_event_type: describeRtdnNotificationType(notificationType),
+  });
+
+  if (rpcErr) {
+    logSanitized("rtdn_rpc_failed", { code: rpcErr.code ?? "unknown" });
     return jsonResponse({ error: "db_update_failed" }, 503);
   }
 
-  await db.from("subscription_events_audit").upsert(
-    {
-      event_key: eventKey,
-      purchase_token_hash: tokenHash,
-      source: "rtdn",
-      event_type: describeRtdnNotificationType(notificationType),
-      resulting_status: parsed.status,
-    },
-    { onConflict: "event_key", ignoreDuplicates: true },
-  );
+  const outcome = String((rpcData as Record<string, unknown> | null)?.outcome ?? "");
+  if (outcome === "deduplicated") {
+    return jsonResponse({ ok: true, deduplicated: true }, 200);
+  }
+  if (outcome === "unlinked_token") {
+    logSanitized("rtdn_unlinked_token", { notificationType });
+    return jsonResponse({ ok: true, ignored: "unlinked_token" }, 200);
+  }
 
   return jsonResponse({ ok: true, status: parsed.status, tier: parsed.tier }, 200);
 });
