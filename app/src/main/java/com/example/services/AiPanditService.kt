@@ -37,6 +37,8 @@ data class PanditHistoryTurn(
 enum class AiPanditFallbackReason {
     NOT_CONFIGURED,
     RATE_LIMITED,
+    QUOTA_EXCEEDED,
+    GLOBAL_CAPACITY,
     AUTH_EXPIRED,
     MODEL_NOT_FOUND,
     TIMEOUT,
@@ -63,7 +65,8 @@ sealed interface AiPanditResult {
 
 private class PanditHttpException(
     val code: Int,
-    val errorReason: String? = null
+    val errorReason: String? = null,
+    val quota: com.example.billing.AiQuotaSnapshot? = null
 ) : RuntimeException("AI proxy HTTP $code")
 
 private class PanditTimeoutException : RuntimeException("AI request timed out")
@@ -266,7 +269,13 @@ class AiPanditService(
                     errorCode = "timeout"
                 )
             } catch (e: PanditHttpException) {
+                if (e.quota != null) {
+                    com.example.billing.EntitlementManager.updateAiQuotaFromServer(e.quota)
+                }
                 val mappedReason = when {
+                    e.code == 429 && e.errorReason == "daily_quota_exceeded" -> AiPanditFallbackReason.QUOTA_EXCEEDED
+                    e.code == 429 && e.errorReason == "global_capacity_reached" -> AiPanditFallbackReason.GLOBAL_CAPACITY
+                    e.code == 429 -> AiPanditFallbackReason.RATE_LIMITED
                     e.code == 401 -> AiPanditFallbackReason.AUTH_EXPIRED
                     e.code == 404 || e.errorReason == "model_not_found" -> AiPanditFallbackReason.MODEL_NOT_FOUND
                     e.code == 503 && e.errorReason == "missing_api_key" -> AiPanditFallbackReason.NOT_CONFIGURED
@@ -397,13 +406,24 @@ class AiPanditService(
         try {
             client.newCall(request).execute().use { response ->
                 val rawBody = response.body?.string().orEmpty()
-                if (response.code == 429) throw GeminiRateLimitException()
                 if (!response.isSuccessful) {
                     val headerReason = sanitizeErrorCode(response.header("X-Upstream-Error-Reason"))
                     val bodyReason = extractErrorReason(rawBody)
-                    throw PanditHttpException(response.code, headerReason ?: bodyReason)
+                    val parsedQuota = parseQuotaFromResponseBody(rawBody)
+                    if (response.code == 429 &&
+                        bodyReason != "daily_quota_exceeded" &&
+                        bodyReason != "global_capacity_reached" &&
+                        headerReason != "daily_quota_exceeded" &&
+                        headerReason != "global_capacity_reached"
+                    ) {
+                        throw GeminiRateLimitException()
+                    }
+                    throw PanditHttpException(response.code, headerReason ?: bodyReason, parsedQuota)
                 }
                 val json = JSONObject(rawBody)
+                parseQuotaFromResponseBody(rawBody)?.let { quota ->
+                    com.example.billing.EntitlementManager.updateAiQuotaFromServer(quota)
+                }
                 val model = sanitizeErrorCode(json.optString("model").takeIf { it.isNotBlank() })
                     ?: sanitizeErrorCode(response.header("X-AI-Model"))
                 return RawAiReply(text = json.optString("text", ""), modelUsed = model)
@@ -709,6 +729,16 @@ class AiPanditService(
                 } else {
                     "AI Pandit is not configured right now. Please try again later."
                 }
+                reason == AiPanditFallbackReason.QUOTA_EXCEEDED || errorCode == "daily_quota_exceeded" -> if (isTelugu) {
+                    "ఈ రోజుకు మీ AI పండిట్ ప్రశ్నల పరిమితి పూర్తయింది. రేపు మళ్లీ అడగవచ్చు లేదా రోజుకు 30 ప్రశ్నల కోసం శుభోదయం గోల్డ్ చూడండి."
+                } else {
+                    "You have reached today's AI Pandit question limit. Your limit resets tomorrow, or view Shubhodayam Gold for 30 questions/day."
+                }
+                reason == AiPanditFallbackReason.GLOBAL_CAPACITY || errorCode == "global_capacity_reached" -> if (isTelugu) {
+                    "AI సేవ ప్రస్తుతం గరిష్ట సామర్థ్యంలో ఉంది. మీ ప్రశ్న పరిమితిలో లెక్కించబడలేదు — దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి."
+                } else {
+                    "AI service is temporarily at capacity. Your question was not counted — please try again later."
+                }
                 reason == AiPanditFallbackReason.RATE_LIMITED || httpCode == 429 -> if (isTelugu) {
                     "చాలా ప్రశ్నలు పంపబడ్డాయి. దయచేసి కొద్దిసేపు వేచి ఉండి మళ్లీ ప్రయత్నించండి."
                 } else {
@@ -735,6 +765,14 @@ class AiPanditService(
                     "Couldn't get an AI answer right now. Please check your connection and tap Retry."
                 }
             }
+        }
+
+        internal fun parseQuotaFromResponseBody(rawBody: String): com.example.billing.AiQuotaSnapshot? {
+            if (rawBody.isBlank()) return null
+            val json = runCatching { JSONObject(rawBody) }.getOrNull() ?: return null
+            val quotaJson = json.optJSONObject("quota") ?: return null
+            val fallbackTier = com.example.billing.EntitlementTier.fromBackend(quotaJson.optString("tier"))
+            return com.example.billing.SubscriptionVerificationClient.parseQuotaJson(quotaJson, fallbackTier)
         }
     }
 }

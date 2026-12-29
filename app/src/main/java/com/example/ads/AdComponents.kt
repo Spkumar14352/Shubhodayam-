@@ -39,11 +39,15 @@ fun ShubhodayaAdaptiveBannerAd(
     testTag: String = "admob_adaptive_banner"
 ) {
     val adsState by AdsManager.uiState.collectAsStateWithLifecycle()
-    val bannerUnitId = remember(adsState.canRequestAds, adsState.isAdsConfigured) {
+    val bannerUnitId = remember(
+        adsState.canRequestAds,
+        adsState.isAdsConfigured,
+        adsState.isGoldAdSuppressed
+    ) {
         AdsManager.resolveBannerUnitId()
     }
 
-    if (!adsState.canRequestAds || bannerUnitId == null) {
+    if (!adsState.canRequestAds || adsState.isGoldAdSuppressed || bannerUnitId == null) {
         return
     }
 

@@ -7,6 +7,12 @@ import {
   sha256Hex,
 } from "../_shared/security.ts";
 import {
+  buildNextUtcMidnightIso,
+  DEFAULT_IP_AI_DAILY_ABUSE_LIMIT,
+  type QuotaSummary,
+  resolvePanditDailyLimit,
+} from "../_shared/billing.ts";
+import {
   buildPanditContents,
   buildPanditSystemInstruction,
   callGeminiWithOptionalFallback,
@@ -399,29 +405,143 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Charge daily per-user and global upstream quotas only on a cache miss before calling Gemini.
+  // Plan-based server-verified daily quota for AI Pandit (FREE=3/day, GOLD=30/day).
+  // Failed requests, missing API keys, and global capacity rejections are refunded atomically.
+  let panditQuota: QuotaSummary | null = null;
+  let panditQuotaKey: string | null = null;
+  const isPanditTask = body.task === "pandit";
+
+  if (isPanditTask) {
+    let tier: "FREE" | "GOLD" = "FREE";
+    const entRes = await auth.ctx.db.rpc("get_user_active_entitlement", { p_user_id: auth.ctx.userId });
+    if (!entRes.error && entRes.data && typeof entRes.data === "object") {
+      const ent = entRes.data as Record<string, unknown>;
+      if (ent.tier === "GOLD" && ent.status === "GOLD") {
+        tier = "GOLD";
+      }
+    }
+
+    const dailyLimit = resolvePanditDailyLimit(
+      tier,
+      Deno.env.get("AI_PANDIT_FREE_DAILY_LIMIT"),
+      Deno.env.get("AI_PANDIT_GOLD_DAILY_LIMIT"),
+    );
+    panditQuotaKey = `ai_pandit:user:${auth.ctx.userId}`;
+    const resetAtFallback = buildNextUtcMidnightIso();
+
+    const ipGuardLimit = Math.max(
+      readPositiveIntEnv("AI_PANDIT_IP_DAILY_LIMIT", DEFAULT_IP_AI_DAILY_ABUSE_LIMIT),
+      tier === "GOLD" ? dailyLimit : 0,
+    );
+    const ipQuotaRes = await auth.ctx.db.rpc("consume_daily_quota", {
+      p_quota_key: `ai_pandit:ip:${auth.ctx.clientIp}`,
+      p_max_requests: ipGuardLimit,
+    });
+    if (ipQuotaRes.error || !ipQuotaRes.data) {
+      return jsonResponse(
+        {
+          error: "Daily AI Pandit limit reached for this network. Please try again tomorrow.",
+          reason: "daily_quota_exceeded",
+          quota: { tier, used: dailyLimit, limit: dailyLimit, remaining: 0, resetAt: resetAtFallback },
+        },
+        429,
+        { "Retry-After": "3600", "X-Upstream-Error-Reason": "daily_quota_exceeded" },
+      );
+    }
+
+    const reserveRes = await auth.ctx.db.rpc("try_consume_ai_pandit_quota", {
+      p_quota_key: panditQuotaKey,
+      p_max_requests: dailyLimit,
+    });
+    if (!reserveRes.error && reserveRes.data && typeof reserveRes.data === "object") {
+      const q = reserveRes.data as Record<string, unknown>;
+      panditQuota = {
+        tier,
+        used: Number(q.used ?? 0),
+        limit: Number(q.limit ?? dailyLimit),
+        remaining: Number(q.remaining ?? 0),
+        resetAt: String(q.resetAt ?? resetAtFallback),
+      };
+      if (q.allowed !== true) {
+        return jsonResponse(
+          {
+            error: tier === "GOLD"
+              ? "You have reached today's 30 AI Pandit questions. Your limit resets tomorrow."
+              : "You have used today's 3 free AI Pandit questions. Upgrade to Gold for 30 questions/day.",
+            reason: "daily_quota_exceeded",
+            quota: panditQuota,
+          },
+          429,
+          { "Retry-After": "3600", "X-Upstream-Error-Reason": "daily_quota_exceeded" },
+        );
+      }
+    } else {
+      // Backward-compatible fallback if Phase 6B SQL migration has not yet been applied.
+      const fallbackCheck = await auth.ctx.db.rpc("consume_daily_quota", {
+        p_quota_key: panditQuotaKey,
+        p_max_requests: dailyLimit,
+      });
+      if (fallbackCheck.error || !fallbackCheck.data) {
+        return jsonResponse(
+          {
+            error: tier === "GOLD"
+              ? "You have reached today's 30 AI Pandit questions. Your limit resets tomorrow."
+              : "You have used today's 3 free AI Pandit questions. Upgrade to Gold for 30 questions/day.",
+            reason: "daily_quota_exceeded",
+            quota: { tier, used: dailyLimit, limit: dailyLimit, remaining: 0, resetAt: resetAtFallback },
+          },
+          429,
+          { "Retry-After": "3600", "X-Upstream-Error-Reason": "daily_quota_exceeded" },
+        );
+      }
+      panditQuota = { tier, used: 1, limit: dailyLimit, remaining: Math.max(dailyLimit - 1, 0), resetAt: resetAtFallback };
+    }
+  }
+
+  const refundPanditQuotaIfNeeded = async () => {
+    if (!isPanditTask || !panditQuotaKey) return;
+    await auth.ctx.db.rpc("refund_ai_pandit_quota", { p_quota_key: panditQuotaKey });
+    if (panditQuota) {
+      panditQuota = {
+        ...panditQuota,
+        used: Math.max(panditQuota.used - 1, 0),
+        remaining: Math.min(panditQuota.remaining + 1, panditQuota.limit),
+      };
+    }
+  };
+
+  // Charge global upstream quota (and per-user cap for non-pandit tasks) on cache miss before calling Gemini.
   const upstreamQuotaCheck = await enforceRateAndQuota(
     auth.ctx,
     {
       scope: "ai_upstream",
       perUserPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_USER_PER_MIN", 15),
       perIpPerMinute: readPositiveIntEnv("AI_RATE_LIMIT_IP_PER_MIN", 30),
-      perUserPerDay: readPositiveIntEnv("AI_DAILY_USER_LIMIT", 40),
+      perUserPerDay: isPanditTask ? undefined : readPositiveIntEnv("AI_DAILY_USER_LIMIT", 40),
       globalPerDay: readPositiveIntEnv("AI_DAILY_GLOBAL_LIMIT", 2000),
     },
     { checkRateLimits: false, checkGlobalUpstreamQuota: true },
   );
 
   if (!upstreamQuotaCheck.allowed) {
+    await refundPanditQuotaIfNeeded();
     return jsonResponse(
-      { error: "Daily AI quota reached. Please try again later.", reason: "quota_exceeded" },
+      {
+        error: "AI service is temporarily at daily capacity. Please try again later.",
+        reason: isPanditTask ? "global_capacity_reached" : "quota_exceeded",
+        ...(panditQuota ? { quota: panditQuota } : {}),
+      },
       429,
-      { "Retry-After": "3600", "X-Upstream-Error-Reason": "quota_exceeded" },
+      {
+        "Retry-After": "3600",
+        "X-Upstream-Error-Reason": isPanditTask ? "global_capacity_reached" : "quota_exceeded",
+      },
     );
   }
 
   const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
   if (!apiKey) {
+    await refundPanditQuotaIfNeeded();
     logSanitized("ai_proxy_missing_key", { task: body.task ?? "unknown" });
     return jsonResponse(
       { error: "AI service is not configured on backend", reason: "missing_api_key" },
@@ -444,7 +564,8 @@ Deno.serve(async (req) => {
     timeoutMs,
   });
 
-  if (!result.ok) {
+  if (!result.ok || !result.text || result.text.trim().length === 0) {
+    await refundPanditQuotaIfNeeded();
     logSanitized("ai_proxy_upstream_failed", {
       task: body.task ?? "unknown",
       model: result.modelUsed,
@@ -456,9 +577,17 @@ Deno.serve(async (req) => {
     const reason = result.errorReason ?? "upstream_error";
     if (result.httpStatus === 429) {
       return jsonResponse(
-        { error: "AI upstream quota temporarily exceeded", reason },
+        {
+          error: "AI service is temporarily at capacity. Your question was not counted.",
+          reason: isPanditTask ? "global_capacity_reached" : reason,
+          ...(panditQuota ? { quota: panditQuota } : {}),
+        },
         429,
-        { "Retry-After": "60", "X-Upstream-Error-Reason": reason, "X-AI-Model": result.modelUsed },
+        {
+          "Retry-After": "60",
+          "X-Upstream-Error-Reason": isPanditTask ? "global_capacity_reached" : reason,
+          "X-AI-Model": result.modelUsed,
+        },
       );
     }
     if (result.httpStatus === 404) {
@@ -470,7 +599,7 @@ Deno.serve(async (req) => {
     }
     const status = result.httpStatus === 504 ? 504 : 502;
     return jsonResponse(
-      { error: "AI service temporarily unavailable", reason },
+      { error: "AI service temporarily unavailable. Your question was not counted.", reason },
       status,
       { "X-Upstream-Error-Reason": reason, "X-AI-Model": result.modelUsed },
     );
@@ -489,7 +618,12 @@ Deno.serve(async (req) => {
   }
 
   return jsonResponse(
-    { text: result.text, model: result.modelUsed, finishReason: result.finishReason },
+    {
+      text: result.text,
+      model: result.modelUsed,
+      finishReason: result.finishReason,
+      ...(panditQuota ? { quota: panditQuota } : {}),
+    },
     200,
     {
       "X-Cache": "MISS",

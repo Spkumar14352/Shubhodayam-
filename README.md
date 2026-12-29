@@ -2,6 +2,8 @@
 
 Native Android (Kotlin, Jetpack Compose, Material 3) Telugu spiritual, Panchangam, festival, and daily lifestyle companion (`com.spk.shubhodaya`).
 
+> **Phase 6B Release Candidate Status:** Google Play Billing (`billing-ktx:7.1.1`) for `shubhodayam_gold` (`monthly`/`yearly`), centralized Free/Gold entitlements, Supabase server-side verification/RTDN functions, plan-based AI Pandit daily quotas (`3/day` Free, `30/day` Gold), Gold AdMob suppression, and contextual UI gating are implemented and verified locally (`381` Android tests, `50` Node tests, `0` lint errors). See [`docs/phase6b/PHASE_6B_RELEASE_REPORT.md`](docs/phase6b/PHASE_6B_RELEASE_REPORT.md) for required external deployment, Play Console setup, signing, and physical device UAT steps.
+
 ## Key Features
 
 - **Daily Panchangam & Muhurthams:** Tithi, Nakshatram, Yogam, Karanam, sunrise/sunset, Rahu Kalam, Yamagandam, Gulika Kalam, and location-aware calculations across Indian and international cities.

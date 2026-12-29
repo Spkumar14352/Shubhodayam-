@@ -19,6 +19,8 @@ object BackendConfigValidator {
     const val PATH_CRICKET_PROXY = "/functions/v1/cricket-proxy"
     const val PATH_LIVE_STATUS = "/functions/v1/live-status"
     const val PATH_DELETE_ACCOUNT = "/functions/v1/delete-account"
+    const val PATH_BILLING_VERIFY = "/functions/v1/billing-verify"
+    const val PATH_BILLING_STATUS = "/functions/v1/billing-status"
 
     const val OFFICIAL_PRIVACY_POLICY_URL = "https://shubhodayam.prodxstore.com/privacy-policy"
     const val OFFICIAL_TERMS_URL = "https://shubhodayam.prodxstore.com/terms"

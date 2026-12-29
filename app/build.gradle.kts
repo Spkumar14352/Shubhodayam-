@@ -213,6 +213,12 @@ android {
     val resolvedDeleteAccountUrl = resolveApprovedFunctionUrl(
       envOrProperty("DELETE_ACCOUNT_URL"), approvedSupabaseOrigin, "/functions/v1/delete-account"
     )
+    val resolvedBillingVerifyUrl = resolveApprovedFunctionUrl(
+      envOrProperty("BILLING_VERIFY_URL"), approvedSupabaseOrigin, "/functions/v1/billing-verify"
+    )
+    val resolvedBillingStatusUrl = resolveApprovedFunctionUrl(
+      envOrProperty("BILLING_STATUS_URL"), approvedSupabaseOrigin, "/functions/v1/billing-status"
+    )
     if (requireConnectedBackend) {
       check(approvedSupabaseOrigin.isNotEmpty()) {
         "REQUIRE_CONNECTED_BACKEND=true requires SUPABASE_URL to be https://$approvedSupabaseHost with no credentials, port, or path."
@@ -246,6 +252,8 @@ android {
     buildConfigField("String", "AI_PROXY_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedAiProxyUrl, "/functions/v1/ai-proxy")) resolvedAiProxyUrl else ""))
     buildConfigField("String", "CRICKET_PROXY_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedCricketProxyUrl, "/functions/v1/cricket-proxy")) resolvedCricketProxyUrl else ""))
     buildConfigField("String", "DELETE_ACCOUNT_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedDeleteAccountUrl, "/functions/v1/delete-account")) resolvedDeleteAccountUrl else ""))
+    buildConfigField("String", "BILLING_VERIFY_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedBillingVerifyUrl, "/functions/v1/billing-verify")) resolvedBillingVerifyUrl else ""))
+    buildConfigField("String", "BILLING_STATUS_URL", quoteBuildConfig(if (isValidApprovedFunctionUrl(resolvedBillingStatusUrl, "/functions/v1/billing-status")) resolvedBillingStatusUrl else ""))
     buildConfigField("String", "PRIVACY_POLICY_URL", quoteBuildConfig(safePrivacyUrl))
     buildConfigField("String", "TERMS_URL", quoteBuildConfig(safeTermsUrl))
     buildConfigField("String", "SUPPORT_URL", quoteBuildConfig(safeSupportUrl))
@@ -346,6 +354,8 @@ secrets {
       "AI_PROXY_URL",
       "CRICKET_PROXY_URL",
       "DELETE_ACCOUNT_URL",
+      "BILLING_VERIFY_URL",
+      "BILLING_STATUS_URL",
       "REQUIRE_CONNECTED_BACKEND",
       "ADMOB_APP_ID",
       "ADMOB_BANNER_UNIT_ID",
@@ -448,6 +458,7 @@ dependencies {
   implementation(libs.android.youtube.player)
   implementation(libs.play.services.ads)
   implementation(libs.user.messaging.platform)
+  implementation(libs.billing.ktx)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   implementation(libs.astronomy)

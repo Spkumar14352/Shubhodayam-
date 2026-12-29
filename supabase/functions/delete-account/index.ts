@@ -166,8 +166,10 @@ Deno.serve(async (req) => {
       retryable: false,
       stage: "completed",
       deletedCounts,
+      subscriptionNote:
+        "If you have an active Shubhodayam Gold subscription, deleting your app account does not cancel recurring Google Play billing. Cancel anytime in Google Play Store > Payments & subscriptions > Subscriptions.",
       retentionNote:
-        "Anonymized aggregate deletion audit counts and shared non-personal caches (cricket, live-status, anonymized AI cache) are retained without user identifiers.",
+        "Anonymized aggregate deletion audit counts, non-PII hashed subscription transaction tombstones for replay prevention/accounting, and shared non-personal caches (cricket, live-status, anonymized AI cache) are retained without user identifiers.",
     },
     200,
   );

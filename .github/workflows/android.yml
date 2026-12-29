@@ -78,6 +78,8 @@ jobs:
           AI_PROXY_URL: ${{ secrets.AI_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy' }}
           CRICKET_PROXY_URL: ${{ secrets.CRICKET_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy' }}
           DELETE_ACCOUNT_URL: ${{ secrets.DELETE_ACCOUNT_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account' }}
+          BILLING_VERIFY_URL: ${{ secrets.BILLING_VERIFY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-verify' }}
+          BILLING_STATUS_URL: ${{ secrets.BILLING_STATUS_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-status' }}
           PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL || 'https://shubhodayam.prodxstore.com/privacy-policy' }}
           TERMS_URL: ${{ secrets.TERMS_URL || 'https://shubhodayam.prodxstore.com/terms' }}
           SUPPORT_URL: ${{ secrets.SUPPORT_URL || 'https://shubhodayam.prodxstore.com/support' }}
@@ -153,6 +155,7 @@ jobs:
           node --test supabase/tests/live_status_discovery.test.mjs
           node --test supabase/tests/ai_proxy_pandit.test.mjs
           node --test supabase/tests/ai_proxy_personalized.test.mjs
+          node --test supabase/tests/billing_and_quota.test.mjs
 
       - name: Inspect Runtime Dependency Graph Summary
         run: ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon > app/build/reports/debug-dependencies.txt
@@ -220,6 +223,8 @@ jobs:
           AI_PROXY_URL: ${{ secrets.AI_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/ai-proxy' }}
           CRICKET_PROXY_URL: ${{ secrets.CRICKET_PROXY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/cricket-proxy' }}
           DELETE_ACCOUNT_URL: ${{ secrets.DELETE_ACCOUNT_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/delete-account' }}
+          BILLING_VERIFY_URL: ${{ secrets.BILLING_VERIFY_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-verify' }}
+          BILLING_STATUS_URL: ${{ secrets.BILLING_STATUS_URL || 'https://vdumcpaxmdgjzmfxeplu.supabase.co/functions/v1/billing-status' }}
           REQUIRE_CONNECTED_BACKEND: "true"
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_UNIT_ID: ${{ secrets.ADMOB_BANNER_UNIT_ID }}

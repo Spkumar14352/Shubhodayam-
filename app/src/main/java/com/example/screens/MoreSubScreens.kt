@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -960,6 +961,7 @@ fun AiPanditSubScreen(
     onGrantConsent: (com.example.services.PanditMode) -> Unit = {},
     onRevokeConsent: () -> Unit = {},
     onManageProfiles: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     AiPanditChatContent(
@@ -988,6 +990,7 @@ fun AiPanditSubScreen(
         onGrantConsent = onGrantConsent,
         onRevokeConsent = onRevokeConsent,
         onManageProfiles = onManageProfiles,
+        onOpenPremium = onOpenPremium,
     )
 }
 
@@ -2621,7 +2624,7 @@ private fun SettingsLinkRow(
 }
 
 // =========================================================================
-// 7. Premium Sub-Screen (Ref Image 4 #20 — NO unapproved pricing/checkout)
+// 7. Shubhodayam Gold Subscription Screen (Google Play Billing v7.1.1)
 // =========================================================================
 @Composable
 fun PremiumSubScreen(
@@ -2631,16 +2634,53 @@ fun PremiumSubScreen(
     BackHandler { onBack() }
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
-    var showComingSoonDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
 
-    val features = remember {
-        listOf(
-            Pair("ప్రకటనలు లేకుండా (Ad-Free)", "వీడియో ప్లేయర్ మరియు యాప్‌లో ప్రకటన రహిత ఆధ్యాత్మిక ప్రశాంతత"),
-            Pair("జాతక & గుణమేళనం (Kundali & Matching)", "సంపూర్ణ జాతక చక్రం మరియు వివాహ గుణమేళనం నివేదికలు"),
-            Pair("ప్రత్యేక ముహూర్తాలు (Personalized Muhurtham)", "గృహప్రవేశం, వివాహం మరియు ఉపనయన ముహూర్తాల ప్రత్యేకాన్వేషణ"),
-            Pair("ఆఫ్‌లైన్ పంచాంగం (Offline Panchangam)", "నెట్ లేకపోయినా పనిచేసే వార్షిక పంచాంగ డౌన్‌లోడ్")
+    val entitlement by com.example.billing.EntitlementManager.entitlement.collectAsStateWithLifecycle()
+    val offers by com.example.billing.EntitlementManager.offers.collectAsStateWithLifecycle()
+    val availability by com.example.billing.EntitlementManager.availability.collectAsStateWithLifecycle()
+    val actionState by com.example.billing.EntitlementManager.actionState.collectAsStateWithLifecycle()
+
+    val billingManager = remember(context) {
+        com.example.billing.PlayBillingManager(context)
+    }
+
+    DisposableEffect(billingManager) {
+        billingManager.startConnection()
+        onDispose { billingManager.endConnection() }
+    }
+
+    val isGoldActive = com.example.billing.FeatureAccessPolicy.isGoldUnlocked(entitlement)
+    var selectedBasePlan by remember { mutableStateOf(com.example.billing.BillingConstants.BASE_PLAN_YEARLY) }
+
+    val goldBenefits = remember(isTelugu) {
+        if (isTelugu) listOf(
+            "సంపూర్ణ D1, D9 & భావ విశ్లేషణ" to "వివరణాత్మక జాతక చక్రాలు, భావాలు మరియు వింశోత్తరి దశ వివరాలు",
+            "వివరణాత్మక వివాహ పొంతన నివేదికలు" to "అష్టకూట మరియు దశ పొంతన పూర్తి విభజన",
+            "10 జన్మ ప్రొఫైళ్లు & రోజుకు 30 AI ప్రశ్నలు" to "ఉచితంగా 1 ప్రొఫైల్ & 3 ప్రశ్నలు; గోల్డ్‌తో కుటుంబ ప్రొఫైళ్లు",
+            "యాప్ ప్రకటన రహిత అనుభవం" to "యాప్‌లోని బ్యానర్ & ఇంటర్‌స్టీషియల్ ప్రకటనలు తొలగించబడతాయి (YouTube/రేడియో ప్రకటనలు వేరు)",
+            "ప్రత్యేక పండుగ శుభాకాంక్షలు & యాత్ర ప్రణాళిక" to "ప్రీమియం టెంప్లేట్‌లు మరియు అదనపు ప్రయాణ మార్గదర్శనం"
+        ) else listOf(
+            "Detailed D1, D9 & Bhava Analysis" to "Full divisional charts, house systems, Graha details & Vimshottari Dasha",
+            "Detailed Compatibility Reports" to "Full Ashtakoota & regional Porutham breakdowns",
+            "Up to 10 Profiles & 30 AI Pandit Questions/Day" to "Free includes 1 profile & 3 questions/day (existing profiles preserved on expiry)",
+            "Ad-Free App Experience" to "Suppresses app banner, native & interstitial ads (third-party media ads excluded)",
+            "Premium Greeting Templates & Yatra Tools" to "Access implemented advanced templates and enhanced offline Panchangam"
         )
     }
+
+    val freeIncluded = remember(isTelugu) {
+        if (isTelugu) "పూర్తి రోజువారీ పంచాంగం, పండుగల క్యాలెండర్, ప్రాథమిక జాతక సారాంశం, 1 ప్రొఫైల్, రోజుకు 3 AI ప్రశ్నలు, రోజువారీ రాశిఫలాలు, దేవాలయాల సమాచారం, లైవ్ టీవీ, రేడియో, వార్తలు, క్రికెట్ మరియు కాలిక్యులేటర్లు."
+        else "Complete daily Panchangam, Telugu festival calendar, basic Kundali summary, 1 birth profile, 3 AI Pandit questions/day, daily horoscope, temples, Live TV & Radio, News, Cricket, basic greetings & calculators."
+    }
+
+    val selectedOffer = offers.firstOrNull { it.basePlanId == selectedBasePlan } ?: offers.firstOrNull()
+    val canLaunchRealPurchase = !isGoldActive &&
+        availability == com.example.billing.BillingAvailabilityState.READY &&
+        selectedOffer != null &&
+        activity != null &&
+        actionState !is com.example.billing.BillingActionState.InProgress
 
     Column(
         modifier = Modifier
@@ -2649,16 +2689,16 @@ fun PremiumSubScreen(
             .testTag("premium_subscreen")
     ) {
         SubScreenHeader(
-            title = if (isTelugu) "ప్రీమియం / Premium" else "Premium / ప్రీమియం",
+            title = if (isTelugu) "శుభోదయం గోల్డ్" else "Shubhodayam Gold",
             leadingIcon = Icons.Default.WorkspacePremium,
             onBack = onBack
         )
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Temple Teal & Gold Hero Card
+            // Teal & Gold Hero Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -2669,24 +2709,18 @@ fun PremiumSubScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(178.dp)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(TempleTealDark, TempleTeal)
-                                )
-                            )
+                            .height(164.dp)
+                            .background(Brush.linearGradient(colors = listOf(TempleTealDark, TempleTeal)))
                     ) {
                         TempleSunriseHeroArt(
                             isDark = true,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = 24.dp)
+                            modifier = Modifier.fillMaxSize().padding(top = 20.dp)
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Color(0x66061918))
-                                .padding(20.dp),
+                                .padding(18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -2694,26 +2728,19 @@ fun PremiumSubScreen(
                                 imageVector = Icons.Default.WorkspacePremium,
                                 contentDescription = null,
                                 tint = Color(0xFFF6CE6B),
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "శుభోదయం ప్రీమియం",
+                                text = if (isTelugu) "శుభోదయం గోల్డ్" else "Shubhodayam Gold",
                                 color = Color(0xFFFFE599),
-                                fontSize = 21.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Shubhodaya Gold",
-                                fontFamily = RobotoFontFamily,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = Translations.tr("premium_subtitle", language),
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -2722,16 +2749,92 @@ fun PremiumSubScreen(
                 }
             }
 
+            if (entitlement.status != com.example.billing.SubscriptionAccessStatus.FREE) {
+                item {
+                    com.example.ui.components.SubscriptionStatusBanner(
+                        language = language,
+                        status = entitlement.status
+                    )
+                }
+            }
+
+            when (val act = actionState) {
+                is com.example.billing.BillingActionState.Error -> item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("billing_error_banner")
+                    ) {
+                        Text(
+                            text = if (isTelugu) act.messageTe else act.messageEn,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 12.5.sp,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                is com.example.billing.BillingActionState.Restored -> item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("billing_restore_banner")
+                    ) {
+                        Text(
+                            text = if (act.restoredCount > 0) {
+                                if (isTelugu) "మీ గోల్డ్ సబ్‌స్క్రిప్షన్ పునరుద్ధరించబడింది." else "Your Gold subscription has been restored."
+                            } else {
+                                if (isTelugu) "ఈ ఖాతాలో సక్రియ Google Play సబ్‌స్క్రిప్షన్ కనుగొనబడలేదు." else "No active Google Play subscription was found for this account."
+                            },
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            fontSize = 12.5.sp,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                com.example.billing.BillingActionState.Pending -> item {
+                    com.example.ui.components.SubscriptionStatusBanner(
+                        language = language,
+                        status = com.example.billing.SubscriptionAccessStatus.PENDING
+                    )
+                }
+                else -> Unit
+            }
+
+            // Free Included Summary
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = if (isTelugu) "ఎల్లప్పుడూ ఉచితం (Free Plan)" else "Always Free",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = freeIncluded,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             item {
                 Text(
-                    text = "ప్రీమియం ప్రయోజనాలు / Premium Benefits",
+                    text = if (isTelugu) "గోల్డ్ ప్రయోజనాలు" else "Gold Benefits",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
 
-            items(features) { (title, desc) ->
+            items(goldBenefits) { (title, desc) ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -2739,95 +2842,248 @@ fun PremiumSubScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(13.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             tint = muhurtham.auspiciousGreen,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(
-                                text = title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = desc,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 17.sp
-                            )
+                            Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 16.sp)
                         }
                     }
                 }
             }
 
+            // Real Google Play ProductDetails Offers OR honest unavailable message (NO fake checkout)
             item {
-                Button(
-                    onClick = { showComingSoonDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = muhurtham.goldAccent,
-                        contentColor = Color(0xFF1F1400)
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WorkspacePremium,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isTelugu) "త్వరలో వస్తోంది • వివరాలు చూడండి" else "Coming Soon • Learn More",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
+                if (offers.isNotEmpty() && !isGoldActive) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        offers.forEach { offer ->
+                            val isSelected = offer.basePlanId == (selectedOffer?.basePlanId)
+                            val isYearly = offer.basePlanId == com.example.billing.BillingConstants.BASE_PLAN_YEARLY
+                            Card(
+                                onClick = { selectedBasePlan = offer.basePlanId },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 84.dp)
+                                    .testTag("plan_card_${offer.basePlanId}"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) {
+                                        muhurtham.goldAccent.copy(alpha = 0.16f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    }
+                                ),
+                                border = BorderStroke(
+                                    if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) muhurtham.goldAccent else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (isYearly) {
+                                            if (isTelugu) "వార్షిక ప్లాన్" else "Yearly"
+                                        } else {
+                                            if (isTelugu) "మాసిక ప్లాన్" else "Monthly"
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = offer.formattedPrice,
+                                        fontFamily = RobotoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (isYearly) {
+                                            if (isTelugu) "ప్రతి సంవత్సరం" else "per year"
+                                        } else {
+                                            if (isTelugu) "ప్రతి నెల" else "per month"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (!isGoldActive) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("billing_unavailable_notice")
+                    ) {
+                        Text(
+                            text = when (availability) {
+                                com.example.billing.BillingAvailabilityState.CONNECTING ->
+                                    if (isTelugu) "Google Play ప్లాన్‌లను లోడ్ చేస్తోంది..." else "Loading plans from Google Play..."
+                                com.example.billing.BillingAvailabilityState.UNAVAILABLE_BACKEND ->
+                                    if (isTelugu) "సబ్‌స్క్రిప్షన్ ధృవీకరణ సేవ ప్రస్తుతం అందుబాటులో లేదు. Google Play ప్లాన్‌లు లైవ్ అయిన వెంటనే ఇక్కడ కొనుగోలు చేయవచ్చు. అన్ని ఉచిత ఫీచర్లు పనిచేస్తాయి."
+                                    else "Google Play subscription verification is not active in this build yet. Real purchasing unlocks once Play products and backend verification are deployed. All Free features remain available."
+                                else ->
+                                    if (isTelugu) "Google Play ప్లాన్‌లు ప్రస్తుతం అందుబాటులో లేవు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి."
+                                    else "Google Play plans are not available right now. Please try again later."
+                            },
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
                 }
             }
-        }
-    }
 
-    if (showComingSoonDialog) {
-        AlertDialog(
-            onDismissRequest = { showComingSoonDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = if (isTelugu) "శుభోదయం గోల్డ్" else "Shubhodaya Gold",
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            },
-            text = {
+            // Primary Action: Subscribe (real Play Billing ONLY) or Manage Subscription
+            item {
+                if (isGoldActive) {
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(com.example.billing.BillingConstants.MANAGE_SUBSCRIPTIONS_URL)
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("manage_subscription_btn"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = if (isTelugu) "Google Playలో సబ్‌స్క్రిప్షన్ నిర్వహించండి" else "Manage Subscription in Google Play",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            val targetOffer = selectedOffer
+                            val host = activity
+                            if (targetOffer != null && host != null) {
+                                billingManager.launchPurchase(host, targetOffer)
+                            }
+                        },
+                        enabled = canLaunchRealPurchase,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("subscribe_gold_btn"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = muhurtham.goldAccent,
+                            contentColor = Color(0xFF1F1400)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        if (actionState is com.example.billing.BillingActionState.InProgress) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF1F1400)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Default.WorkspacePremium, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = if (canLaunchRealPurchase && selectedOffer != null) {
+                                if (isTelugu) "Google Playతో కొనసాగండి • ${selectedOffer.formattedPrice}"
+                                else "Continue with Google Play • ${selectedOffer.formattedPrice}"
+                            } else {
+                                if (isTelugu) "Google Play ప్లాన్ అందుబాటులో లేదు" else "Google Play Checkout Unavailable"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+
+            // Restore + Auto-Renewal Disclosure
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { billingManager.restorePurchases() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("restore_purchases_btn"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = if (isTelugu) "కొనుగోళ్లను పునరుద్ధరించు" else "Restore Purchases",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(com.example.billing.BillingConstants.PLAY_STORE_SUBSCRIPTIONS_ROOT)
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("play_subscriptions_link_btn"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = if (isTelugu) "ప్లాన్ నిర్వహణ" else "Manage Billing",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            item {
                 Text(
                     text = if (isTelugu) {
-                        "ప్రస్తుతం శుభోదయం యాప్‌లోని అన్ని పంచాంగం, రేడియో, లైవ్ టీవీ మరియు కాలిక్యులేటర్ సేవలు పూర్తిగా ఉచితంగా అందుబాటులో ఉన్నాయి. ప్రీమియం ప్లాన్‌లు త్వరలో అధికారికంగా ప్రారంభించబడతాయి."
+                        "చెల్లింపు మీ Google Play ఖాతా ద్వారా జరుగుతుంది. పునరుద్ధరణ తేదీకి కనీసం 24 గంటల ముందు Google Play Storeలో రద్దు చేయకపోతే సబ్‌స్క్రిప్షన్ ఆటోమేటిక్‌గా పునరుద్ధరించబడుతుంది. యాప్ ఖాతా తొలగింపు సబ్‌స్క్రిప్షన్‌ను రద్దు చేయదు."
                     } else {
-                        "All Panchangam, Live Radio, Live TV, News, and Calculator features in Shubhodaya are currently free to enjoy. Official Shubhodaya Gold plans will launch soon."
+                        "Subscriptions are billed securely through Google Play and auto-renew unless canceled in Google Play Store > Payments & subscriptions > Subscriptions. Deleting your app account does not cancel recurring Google Play billing. App ad-free excludes third-party media player ads."
                     },
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 20.dp)
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { showComingSoonDialog = false }) {
-                    Text(
-                        text = Translations.tr("close", language),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
-        )
+        }
     }
 }

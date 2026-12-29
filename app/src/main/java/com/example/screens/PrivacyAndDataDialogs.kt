@@ -436,14 +436,15 @@ fun DeleteAccountAndDataDialog(
                         isErrorStatus = false
                         when (val result = repo.deleteAccountAndServerData(confirmed = true)) {
                             is AccountDeletionResult.Success -> {
+                                com.example.billing.EntitlementManager.resetForAccountDeletion()
                                 val cleanup = if (alsoClearLocal) AccountDeletionRepository.clearAllLocalData(context) else null
                                 val msg = when {
                                     cleanup != null && !cleanup.isComplete -> {
                                         if (isTelugu) "ఖాతా తొలగించబడింది, కానీ స్థానిక డేటా తొలగింపు పూర్తి కాలేదు. 'స్థానిక డేటా మాత్రమే తొలగించండి'తో మళ్లీ ప్రయత్నించండి."
                                         else "Server account deleted, but local device cleanup was incomplete. Please retry Clear Local Data Only."
                                     }
-                                    isTelugu -> "ఖాతా మరియు డేటా తొలగించబడ్డాయి."
-                                    else -> "Account and associated data deleted."
+                                    isTelugu -> "ఖాతా తొలగించబడింది. మీకు సక్రియ గోల్డ్ ప్లాన్ ఉంటే Google Play Storeలో రద్దు చేయండి."
+                                    else -> "Account deleted. If subscribed to Gold, remember to cancel in Google Play Store."
                                 }
                                 onDataClearedMessage(msg)
                                 if (cleanup == null || cleanup.isComplete) {

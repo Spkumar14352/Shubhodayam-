@@ -1,6 +1,8 @@
 package com.example.screens
 
 import android.content.Intent
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -106,7 +108,11 @@ internal fun AiPanditChatContent(
     onGrantConsent: (com.example.services.PanditMode) -> Unit = {},
     onRevokeConsent: () -> Unit = {},
     onManageProfiles: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
 ) {
+    val entitlement by com.example.billing.EntitlementManager.entitlement.collectAsStateWithLifecycle()
+    val quota = entitlement.aiQuota
+    val isGoldUser = com.example.billing.FeatureAccessPolicy.isGoldUnlocked(entitlement)
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
     val context = LocalContext.current
@@ -187,6 +193,46 @@ internal fun AiPanditChatContent(
                 }
             },
         )
+
+        // Subtle daily question quota strip (FREE=3/day, GOLD=30/day)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp)
+                .testTag("ai_pandit_quota_strip"),
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isTelugu) {
+                        "ఈ రోజు ప్రశ్నలు: ${quota.remaining}/${quota.limit} మిగిలాయి"
+                    } else {
+                        "Today's questions: ${quota.remaining}/${quota.limit} remaining"
+                    },
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!isGoldUser) {
+                    Text(
+                        text = if (isTelugu) "గోల్డ్: 30/రోజు" else "Gold: 30/day",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable { onOpenPremium() }
+                            .padding(horizontal = 4.dp)
+                            .testTag("ai_pandit_quota_upgrade_btn")
+                    )
+                }
+            }
+        }
 
         // Personalized profile indicator & horoscope summary card
         if (panditMode != com.example.services.PanditMode.GENERAL) {

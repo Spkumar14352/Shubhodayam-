@@ -33,6 +33,7 @@ data class AdsUiState(
     val privacyOptionsRequired: Boolean = false,
     val isMobileAdsInitialized: Boolean = false,
     val isDebugAds: Boolean = false,
+    val isGoldAdSuppressed: Boolean = false,
     val lastStatusNote: String? = null
 )
 
@@ -187,18 +188,37 @@ object AdsManager {
         }
     }
 
+    /**
+     * Suppresses app-controlled AdMob banner, native, and interstitial ads strictly for
+     * server-verified Gold subscribers. Immediately clears any cached interstitial.
+     * Third-party media ads (e.g., YouTube/radio streams) are unaffected.
+     */
+    fun setGoldAdSuppression(suppressed: Boolean) {
+        if (suppressed) {
+            interstitialAd = null
+            isInterstitialLoading = false
+        }
+        val current = _uiState.value
+        if (current.isGoldAdSuppressed != suppressed) {
+            _uiState.value = current.copy(isGoldAdSuppressed = suppressed)
+        }
+    }
+
+    private fun canServeAppAds(): Boolean =
+        _uiState.value.canRequestAds && !_uiState.value.isGoldAdSuppressed
+
     fun resolveBannerUnitId(): String? =
-        if (_uiState.value.canRequestAds) config.bannerUnitId else null
+        if (canServeAppAds()) config.bannerUnitId else null
 
     fun resolveNativeUnitId(): String? =
-        if (_uiState.value.canRequestAds) config.nativeUnitId else null
+        if (canServeAppAds()) config.nativeUnitId else null
 
     fun resolveInterstitialUnitId(): String? =
-        if (_uiState.value.canRequestAds) config.interstitialUnitId else null
+        if (canServeAppAds()) config.interstitialUnitId else null
 
     fun preloadInterstitialIfPermitted(context: Context) {
         val unitId = resolveInterstitialUnitId() ?: return
-        if (!_uiState.value.canRequestAds || !sdkInitialized.get()) return
+        if (!canServeAppAds() || !sdkInitialized.get()) return
         if (interstitialAd != null || isInterstitialLoading) return
 
         isInterstitialLoading = true
@@ -230,9 +250,10 @@ object AdsManager {
         isRadioPlaying: Boolean,
         actionsSinceLast: Int,
         nowMs: Long,
-        lastShownMs: Long
+        lastShownMs: Long,
+        isGoldAdSuppressed: Boolean = false
     ): Boolean {
-        if (!canRequestAds || !hasAdReady || isRadioPlaying) return false
+        if (!canRequestAds || isGoldAdSuppressed || !hasAdReady || isRadioPlaying) return false
         if (actionsSinceLast < INTERSTITIAL_MIN_ACTIONS) return false
         if (lastShownMs > 0L && (nowMs - lastShownMs) < INTERSTITIAL_MIN_INTERVAL_MS) return false
         return true
@@ -240,7 +261,7 @@ object AdsManager {
 
     /**
      * Optionally presents an interstitial ad on non-critical transitions if consented,
-     * frequency limits are met, and live radio playback will not be interrupted.
+     * frequency limits are met, user is not Gold ad-free, and live radio playback will not be interrupted.
      */
     fun recordActionAndMaybeShowInterstitial(
         activity: Activity,
@@ -249,16 +270,18 @@ object AdsManager {
     ): Boolean {
         actionsSinceLastInterstitial += 1
         val ad = interstitialAd
+        val state = _uiState.value
         if (!shouldShowInterstitial(
-                canRequestAds = _uiState.value.canRequestAds,
+                canRequestAds = state.canRequestAds,
                 hasAdReady = ad != null,
                 isRadioPlaying = isRadioPlaying,
                 actionsSinceLast = actionsSinceLastInterstitial,
                 nowMs = nowMs,
-                lastShownMs = lastInterstitialShownAtMs
+                lastShownMs = lastInterstitialShownAtMs,
+                isGoldAdSuppressed = state.isGoldAdSuppressed
             )
         ) {
-            if (_uiState.value.canRequestAds && ad == null) {
+            if (canServeAppAds() && ad == null) {
                 preloadInterstitialIfPermitted(activity)
             }
             return false
@@ -294,7 +317,7 @@ object AdsManager {
         onFailed: (Int) -> Unit = {}
     ) {
         val unitId = resolveNativeUnitId()
-        if (unitId == null || !_uiState.value.canRequestAds) {
+        if (unitId == null || !canServeAppAds()) {
             onFailed(-1)
             return
         }

@@ -514,7 +514,8 @@ fun MoreScreen(
             onResetLockedStorage = onResetLockedBirthProfileStorage,
             onViewKundali = onViewKundaliForProfile,
             onDismissErrorBanner = onDismissBirthProfileError,
-            onShowMessage = onShowMessage
+            onShowMessage = onShowMessage,
+            onOpenPremium = { onNavigate(MoreDestination.PREMIUM) },
         )
         MoreDestination.JANMA_KUNDALI -> com.example.screens.kundali.JanmaKundaliScreen(
             language = language,
@@ -533,6 +534,7 @@ fun MoreScreen(
             onSelectTransitDate = onSelectTransitDate,
             onSearchTransitEvents = onSearchTransitEvents,
             onCancelTransitEventSearch = onCancelTransitEventSearch,
+            onOpenPremium = { onNavigate(MoreDestination.PREMIUM) },
         )
         MoreDestination.MARRIAGE_COMPATIBILITY -> com.example.screens.compatibility.CompatibilityScreen(
             language = language,
@@ -553,6 +555,7 @@ fun MoreScreen(
             onClear = onClearCompatibility,
             onManageProfiles = { onNavigate(MoreDestination.BIRTH_PROFILES) },
             onBack = onBack,
+            onOpenPremium = { onNavigate(MoreDestination.PREMIUM) },
         )
         MoreDestination.AI_PANDIT -> AiPanditSubScreen(
             language = language,
@@ -580,6 +583,7 @@ fun MoreScreen(
             onGrantConsent = onGrantPanditConsent,
             onRevokeConsent = onRevokePanditConsent,
             onManageProfiles = { onNavigate(MoreDestination.BIRTH_PROFILES) },
+            onOpenPremium = { onNavigate(MoreDestination.PREMIUM) },
         )
         MoreDestination.FESTIVALS -> FestivalsSubScreen(
             language = language,

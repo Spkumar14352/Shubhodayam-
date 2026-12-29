@@ -1,6 +1,7 @@
 package com.example.screens.birthprofiles
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,11 +97,15 @@ fun BirthProfilesScreen(
     onViewKundali: (String) -> Unit = {},
     onDismissErrorBanner: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenPremium: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
     val isTe = language == Language.TELUGU
     val validator = remember { BirthChartReadinessValidator() }
+    val entitlement by com.example.billing.EntitlementManager.entitlement.collectAsStateWithLifecycle()
+    val maxProfiles = com.example.billing.FeatureAccessPolicy.maxBirthProfiles(entitlement)
+    var showUpgradeDialog by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
@@ -130,15 +135,23 @@ fun BirthProfilesScreen(
             if (!state.hasLockedEncryptedData) {
                 ExtendedFloatingActionButton(
                     onClick = {
-                        editingProfile = null
-                        showEditor = true
+                        if (com.example.billing.FeatureAccessPolicy.canCreateBirthProfile(state.profiles.size, entitlement)) {
+                            editingProfile = null
+                            showEditor = true
+                        } else {
+                            showUpgradeDialog = true
+                        }
                     },
                     containerColor = BrandAntiqueGold,
                     contentColor = BrandDeepTeal,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = {
                         Text(
-                            text = if (isTe) "కొత్త ప్రొఫైల్" else "Add Profile",
+                            text = if (isTe) {
+                                "కొత్త ప్రొఫైల్ (${state.profiles.size}/$maxProfiles)"
+                            } else {
+                                "Add Profile (${state.profiles.size}/$maxProfiles)"
+                            },
                             fontWeight = FontWeight.Bold,
                         )
                     },
@@ -192,6 +205,43 @@ fun BirthProfilesScreen(
                                 text = if (isTe) "నా జన్మ వివరాలు & కుటుంబ సభ్యులు" else "My Birth Profile & Family Members",
                                 fontSize = 11.5.sp,
                                 color = BrandAntiqueGold,
+                            )
+                        }
+                        if (showUpgradeDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showUpgradeDialog = false },
+                                title = {
+                                    Text(
+                                        text = if (isTe) "ప్రొఫైల్ పరిమితి చేరింది" else "Birth Profile Limit Reached",
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = if (isTe) {
+                                            "ఉచిత ప్లాన్‌లో 1 జన్మ ప్రొఫైల్ ఉంది. మీ సేవ్ చేసిన ప్రొఫైళ్లు ఎప్పుడూ సురక్షితంగా ఉంటాయి. 10 ప్రొఫైళ్ల వరకు జోడించడానికి శుభోదయం గోల్డ్ చూడండి."
+                                        } else {
+                                            "The Free plan allows 1 birth profile. Any previously saved profiles remain safe and readable. View Shubhodayam Gold to add up to 10 profiles."
+                                        },
+                                        fontSize = 13.sp,
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            showUpgradeDialog = false
+                                            onOpenPremium()
+                                        },
+                                        modifier = Modifier.testTag("birth_profile_upgrade_btn"),
+                                    ) {
+                                        Text(if (isTe) "గోల్డ్ ప్లాన్‌లు చూడండి" else "View Premium Plans")
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showUpgradeDialog = false }) {
+                                        Text(if (isTe) "మూసివేయి" else "Close")
+                                    }
+                                },
                             )
                         }
                         if (state.profiles.isNotEmpty()) {

@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(showBrandSplashOverlay) {
                 if (!showBrandSplashOverlay && !hasInitializedAds) {
                     hasInitializedAds = true
+                    com.example.billing.EntitlementManager.initialize(this@MainActivity)
                     com.example.ads.AdsManager.initializeAndRequestConsent(this@MainActivity)
                 }
             }

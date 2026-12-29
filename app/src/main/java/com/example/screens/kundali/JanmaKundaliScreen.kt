@@ -1,6 +1,7 @@
 package com.example.screens.kundali
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -106,9 +107,12 @@ fun JanmaKundaliScreen(
     onSelectTransitDate: (LocalDate) -> Unit = {},
     onSearchTransitEvents: (Int) -> Unit = {},
     onCancelTransitEventSearch: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val isTe = language == Language.TELUGU
+    val entitlement by com.example.billing.EntitlementManager.entitlement.collectAsStateWithLifecycle()
+    val isGoldUnlocked = com.example.billing.FeatureAccessPolicy.isGoldUnlocked(entitlement)
     var selectedTab by remember { mutableStateOf(KundaliTab.OVERVIEW) }
     var showGeneralTransitsWhenEmpty by remember { mutableStateOf(false) }
     var selectedRashiIndex by remember { mutableStateOf<Int?>(null) }
@@ -540,44 +544,100 @@ fun JanmaKundaliScreen(
                                     }
                                     KundaliTab.D9_NAVAMSA -> {
                                         item {
-                                            NavamsaTabSection(
-                                                chart = chart,
-                                                language = language,
-                                                selectedD9RashiIndex = selectedD9RashiIndex,
-                                                onSelectD9Rashi = { idx ->
-                                                    selectedD9RashiIndex = if (selectedD9RashiIndex == idx) null else idx
-                                                },
-                                            )
+                                            if (isGoldUnlocked) {
+                                                NavamsaTabSection(
+                                                    chart = chart,
+                                                    language = language,
+                                                    selectedD9RashiIndex = selectedD9RashiIndex,
+                                                    onSelectD9Rashi = { idx ->
+                                                        selectedD9RashiIndex = if (selectedD9RashiIndex == idx) null else idx
+                                                    },
+                                                )
+                                            } else {
+                                                com.example.ui.components.LockedFeatureCard(
+                                                    language = language,
+                                                    title = if (isTe) "వివరణాత్మక D9 నవాంశ చక్రం" else "Detailed D9 Navamsa Chart",
+                                                    previewSummary = if (isTe) {
+                                                        "మీ ప్రాథమిక రాశి, లగ్నం మరియు నక్షత్ర సారాంశం ఉచితం. పూర్తి D9 నవాంశ చక్రం మరియు గ్రహ బలాల విశ్లేషణ కోసం శుభోదయం గోల్డ్ చూడండి."
+                                                    } else {
+                                                        "Your basic Rashi, Lagna, and Nakshatra summary remain free. View Shubhodayam Gold to unlock the detailed D9 Navamsa chart and divisional placements."
+                                                    },
+                                                    onViewPlans = onOpenPremium,
+                                                    testTag = "kundali_d9_locked_card",
+                                                )
+                                            }
                                         }
                                     }
                                     KundaliTab.BHAVA -> {
                                         item {
-                                            BhavaTabSection(
-                                                analysis = chart.bhavaAnalysis,
-                                                selectedSystem = selectedHouseSystem,
-                                                onSelectSystem = { selectedHouseSystem = it },
-                                                language = language,
-                                            )
+                                            if (isGoldUnlocked) {
+                                                BhavaTabSection(
+                                                    analysis = chart.bhavaAnalysis,
+                                                    selectedSystem = selectedHouseSystem,
+                                                    onSelectSystem = { selectedHouseSystem = it },
+                                                    language = language,
+                                                )
+                                            } else {
+                                                com.example.ui.components.LockedFeatureCard(
+                                                    language = language,
+                                                    title = if (isTe) "వివరణాత్మక భావ విశ్లేషణ" else "Detailed Bhava Analysis",
+                                                    previewSummary = if (isTe) {
+                                                        "పూర్తి 12 భావాల విభజన మరియు హౌస్ సిస్టమ్ పోలిక శుభోదయం గోల్డ్‌లో అందుబాటులో ఉంది."
+                                                    } else {
+                                                        "Full 12-house Bhava analysis and house system comparisons are part of Shubhodayam Gold."
+                                                    },
+                                                    onViewPlans = onOpenPremium,
+                                                    testTag = "kundali_bhava_locked_card",
+                                                )
+                                            }
                                         }
                                     }
                                     KundaliTab.GRAHA_DETAILS -> {
                                         item {
-                                            GrahaDetailsTabSection(
-                                                details = chart.grahaDetails,
-                                                language = language,
-                                            )
+                                            if (isGoldUnlocked) {
+                                                GrahaDetailsTabSection(
+                                                    details = chart.grahaDetails,
+                                                    language = language,
+                                                )
+                                            } else {
+                                                com.example.ui.components.LockedFeatureCard(
+                                                    language = language,
+                                                    title = if (isTe) "అధునాతన గ్రహ వివరాలు" else "Advanced Graha Interpretations",
+                                                    previewSummary = if (isTe) {
+                                                        "సవివరమైన గ్రహ స్థాయి, స్థితి మరియు అంశాల విశ్లేషణ కోసం శుభోదయం గోల్డ్ చూడండి."
+                                                    } else {
+                                                        "Detailed planetary dignities, degrees, and aspect breakdowns are available with Shubhodayam Gold."
+                                                    },
+                                                    onViewPlans = onOpenPremium,
+                                                    testTag = "kundali_graha_locked_card",
+                                                )
+                                            }
                                         }
                                     }
                                     KundaliTab.DASHA -> {
                                         item {
-                                            DashaTimelineTabSection(
-                                                dashaUiState = dashaUiState,
-                                                yearConvention = dashaYearConvention,
-                                                displayTimeZoneId = activeProfile.birthplace.timeZoneId,
-                                                language = language,
-                                                onSelectYearConvention = onSelectDashaYearConvention,
-                                                onRetry = onRetryDasha,
-                                            )
+                                            if (isGoldUnlocked) {
+                                                DashaTimelineTabSection(
+                                                    dashaUiState = dashaUiState,
+                                                    yearConvention = dashaYearConvention,
+                                                    displayTimeZoneId = activeProfile.birthplace.timeZoneId,
+                                                    language = language,
+                                                    onSelectYearConvention = onSelectDashaYearConvention,
+                                                    onRetry = onRetryDasha,
+                                                )
+                                            } else {
+                                                com.example.ui.components.LockedFeatureCard(
+                                                    language = language,
+                                                    title = if (isTe) "వింశోత్తరి మహాదశ & అంతర్దశ" else "Vimshottari Dasha Timeline",
+                                                    previewSummary = if (isTe) {
+                                                        "పూర్తి మహాదశ, అంతర్దశ మరియు ప్రత్యంతర్దశ కాలక్రమం శుభోదయం గోల్డ్‌లో అందుబాటులో ఉంది."
+                                                    } else {
+                                                        "Explore your full Mahadasha, Antardasha, and Pratyantardasha timeline with Shubhodayam Gold."
+                                                    },
+                                                    onViewPlans = onOpenPremium,
+                                                    testTag = "kundali_dasha_locked_card",
+                                                )
+                                            }
                                         }
                                     }
                                     KundaliTab.TRANSITS -> {

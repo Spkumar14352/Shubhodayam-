@@ -1,6 +1,7 @@
 package com.example.screens.compatibility
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,9 +95,12 @@ fun CompatibilityScreen(
     onClear: () -> Unit,
     onManageProfiles: () -> Unit,
     onBack: () -> Unit,
+    onOpenPremium: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val isTe = language == Language.TELUGU
+    val entitlement by com.example.billing.EntitlementManager.entitlement.collectAsStateWithLifecycle()
+    val isGoldUnlocked = com.example.billing.FeatureAccessPolicy.isGoldUnlocked(entitlement)
     var consentConfirmed by remember { mutableStateOf(false) }
 
     val profiles = birthProfilesState.profiles
@@ -239,10 +243,32 @@ fun CompatibilityScreen(
                         }
                         is CompatibilityResult.Computed -> {
                             item {
-                                CompatibilityResultsSection(
-                                    data = res.data,
-                                    language = language,
-                                )
+                                if (isGoldUnlocked) {
+                                    CompatibilityResultsSection(
+                                        data = res.data,
+                                        language = language,
+                                    )
+                                } else {
+                                    val primary = res.data.ashtakoota.primaryEvaluation
+                                    val scoreLabel = if (primary.hasUncertaintyRange &&
+                                        primary.minTotalScore != null && primary.maxTotalScore != null
+                                    ) {
+                                        "${primary.minTotalScore}–${primary.maxTotalScore} / ${primary.computedMaxPossible}"
+                                    } else {
+                                        "${primary.availableScoreSum} / ${primary.computedMaxPossible}"
+                                    }
+                                    com.example.ui.components.LockedFeatureCard(
+                                        language = language,
+                                        title = if (isTe) "వివరణాత్మక వివాహ పొంతన నివేదిక" else "Detailed Compatibility Report",
+                                        previewSummary = if (isTe) {
+                                            "ప్రాథమిక అష్టకూట స్కోరు: $scoreLabel. పూర్తి కూట విభజన మరియు దశ పొంతన నివేదిక కోసం శుభోదయం గోల్డ్ చూడండి."
+                                        } else {
+                                            "Basic Ashtakoota summary: $scoreLabel. View Shubhodayam Gold for the full Koota breakdown and regional Porutham report."
+                                        },
+                                        onViewPlans = onOpenPremium,
+                                        testTag = "compatibility_detail_locked_card",
+                                    )
+                                }
                             }
                         }
                     }
