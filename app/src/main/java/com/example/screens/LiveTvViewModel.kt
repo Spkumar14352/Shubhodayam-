@@ -98,9 +98,12 @@ class LiveTvViewModel(
     private var serverCheckedAt = 0L
     private var serverLoading = false
 
-    /** Tracks channels whose embedded playback was blocked (e.g. YouTube 101/150/152/153). */
-    private val _restrictedChannelIds = MutableStateFlow<Set<String>>(emptySet())
-    val restrictedChannelIds: StateFlow<Set<String>> = _restrictedChannelIds.asStateFlow()
+    /**
+     * Tracks ONLY active video IDs confirmed blocked from embedded playback (YouTube 101/150).
+     * Never permanently locks a whole channel if a new embeddable broadcast goes live.
+     */
+    private val _restrictedVideoIds = MutableStateFlow<Set<String>>(emptySet())
+    val restrictedVideoIds: StateFlow<Set<String>> = _restrictedVideoIds.asStateFlow()
 
     fun setActiveTab(tab: LiveTvTab) {
         _activeTab.value = tab
@@ -137,16 +140,45 @@ class LiveTvViewModel(
         }
     }
 
-    fun markPlaybackRestricted(channelId: String) {
-        _restrictedChannelIds.update { it + channelId }
+    fun markPlaybackRestricted(channelId: String, videoId: String? = activeVideoIdFor(channelId)) {
+        val validVideoId = videoId?.takeIf(LiveStatusRepository.VIDEO_ID::matches) ?: return
+        _restrictedVideoIds.update { it + validVideoId }
     }
 
-    fun clearPlaybackRestricted(channelId: String) {
-        _restrictedChannelIds.update { it - channelId }
+    fun clearPlaybackRestricted(channelId: String, videoId: String? = null) {
+        val targetVideoId = videoId ?: activeVideoIdFor(channelId)
+        if (targetVideoId != null) {
+            _restrictedVideoIds.update { it - targetVideoId }
+        }
+    }
+
+    private fun activeVideoIdFor(channelId: String): String? {
+        val current = _state.value as? LiveTvUiState.Success ?: return null
+        val ytChannelId = com.example.data.model.ChannelsData.allChannels
+            .firstOrNull { it.id == channelId }
+            ?.youtubeChannelId
+            ?: channelId
+        return current.statuses[ytChannelId]
+            ?.takeIf { it.isLive && it.actualEndTimeMs == null }
+            ?.videoId
+            ?.takeIf(LiveStatusRepository.VIDEO_ID::matches)
+    }
+
+    private fun pruneStaleRestrictions(statuses: Map<String, LiveStatus>) {
+        val activeLiveVideoIds = statuses.values
+            .asSequence()
+            .filter { it.isLive && it.state == ChannelCheckState.LIVE && it.actualEndTimeMs == null }
+            .mapNotNull { it.videoId?.takeIf(LiveStatusRepository.VIDEO_ID::matches) }
+            .toSet()
+        _restrictedVideoIds.update { current -> current.intersect(activeLiveVideoIds) }
     }
 
     fun resolveAvailability(channel: Channel): ChannelAvailability =
-        resolveAvailability(channel, _state.value, _restrictedChannelIds.value)
+        resolveAvailability(
+            channel = channel,
+            uiState = _state.value,
+            restrictedVideoIds = _restrictedVideoIds.value
+        )
 
     private fun loadAll(showFullLoading: Boolean) {
         if (serverLoading) return
@@ -165,6 +197,9 @@ class LiveTvViewModel(
                     serverCheckedAt = result.fetchedAtMs
                     val ageMs = (now() - result.fetchedAtMs).coerceAtLeast(0L)
                     val isStale = result.isStale || ageMs > MAX_STALE_LIVE_MS
+                    if (!isStale) {
+                        pruneStaleRestrictions(result.statuses)
+                    }
                     LiveTvUiState.Success(
                         statuses = result.statuses,
                         liveCheckAvailable = true,
@@ -212,6 +247,9 @@ class LiveTvViewModel(
                     if (status != null) {
                         known[channelId] = status
                         checkedAt[channelId] = now()
+                    }
+                    if (!result.isStale) {
+                        pruneStaleRestrictions(known)
                     }
                     _state.update { st ->
                         val checking = (st as? LiveTvUiState.Success)?.checking.orEmpty() - channelId
@@ -262,7 +300,8 @@ class LiveTvViewModel(
         fun resolveAvailability(
             channel: Channel,
             uiState: LiveTvUiState,
-            restrictedChannelIds: Set<String> = emptySet()
+            restrictedChannelIds: Set<String> = emptySet(),
+            restrictedVideoIds: Set<String> = emptySet()
         ): ChannelAvailability {
             if (!channel.enabled || !channel.isVerified ||
                 channel.youtubeChannelId.isBlank() ||
@@ -304,7 +343,11 @@ class LiveTvViewModel(
                                 entry.actualEndTimeMs == null &&
                                 (entry.privacyStatus == null || entry.privacyStatus == "public") &&
                                 (entry.liveBroadcastContent == null || entry.liveBroadcastContent == "live")
-                            if (active) ChannelAvailability.LIVE else ChannelAvailability.STATUS_UNAVAILABLE
+                            when {
+                                !active -> ChannelAvailability.STATUS_UNAVAILABLE
+                                validVideo in restrictedVideoIds -> ChannelAvailability.PLAYBACK_RESTRICTED
+                                else -> ChannelAvailability.LIVE
+                            }
                         }
                         ChannelCheckState.OFFLINE -> ChannelAvailability.OFFLINE
                     }
@@ -316,10 +359,11 @@ class LiveTvViewModel(
         fun liveCount(
             channels: List<Channel>,
             uiState: LiveTvUiState,
-            restrictedChannelIds: Set<String> = emptySet()
+            restrictedChannelIds: Set<String> = emptySet(),
+            restrictedVideoIds: Set<String> = emptySet()
         ): Int = channels.count { ch ->
             ch.enabled && ch.isVerified &&
-                resolveAvailability(ch, uiState, restrictedChannelIds) == ChannelAvailability.LIVE
+                resolveAvailability(ch, uiState, restrictedChannelIds, restrictedVideoIds) == ChannelAvailability.LIVE
         }
 
         /**
@@ -336,7 +380,8 @@ class LiveTvViewModel(
             query: String,
             favoriteChannelIds: Set<String>,
             uiState: LiveTvUiState,
-            restrictedChannelIds: Set<String> = emptySet()
+            restrictedChannelIds: Set<String> = emptySet(),
+            restrictedVideoIds: Set<String> = emptySet()
         ): List<Channel> {
             val enabledOnly = channels.filter {
                 it.enabled && it.isVerified && LiveStatusRepository.CHANNEL_ID.matches(it.youtubeChannelId)
@@ -345,12 +390,12 @@ class LiveTvViewModel(
 
             val byTab = when (tab) {
                 LiveTvTab.LIVE_NOW -> enabledOnly.filter { ch ->
-                    val status = resolveAvailability(ch, uiState, restrictedChannelIds)
+                    val status = resolveAvailability(ch, uiState, restrictedChannelIds, restrictedVideoIds)
                     status == ChannelAvailability.LIVE ||
                         (status == ChannelAvailability.PLAYBACK_RESTRICTED && isBackendLive(ch, uiState))
                 }
                 LiveTvTab.ALL_CHANNELS -> enabledOnly.sortedBy { ch ->
-                    when (resolveAvailability(ch, uiState, restrictedChannelIds)) {
+                    when (resolveAvailability(ch, uiState, restrictedChannelIds, restrictedVideoIds)) {
                         ChannelAvailability.LIVE -> 0
                         ChannelAvailability.PLAYBACK_RESTRICTED -> if (isBackendLive(ch, uiState)) 1 else 4
                         ChannelAvailability.CHECKING -> 2

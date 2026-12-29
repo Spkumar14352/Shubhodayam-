@@ -302,7 +302,7 @@ class CalendarPanchangCache(private val maxEntries: Int = 400) {
     fun keyFor(
         date: LocalDate,
         city: City,
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        zoneId: ZoneId = city.zoneId(),
         calcVersion: String = CALCULATION_VERSION
     ): String = "${city.id}|$date|${zoneId.id}|$calcVersion"
 
@@ -310,7 +310,7 @@ class CalendarPanchangCache(private val maxEntries: Int = 400) {
     fun get(
         date: LocalDate,
         city: City,
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        zoneId: ZoneId = city.zoneId(),
         calcVersion: String = CALCULATION_VERSION
     ): PanchangData? = map[keyFor(date, city, zoneId, calcVersion)]
 
@@ -318,12 +318,12 @@ class CalendarPanchangCache(private val maxEntries: Int = 400) {
     fun getOrCompute(
         date: LocalDate,
         city: City,
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        zoneId: ZoneId = city.zoneId(),
         calcVersion: String = CALCULATION_VERSION
     ): PanchangData {
         val key = keyFor(date, city, zoneId, calcVersion)
         map[key]?.let { return it }
-        val computed = PanchangProvider.getPanchangForDate(date, city)
+        val computed = PanchangProvider.getPanchangForDate(date, city, zoneId)
         map[key] = computed
         return computed
     }

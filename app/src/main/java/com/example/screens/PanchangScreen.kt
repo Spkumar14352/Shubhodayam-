@@ -1449,9 +1449,12 @@ private fun MonthlyPanchangCalendar(
                 val day = index + 1
                 val cellDate = currentMonth.atDay(day)
                 val isSelected = cellDate == selectedDate
-                val isToday = cellDate == LocalDate.now()
+                val cityZone = remember(city.id, city.timeZoneId) { city.zoneId() }
+                val isToday = cellDate == LocalDate.now(cityZone)
 
-                val pData = remember(cellDate, city) { PanchangProvider.getPanchangForDate(cellDate, city) }
+                val pData = remember(cellDate, city, cityZone.id) {
+                    PanchangProvider.getPanchangForDate(cellDate, city, cityZone)
+                }
                 val tithiNum = pData.tithiNumber
                 val isPurnima = tithiNum == 15
                 val isAmavasya = tithiNum == 30

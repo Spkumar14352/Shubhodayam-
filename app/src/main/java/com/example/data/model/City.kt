@@ -2,6 +2,7 @@ package com.example.data.model
 
 import com.example.data.temple.GeoDistanceEngine
 import java.text.Normalizer
+import java.time.ZoneId
 
 /**
  * Verified geographic locality reference (WGS-84) used offline for Panchangam solar/lunar
@@ -21,8 +22,17 @@ data class City(
     val districtEn: String = nameEn,
     val districtTe: String = nameTe,
     val aliases: List<String> = emptyList(),
-    val sourceAttribution: String = "Wikipedia / GeoNames WGS-84 locality reference"
-)
+    val sourceAttribution: String = "Wikipedia / GeoNames WGS-84 locality reference",
+    val timeZoneId: String = "Asia/Kolkata"
+) {
+    /** Authoritative IANA timezone for this city (defaults safely to Asia/Kolkata for Indian cities). */
+    fun zoneId(): ZoneId =
+        runCatching { ZoneId.of(timeZoneId) }.getOrElse { DEFAULT_ZONE_ID }
+
+    companion object {
+        val DEFAULT_ZONE_ID: ZoneId = ZoneId.of("Asia/Kolkata")
+    }
+}
 
 object CityData {
     val cities = listOf(

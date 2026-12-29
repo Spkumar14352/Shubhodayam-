@@ -104,7 +104,7 @@ fun AdvancedMonthlyCalendarView(
     val context = LocalContext.current
     val muhurtham = MaterialTheme.muhurthamColors
     val isTelugu = language == Language.TELUGU
-    val zoneId = remember { ZoneId.systemDefault() }
+    val zoneId = remember(city.id, city.timeZoneId) { city.zoneId() }
 
     var currentMonth by remember(selectedDate.year, selectedDate.monthValue) {
         mutableStateOf(YearMonth.from(selectedDate))
@@ -203,7 +203,7 @@ fun AdvancedMonthlyCalendarView(
 
                     IconButton(
                         onClick = {
-                            val today = LocalDate.now()
+                            val today = LocalDate.now(zoneId)
                             currentMonth = YearMonth.from(today)
                             onSelectDate(today)
                         },
@@ -271,7 +271,7 @@ fun AdvancedMonthlyCalendarView(
                                 } else {
                                     val cellDate = currentMonth.atDay(dayNum)
                                     val isSelected = cellDate == selectedDate
-                                    val isToday = cellDate == LocalDate.now()
+                                    val isToday = cellDate == LocalDate.now(zoneId)
                                     val pData = monthData[cellDate]
                                     val hasFestival = monthFestivals[cellDate].orEmpty().any { it.isMajor }
                                     val hasObs = monthFestivals[cellDate].orEmpty().any { !it.isMajor }

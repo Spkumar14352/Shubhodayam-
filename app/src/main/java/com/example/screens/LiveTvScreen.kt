@@ -104,7 +104,7 @@ fun LiveTvScreen(
     }
 
     val liveStatus by liveTvViewModel.state.collectAsStateWithLifecycle()
-    val restrictedIds by liveTvViewModel.restrictedChannelIds.collectAsStateWithLifecycle()
+    val restrictedVideoIds by liveTvViewModel.restrictedVideoIds.collectAsStateWithLifecycle()
     val isRefreshing by liveTvViewModel.isRefreshing.collectAsStateWithLifecycle()
     val activeTab by liveTvViewModel.activeTab.collectAsStateWithLifecycle()
     val searchQuery by liveTvViewModel.searchQuery.collectAsStateWithLifecycle()
@@ -126,12 +126,20 @@ fun LiveTvScreen(
         liveTvViewModel.onChannelShown(effectiveSelectedChannel)
     }
 
-    val selectedAvailability = remember(effectiveSelectedChannel, liveStatus, restrictedIds) {
-        LiveTvViewModel.resolveAvailability(effectiveSelectedChannel, liveStatus, restrictedIds)
+    val selectedAvailability = remember(effectiveSelectedChannel, liveStatus, restrictedVideoIds) {
+        LiveTvViewModel.resolveAvailability(
+            channel = effectiveSelectedChannel,
+            uiState = liveStatus,
+            restrictedVideoIds = restrictedVideoIds
+        )
     }
 
-    val liveCount = remember(enabledChannels, liveStatus, restrictedIds) {
-        LiveTvViewModel.liveCount(enabledChannels, liveStatus, restrictedIds)
+    val liveCount = remember(enabledChannels, liveStatus, restrictedVideoIds) {
+        LiveTvViewModel.liveCount(
+            channels = enabledChannels,
+            uiState = liveStatus,
+            restrictedVideoIds = restrictedVideoIds
+        )
     }
 
     val displayedChannels = remember(
@@ -141,7 +149,7 @@ fun LiveTvScreen(
         searchQuery,
         favoriteChannelIds,
         liveStatus,
-        restrictedIds
+        restrictedVideoIds
     ) {
         LiveTvViewModel.filterChannels(
             channels = enabledChannels,
@@ -150,7 +158,7 @@ fun LiveTvScreen(
             query = searchQuery,
             favoriteChannelIds = favoriteChannelIds,
             uiState = liveStatus,
-            restrictedChannelIds = restrictedIds
+            restrictedVideoIds = restrictedVideoIds
         )
     }
 
@@ -211,9 +219,9 @@ fun LiveTvScreen(
                         isFavorite = favoriteChannelIds.contains(effectiveSelectedChannel.id),
                         onToggleFavorite = { onToggleFavorite(effectiveSelectedChannel.id) },
                         onPlaybackStateChanged = { next -> playerState = next },
-                        onRestricted = {
+                        onRestricted = { restrictedVideoId ->
                             playerState = PlayerPlaybackState.RESTRICTED
-                            liveTvViewModel.markPlaybackRestricted(effectiveSelectedChannel.id)
+                            liveTvViewModel.markPlaybackRestricted(effectiveSelectedChannel.id, restrictedVideoId)
                         },
                         onRetry = {
                             playerState = PlayerPlaybackState.SELECTED
@@ -378,7 +386,11 @@ fun LiveTvScreen(
                         val isSelected = ch.id == effectiveSelectedChannel.id
                         ChannelListRowCard(
                             channel = ch,
-                            availability = LiveTvViewModel.resolveAvailability(ch, liveStatus, restrictedIds),
+                            availability = LiveTvViewModel.resolveAvailability(
+                                channel = ch,
+                                uiState = liveStatus,
+                                restrictedVideoIds = restrictedVideoIds
+                            ),
                             language = language,
                             isSelected = isSelected,
                             playbackState = if (isSelected) playerState else PlayerPlaybackState.IDLE,

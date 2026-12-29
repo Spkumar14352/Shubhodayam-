@@ -8,7 +8,9 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -46,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -81,15 +84,83 @@ import java.net.URLEncoder
 
 private const val PLAYER_TAG = "LiveTvPlayer"
 
-internal fun isEmbedRestrictionError(errorName: String): Boolean = when (errorName) {
-    "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
-    "HTML_5_PLAYER",
-    "RENDERER_GONE",
-    "ERROR_101",
-    "ERROR_150",
-    "ERROR_152",
-    "ERROR_153" -> true
-    else -> false
+/** Explicit classification of YouTube IFrame Player & WebView errors (android-youtube-player 13.1.0). */
+internal enum class YouTubePlaybackErrorKind {
+    /** YouTube errors 101 / 150: broadcaster explicitly blocked embedded playback. */
+    EMBED_RESTRICTED,
+    /** YouTube error 153: missing/rejected HTTP Referer or client identification (NOT broadcaster restriction). */
+    CLIENT_IDENTIFICATION_ERROR,
+    /** YouTube error 5: HTML5 player failure inside WebView. */
+    HTML5_PLAYER_ERROR,
+    /** YouTube error 100: video removed, private, ended, or otherwise unavailable. */
+    VIDEO_UNAVAILABLE,
+    /** YouTube error 2: invalid parameter / malformed video ID. */
+    INVALID_PARAMETER,
+    /** Android WebView renderer process terminated or crashed. */
+    RENDERER_CRASH,
+    /** Unknown or undocumented error code (including ERROR_152); never misclassified as broadcaster restriction. */
+    UNKNOWN_ERROR
+}
+
+internal data class YouTubePlaybackErrorInfo(
+    val kind: YouTubePlaybackErrorKind,
+    val rawCode: String,
+    val videoId: String?
+)
+
+/** Maps raw enum names or numeric YouTube error codes into a typed [YouTubePlaybackErrorKind]. */
+internal fun classifyYouTubePlayerError(errorName: String): YouTubePlaybackErrorKind =
+    when (errorName.trim().uppercase()) {
+        "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "ERROR_101",
+        "ERROR_150",
+        "101",
+        "150" -> YouTubePlaybackErrorKind.EMBED_RESTRICTED
+
+        "REQUEST_MISSING_HTTP_REFERER",
+        "ERROR_153",
+        "153" -> YouTubePlaybackErrorKind.CLIENT_IDENTIFICATION_ERROR
+
+        "HTML_5_PLAYER",
+        "ERROR_5",
+        "5" -> YouTubePlaybackErrorKind.HTML5_PLAYER_ERROR
+
+        "VIDEO_NOT_FOUND",
+        "ERROR_100",
+        "100" -> YouTubePlaybackErrorKind.VIDEO_UNAVAILABLE
+
+        "INVALID_PARAMETER_IN_REQUEST",
+        "ERROR_2",
+        "2" -> YouTubePlaybackErrorKind.INVALID_PARAMETER
+
+        "RENDERER_GONE" -> YouTubePlaybackErrorKind.RENDERER_CRASH
+
+        else -> YouTubePlaybackErrorKind.UNKNOWN_ERROR
+    }
+
+/** True ONLY for confirmed broadcaster embedding restrictions (YouTube errors 101 and 150). */
+internal fun isEmbedRestrictionError(errorName: String): Boolean =
+    classifyYouTubePlayerError(errorName) == YouTubePlaybackErrorKind.EMBED_RESTRICTED
+
+private val PACKAGE_ORIGIN_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+
+/**
+ * Builds the compliant YouTube IFrame `origin` / Referer base URL from the app's real package ID.
+ * Never spoofs third-party domains or browser identities.
+ */
+internal fun buildCompliantYouTubeOrigin(packageName: String): String? {
+    val trimmed = packageName.trim()
+    return if (PACKAGE_ORIGIN_REGEX.matches(trimmed)) "https://$trimmed" else null
+}
+
+private fun playerErrorTitleAndDescKeys(kind: YouTubePlaybackErrorKind): Pair<String, String> = when (kind) {
+    YouTubePlaybackErrorKind.EMBED_RESTRICTED -> "live_restricted" to "live_restricted_desc"
+    YouTubePlaybackErrorKind.CLIENT_IDENTIFICATION_ERROR -> "live_error_153_title" to "live_error_153_desc"
+    YouTubePlaybackErrorKind.HTML5_PLAYER_ERROR -> "live_error_html5_title" to "live_error_html5_desc"
+    YouTubePlaybackErrorKind.VIDEO_UNAVAILABLE -> "live_error_unavailable_title" to "live_error_unavailable_desc"
+    YouTubePlaybackErrorKind.INVALID_PARAMETER -> "live_error_invalid_param_title" to "live_error_invalid_param_desc"
+    YouTubePlaybackErrorKind.RENDERER_CRASH -> "live_error_renderer_title" to "live_error_renderer_desc"
+    YouTubePlaybackErrorKind.UNKNOWN_ERROR -> "live_player_error" to "live_error_unknown_desc"
 }
 
 /** Returns true for hosts required to load and play the compliant YouTube IFrame embed. */
@@ -152,7 +223,7 @@ internal fun FullWidthLivePlayer(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onPlaybackStateChanged: (PlayerPlaybackState) -> Unit,
-    onRestricted: () -> Unit,
+    onRestricted: (String) -> Unit,
     onRetry: () -> Unit,
     onEnterFullscreen: (View, () -> Unit) -> Unit,
     onExitFullscreen: () -> Unit,
@@ -170,7 +241,8 @@ internal fun FullWidthLivePlayer(
     }
     val liveNow = if (availability == ChannelAvailability.LIVE) statusEntry?.takeIf { it.isLive } else null
     val videoId = if (availability == ChannelAvailability.LIVE) validLiveVideoId else null
-    var playerError by remember(videoId, availability) { mutableStateOf<String?>(null) }
+    var playerError by remember(videoId, availability) { mutableStateOf<YouTubePlaybackErrorInfo?>(null) }
+    var retryNonce by remember(videoId) { mutableIntStateOf(0) }
 
     LaunchedEffect(availability, videoId) {
         if (availability != ChannelAvailability.LIVE || videoId == null) {
@@ -227,7 +299,11 @@ internal fun FullWidthLivePlayer(
                             title = Translations.tr("live_restricted", language),
                             description = Translations.tr("live_restricted_desc", language),
                             watchUrl = YouTubeLinks.fallbackFor(channel, validLiveVideoId),
-                            onRetry = onRetry,
+                            onRetry = {
+                                playerError = null
+                                retryNonce++
+                                onRetry()
+                            },
                             testTag = "live_restricted_state"
                         )
                     }
@@ -277,7 +353,7 @@ internal fun FullWidthLivePlayer(
                         )
                     }
 
-                    availability == ChannelAvailability.LIVE && videoId != null && playerError == null -> key(videoId) {
+                    availability == ChannelAvailability.LIVE && videoId != null && playerError == null -> key(videoId, retryNonce) {
                         YouTubeLivePlayer(
                             videoId = videoId,
                             onStateChanged = { state ->
@@ -292,11 +368,20 @@ internal fun FullWidthLivePlayer(
                                 }
                             },
                             onPlayerError = { errorName ->
-                                if (isEmbedRestrictionError(errorName)) {
-                                    playerError = errorName
-                                    onRestricted()
+                                val kind = classifyYouTubePlayerError(errorName)
+                                val info = YouTubePlaybackErrorInfo(
+                                    kind = kind,
+                                    rawCode = errorName,
+                                    videoId = videoId
+                                )
+                                Log.w(
+                                    PLAYER_TAG,
+                                    "YouTube playback failure videoId=$videoId kind=$kind code=$errorName"
+                                )
+                                playerError = info
+                                if (kind == YouTubePlaybackErrorKind.EMBED_RESTRICTED) {
+                                    onRestricted(videoId)
                                 } else {
-                                    playerError = errorName
                                     onPlaybackStateChanged(PlayerPlaybackState.ERROR)
                                 }
                             },
@@ -307,13 +392,18 @@ internal fun FullWidthLivePlayer(
                     }
 
                     availability == ChannelAvailability.LIVE && videoId != null -> {
+                        val currentError = playerError
+                        val (titleKey, descKey) = playerErrorTitleAndDescKeys(
+                            currentError?.kind ?: YouTubePlaybackErrorKind.UNKNOWN_ERROR
+                        )
                         PlayerMessage(
                             language = language,
-                            title = Translations.tr("live_player_error", language),
-                            description = null,
+                            title = Translations.tr(titleKey, language),
+                            description = Translations.tr(descKey, language),
                             watchUrl = YouTubeLinks.watch(videoId),
                             onRetry = {
                                 playerError = null
+                                retryNonce++
                                 onRetry()
                             },
                             testTag = "live_player_error_state"
@@ -439,13 +529,28 @@ private fun YouTubeLivePlayer(
                     }
                 })
 
+                val originUrl = buildCompliantYouTubeOrigin(context.packageName)
                 val options = IFramePlayerOptions.Builder(context)
                     .controls(1)
                     .autoplay(1)
                     .rel(0)
                     .ivLoadPolicy(3)
                     .fullscreen(1)
+                    .apply {
+                        if (originUrl != null) {
+                            origin(originUrl)
+                        }
+                    }
                     .build()
+
+                Log.i(
+                    PLAYER_TAG,
+                    "Initializing compliant YouTube player videoId=$videoId origin=${originUrl ?: "default"}"
+                )
+
+                findWebView(view)?.settings?.apply {
+                    domStorageEnabled = true
+                }
 
                 view.initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
@@ -459,7 +564,10 @@ private fun YouTubeLivePlayer(
                     }
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        Log.w(PLAYER_TAG, "Player error for video stream: $error")
+                        Log.w(
+                            PLAYER_TAG,
+                            "IFrame player error videoId=$videoId error=${error.name} kind=${classifyYouTubePlayerError(error.name)}"
+                        )
                         reportError(error.name)
                     }
                 }, options)
@@ -519,6 +627,34 @@ private fun ViewGroup.guardAgainstRendererCrash(onGone: () -> Unit) {
 
         override fun onPageFinished(view: WebView?, url: String?) {
             delegate?.onPageFinished(view, url)
+        }
+
+        override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): WebResourceResponse? = delegate?.shouldInterceptRequest(view, request)
+
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?
+        ) {
+            val host = request?.url?.host ?: "unknown"
+            val isMainFrame = request?.isForMainFrame == true
+            val code = error?.errorCode
+            Log.w(PLAYER_TAG, "WebView resource error host=$host mainFrame=$isMainFrame code=$code")
+            delegate?.onReceivedError(view, request, error)
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            errorResponse: WebResourceResponse?
+        ) {
+            val host = request?.url?.host ?: "unknown"
+            val status = errorResponse?.statusCode
+            Log.w(PLAYER_TAG, "WebView HTTP error host=$host mainFrame=${request?.isForMainFrame == true} status=$status")
+            delegate?.onReceivedHttpError(view, request, errorResponse)
         }
     }
 }

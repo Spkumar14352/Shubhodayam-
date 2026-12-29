@@ -254,8 +254,8 @@ class Phase5A3ALiveTvRecoveryTest {
 
         assertTrue(isEmbedRestrictionError("ERROR_101"))
         assertTrue(isEmbedRestrictionError("ERROR_150"))
-        assertTrue(isEmbedRestrictionError("ERROR_152"))
-        assertTrue(isEmbedRestrictionError("ERROR_153"))
+        assertFalse(isEmbedRestrictionError("ERROR_152"))
+        assertFalse(isEmbedRestrictionError("ERROR_153"))
 
         assertEquals("https://www.youtube.com/watch?v=liveVID1234", YouTubeLinks.fallbackFor(bhakthi, "liveVID1234"))
         assertEquals("https://www.youtube.com/channel/${bhakthi.youtubeChannelId}/live", YouTubeLinks.fallbackFor(bhakthi, null))

@@ -290,8 +290,9 @@ class Phase5ALiveTvAddendumTest {
     @Test
     fun embedRestrictionsMarkAndClearRestrictedWithYouTubeFallback() {
         assertTrue(isEmbedRestrictionError("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"))
-        assertTrue(isEmbedRestrictionError("HTML_5_PLAYER"))
-        assertTrue(isEmbedRestrictionError("RENDERER_GONE"))
+        assertFalse(isEmbedRestrictionError("REQUEST_MISSING_HTTP_REFERER"))
+        assertFalse(isEmbedRestrictionError("HTML_5_PLAYER"))
+        assertFalse(isEmbedRestrictionError("RENDERER_GONE"))
         assertFalse(isEmbedRestrictionError("VIDEO_NOT_FOUND"))
 
         val vm = LiveTvViewModel(
