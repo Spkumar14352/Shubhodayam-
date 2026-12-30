@@ -24,8 +24,11 @@ class LocalNotificationScheduler(private val context: Context) {
 
     companion object {
         const val CHANNEL_PANCHANG_ID = "shubhodaya_panchang_channel"
+        const val CHANNEL_HOROSCOPE_ID = "shubhodaya_horoscope_channel"
         const val CHANNEL_RAHU_ID = "shubhodaya_rahu_channel"
         const val CHANNEL_FESTIVALS_ID = "shubhodaya_festivals_channel"
+        const val CHANNEL_NEWS_ID = "shubhodaya_news_channel"
+        const val CHANNEL_CRICKET_ID = "shubhodaya_cricket_channel"
 
         const val NOTIFICATION_MORNING_ID = 1001
         const val NOTIFICATION_RAHU_ID = 1002
@@ -34,10 +37,14 @@ class LocalNotificationScheduler(private val context: Context) {
         const val NOTIFICATION_FESTIVAL_PREP_ID = 1005
         const val NOTIFICATION_FESTIVAL_DAY_ID = 1006
         const val NOTIFICATION_OBSERVANCE_ID = 1007
+        const val NOTIFICATION_HOROSCOPE_ID = 1008
+        const val NOTIFICATION_NEWS_DIGEST_ID = 1009
 
         const val EXTRA_NOTIFICATION_DEST = "extra_notification_destination"
         const val DEST_PANCHANG = "panchang"
         const val DEST_HOROSCOPE = "horoscope"
+        const val DEST_NEWS = "news"
+        const val DEST_CRICKET = "cricket"
         const val DEST_FESTIVALS = "festivals"
         const val DEST_GRAHANAM = "grahanam"
         const val DEST_POOJA = "pooja"
@@ -48,6 +55,7 @@ class LocalNotificationScheduler(private val context: Context) {
         const val EXTRA_EVENT_ID = "extra_notification_event_id"
         const val EXTRA_EVENT_DATE = "extra_notification_event_date"
         const val NOTIFICATION_PERSONAL_EVENT_BASE_ID = 1100
+        const val NOTIFICATION_CRICKET_BASE_ID = 1200
     }
 
     init {
@@ -58,10 +66,18 @@ class LocalNotificationScheduler(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val panchangChannel = NotificationChannel(
                 CHANNEL_PANCHANG_ID,
-                "Daily Panchangam & Horoscope (పంచాంగం & రాశి ఫలాలు)",
+                "Daily Panchangam (రోజువారీ పంచాంగం)",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Daily morning reminders to check today's Panchangam and Rasi Phalalu"
+                description = "Daily morning reminders to check today's Panchangam"
+            }
+
+            val horoscopeChannel = NotificationChannel(
+                CHANNEL_HOROSCOPE_ID,
+                "Daily Horoscope (రోజువారీ రాశి ఫలాలు)",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Daily horoscope reminder for your selected Rasi"
             }
 
             val rahuChannel = NotificationChannel(
@@ -80,9 +96,28 @@ class LocalNotificationScheduler(private val context: Context) {
                 description = "Evening reminders before major Telugu and Hindu festivals"
             }
 
+            val newsChannel = NotificationChannel(
+                CHANNEL_NEWS_ID,
+                "Daily News Digest (రోజువారీ వార్తలు)",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Morning digest of verified recent Telugu and India headlines"
+            }
+
+            val cricketChannel = NotificationChannel(
+                CHANNEL_CRICKET_ID,
+                "India Cricket Alerts (భారత క్రికెట్ అలర్ట్‌లు)",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Match-day, pre-match, and optional live updates for India international matches"
+            }
+
             notificationManager.createNotificationChannel(panchangChannel)
+            notificationManager.createNotificationChannel(horoscopeChannel)
             notificationManager.createNotificationChannel(rahuChannel)
             notificationManager.createNotificationChannel(festivalChannel)
+            notificationManager.createNotificationChannel(newsChannel)
+            notificationManager.createNotificationChannel(cricketChannel)
         }
     }
 
@@ -126,13 +161,16 @@ class LocalNotificationScheduler(private val context: Context) {
     fun showMorningPanchangNotification(
         panchang: PanchangData,
         language: Language,
-        rasi: Rasi? = null
+        rasi: Rasi? = null,
+        includeHoroscopeSummary: Boolean = true
     ): Boolean {
         val isTelugu = language == Language.TELUGU
-        val title = if (isTelugu) {
-            "శుభోదయం! నేటి పంచాంగం & రాశి ఫలాలు"
-        } else {
-            "Shubhodaya! Daily Panchangam & Horoscope"
+        val showRasi = includeHoroscopeSummary && rasi != null
+        val title = when {
+            isTelugu && showRasi -> "శుభోదయం! నేటి పంచాంగం & రాశి ఫలాలు"
+            isTelugu -> "శుభోదయం! నేటి పంచాంగం"
+            showRasi -> "Shubhodaya! Daily Panchangam & Horoscope"
+            else -> "Shubhodaya! Daily Panchangam"
         }
 
         val summary = if (isTelugu) {
@@ -145,14 +183,14 @@ class LocalNotificationScheduler(private val context: Context) {
             if (isTelugu) {
                 append("తిథి: ${panchang.tithiTe} | నక్షత్రం: ${panchang.nakshatramTe}\n")
                 append("రాహుకాలం: ${panchang.rahuKalam}")
-                if (rasi != null) {
+                if (showRasi && rasi != null) {
                     append("\n${rasi.symbol} ${rasi.nameTe} రాశి: ${rasi.todayPredictionTe}")
                     append("\nఅదృష్ట సంఖ్య: ${rasi.luckyNumber} • రంగు: ${rasi.luckyColorTe}")
                 }
             } else {
                 append("Tithi: ${panchang.tithiEn} | Nakshatra: ${panchang.nakshatramEn}\n")
                 append("Rahu Kalam: ${panchang.rahuKalam}")
-                if (rasi != null) {
+                if (showRasi && rasi != null) {
                     append("\n${rasi.symbol} ${rasi.nameEn}: ${rasi.todayPredictionEn}")
                     append("\nLucky No: ${rasi.luckyNumber} • Color: ${rasi.luckyColorEn}")
                 }
@@ -168,7 +206,7 @@ class LocalNotificationScheduler(private val context: Context) {
             .setContentText(if (isTelugu) "రోజువారీ పంచాంగం సిద్ధంగా ఉంది" else "Daily Panchangam is ready")
             .build()
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_PANCHANG_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_PANCHANG_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(summary)
@@ -182,15 +220,125 @@ class LocalNotificationScheduler(private val context: Context) {
                 if (isTelugu) "పంచాంగం" else "Panchangam",
                 panchangIntent
             )
-            .addAction(
+            .setAutoCancel(true)
+
+        if (showRasi) {
+            builder.addAction(
                 0,
                 if (isTelugu) "రాశి ఫలాలు" else "Horoscope",
                 horoscopeIntent
             )
+        }
+
+        return safeNotify(NOTIFICATION_MORNING_ID, builder.build())
+    }
+
+    fun showDailyHoroscopeNotification(
+        rasi: Rasi,
+        language: Language
+    ): Boolean {
+        val isTelugu = language == Language.TELUGU
+        val title = if (isTelugu) {
+            "${rasi.symbol} నేటి రాశి ఫలాలు: ${rasi.nameTe}"
+        } else {
+            "${rasi.symbol} Daily Horoscope: ${rasi.nameEn}"
+        }
+        val summary = if (isTelugu) rasi.todayPredictionTe else rasi.todayPredictionEn
+        val expanded = if (isTelugu) {
+            "${rasi.todayPredictionTe}\nఅదృష్ట సంఖ్య: ${rasi.luckyNumber} • రంగు: ${rasi.luckyColorTe}"
+        } else {
+            "${rasi.todayPredictionEn}\nLucky No: ${rasi.luckyNumber} • Color: ${rasi.luckyColorEn}"
+        }
+
+        val pendingIntent = openDestinationPendingIntent(DEST_HOROSCOPE, requestCode = 108)
+        val publicPlaceholder = NotificationCompat.Builder(context, CHANNEL_HOROSCOPE_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(if (isTelugu) "శుభోదయం రాశి ఫలాలు" else "Shubhodaya Horoscope")
+            .setContentText(if (isTelugu) "మీ నేటి రాశి ఫలాలు సిద్ధంగా ఉన్నాయి" else "Your daily horoscope is ready")
+            .build()
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_HOROSCOPE_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(summary)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicPlaceholder)
+            .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
 
-        return safeNotify(NOTIFICATION_MORNING_ID, notification)
+        return safeNotify(NOTIFICATION_HOROSCOPE_ID, notification)
+    }
+
+    fun showDailyNewsDigestNotification(
+        articles: List<com.example.data.model.RssArticle>,
+        language: Language,
+        isTest: Boolean = false
+    ): Boolean {
+        val headlines = articles
+            .map { it.title.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(3)
+        if (headlines.isEmpty()) return false
+
+        val isTelugu = language == Language.TELUGU
+        val title = when {
+            isTest && isTelugu -> "టెస్ట్: నేటి ముఖ్య వార్తలు"
+            isTest -> "Test: Daily News Digest"
+            isTelugu -> "నేటి ముఖ్య వార్తలు"
+            else -> "Daily News Digest"
+        }
+        val summary = headlines.first()
+        val expanded = headlines.joinToString("\n") { "• $it" }
+
+        val pendingIntent = openDestinationPendingIntent(DEST_NEWS, requestCode = 109)
+        val notification = NotificationCompat.Builder(context, CHANNEL_NEWS_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(summary)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        return safeNotify(NOTIFICATION_NEWS_DIGEST_ID, notification)
+    }
+
+    fun showIndiaCricketNotification(
+        match: com.example.data.model.LiveCricketMatch,
+        eventType: String,
+        title: String,
+        body: String,
+        notificationId: Int? = null
+    ): Boolean {
+        if (title.isBlank() || body.isBlank()) return false
+        val id = notificationId ?: stableCricketNotificationId(match.id, eventType)
+        val pendingIntent = openDestinationPendingIntent(
+            destination = DEST_CRICKET,
+            requestCode = id,
+            eventId = match.id
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_CRICKET_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        return safeNotify(id, notification)
+    }
+
+    internal fun stableCricketNotificationId(matchId: String, eventType: String): Int {
+        val raw = "${matchId.trim()}|${eventType.trim()}".hashCode()
+        val positive = raw and 0x7fffffff
+        return NOTIFICATION_CRICKET_BASE_ID + (positive % 400)
     }
 
     fun showRahuKalamReminder(panchang: PanchangData, language: Language): Boolean {
@@ -314,8 +462,55 @@ class LocalNotificationScheduler(private val context: Context) {
         return safeNotify(stableNotificationId, notification)
     }
 
-    fun triggerTestNotification(type: String, prefs: UserPreferences, panchang: PanchangData): Boolean = when (type) {
-        "MORNING" -> showMorningPanchangNotification(panchang, prefs.language, prefs.selectedRasi)
+    fun triggerTestNotification(
+        type: String,
+        prefs: UserPreferences,
+        panchang: PanchangData,
+        recentArticles: List<com.example.data.model.RssArticle> = emptyList(),
+        verifiedMatch: com.example.data.model.LiveCricketMatch? = null
+    ): Boolean = when (type) {
+        "MORNING" -> showMorningPanchangNotification(
+            panchang = panchang,
+            language = prefs.language,
+            rasi = prefs.selectedRasi,
+            includeHoroscopeSummary = false
+        )
+        "HOROSCOPE" -> showDailyHoroscopeNotification(prefs.selectedRasi, prefs.language)
+        "NEWS" -> {
+            val isTelugu = prefs.language == Language.TELUGU
+            val headlines = recentArticles.ifEmpty {
+                listOf(
+                    com.example.data.model.RssArticle(
+                        id = "debug_test_news",
+                        title = if (isTelugu) "ఇది వార్తా నోటిఫికేషన్ పరీక్ష మాత్రమే" else "Debug test: tap to open News screen",
+                        link = "https://shubhodayam.prodxstore.com"
+                    )
+                )
+            }
+            showDailyNewsDigestNotification(headlines, prefs.language, isTest = true)
+        }
+        "CRICKET" -> {
+            val isTelugu = prefs.language == Language.TELUGU
+            val targetMatch = verifiedMatch ?: com.example.data.model.LiveCricketMatch(
+                id = "debug_test_cricket",
+                name = if (isTelugu) "భారత్ క్రికెట్ అలర్ట్ పరీక్ష" else "India Cricket Alert Test"
+            )
+            val title = if (isTelugu) "టెస్ట్: భారత క్రికెట్ అలర్ట్" else "Test: India Cricket Alert"
+            val body = if (verifiedMatch != null) {
+                if (isTelugu) "${verifiedMatch.name} • ${verifiedMatch.status}"
+                else "${verifiedMatch.name} • ${verifiedMatch.status}"
+            } else {
+                if (isTelugu) "ఇది డీబగ్ టెస్ట్ మాత్రమే. నిజమైన మ్యాచ్ డేటా అందుబాటులో ఉన్నప్పుడే లైవ్ అలర్ట్‌లు పంపబడతాయి."
+                else "Debug test only. Live alerts are sent only for verified India international matches."
+            }
+            showIndiaCricketNotification(
+                match = targetMatch,
+                eventType = "TEST",
+                title = title,
+                body = body,
+                notificationId = NOTIFICATION_CRICKET_BASE_ID + 399
+            )
+        }
         "RAHU" -> showRahuKalamReminder(panchang, prefs.language)
         "FESTIVAL" -> showUpcomingFestivalNotification(prefs.language, prefs.selectedCity, onlyIfTomorrowMajor = false)
         else -> false

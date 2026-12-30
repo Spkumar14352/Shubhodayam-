@@ -258,6 +258,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         observeWidgetData()
         observeEclipses()
         observeMorningReminderSchedule()
+        observeAdditionalNotificationSchedules()
         observeRahuAndFestivalReminders()
 
         // Collect user preferences
@@ -473,6 +474,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         notificationsEnabled = notificationsEnabled,
                         morningEnabled = morningEnabled,
                         timeStr = morningTime
+                    )
+                }
+        }
+    }
+
+    private fun observeAdditionalNotificationSchedules() {
+        viewModelScope.launch {
+            repository.userPreferences
+                .map { Triple(it.notificationsEnabled, it.dailyHoroscopeNotificationEnabled, it.dailyHoroscopeNotificationTime) }
+                .distinctUntilChanged()
+                .collectLatest { (notificationsEnabled, horoscopeEnabled, horoscopeTime) ->
+                    com.example.services.DailyHoroscopeReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        horoscopeEnabled = horoscopeEnabled,
+                        timeStr = horoscopeTime
+                    )
+                }
+        }
+
+        viewModelScope.launch {
+            repository.userPreferences
+                .map { Triple(it.notificationsEnabled, it.dailyNewsDigestEnabled, it.dailyNewsDigestTime) }
+                .distinctUntilChanged()
+                .collectLatest { (notificationsEnabled, newsEnabled, newsTime) ->
+                    com.example.services.DailyNewsDigestScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        notificationsEnabled = notificationsEnabled,
+                        newsDigestEnabled = newsEnabled,
+                        timeStr = newsTime
+                    )
+                }
+        }
+
+        viewModelScope.launch {
+            repository.userPreferences
+                .map {
+                    listOf(
+                        it.notificationsEnabled,
+                        it.cricketMatchDayEnabled,
+                        it.cricketPreMatchEnabled,
+                        it.cricketMatchStartEnabled,
+                        it.cricketMatchResultEnabled
+                    )
+                }
+                .distinctUntilChanged()
+                .collectLatest {
+                    com.example.services.IndiaCricketReminderScheduler.syncSchedule(
+                        context = getApplication<Application>(),
+                        prefs = repository.userPreferences.value
                     )
                 }
         }
@@ -824,11 +875,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.setFestivalReminderEnabled(enabled)
     }
 
+    fun setDailyHoroscopeNotificationEnabled(enabled: Boolean) {
+        repository.setDailyHoroscopeNotificationEnabled(enabled)
+    }
+
+    fun setDailyHoroscopeNotificationTime(time: String) {
+        repository.setDailyHoroscopeNotificationTime(time)
+    }
+
+    fun setDailyNewsDigestEnabled(enabled: Boolean) {
+        repository.setDailyNewsDigestEnabled(enabled)
+    }
+
+    fun setDailyNewsDigestTime(time: String) {
+        repository.setDailyNewsDigestTime(time)
+    }
+
+    fun setCricketMatchDayEnabled(enabled: Boolean) {
+        repository.setCricketMatchDayEnabled(enabled)
+    }
+
+    fun setCricketPreMatchEnabled(enabled: Boolean) {
+        repository.setCricketPreMatchEnabled(enabled)
+    }
+
+    fun setCricketMatchStartEnabled(enabled: Boolean) {
+        repository.setCricketMatchStartEnabled(enabled)
+    }
+
+    fun setCricketMatchResultEnabled(enabled: Boolean) {
+        repository.setCricketMatchResultEnabled(enabled)
+    }
+
     fun triggerTestNotification(type: String): Boolean {
+        val state = _uiState.value
+        val verifiedArticles = if (type == "NEWS" &&
+            state.newsSourceType != com.example.data.repository.NewsSourceType.SAMPLE_FALLBACK
+        ) {
+            state.newsArticles.take(3)
+        } else {
+            emptyList()
+        }
+        val verifiedIndiaMatch = if (type == "CRICKET") {
+            val cached = cricketRepository.getCachedMatchesSnapshot()
+            cached?.first?.firstOrNull {
+                com.example.services.IndiaCricketAlertPolicy.isVerifiedIndiaInternationalMatch(it)
+            }
+        } else {
+            null
+        }
         val posted = notificationScheduler.triggerTestNotification(
             type = type,
-            prefs = _uiState.value.userPreferences,
-            panchang = _uiState.value.panchangData
+            prefs = state.userPreferences,
+            panchang = state.panchangData,
+            recentArticles = verifiedArticles,
+            verifiedMatch = verifiedIndiaMatch
         )
         reminderCenterRepository.recordExecution(
             com.example.data.phase4c.ReminderExecutionRecord(
@@ -857,6 +958,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             com.example.services.LocalNotificationScheduler.DEST_HOROSCOPE -> {
                 selectTab(TabItem.MORE)
                 navigateToMoreDestination(MoreDestination.HOROSCOPE)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_NEWS -> {
+                selectTab(TabItem.NEWS)
+            }
+            com.example.services.LocalNotificationScheduler.DEST_CRICKET -> {
+                selectTab(TabItem.MORE)
+                navigateToMoreDestination(MoreDestination.CRICKET)
             }
             com.example.services.LocalNotificationScheduler.DEST_FESTIVALS -> {
                 selectTab(TabItem.MORE)
@@ -1661,6 +1769,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         cricketMinutesAgo = result.lastUpdatedMinutesAgo,
                         isCricketLoading = false,
                         cricketMessage = null
+                    )
+                    com.example.services.IndiaCricketReminderScheduler.onVerifiedMatchesFetched(
+                        context = getApplication<Application>(),
+                        matches = result.matches,
+                        fetchTimeEpochMs = cricketRepository.getLastFetchTimeMillis(),
+                        prefs = repository.userPreferences.value
                     )
                 }
                 is com.example.data.repository.CricketResult.MissingApiKey -> {

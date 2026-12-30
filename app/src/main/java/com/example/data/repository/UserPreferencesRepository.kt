@@ -35,6 +35,14 @@ data class UserPreferences(
     val morningNotificationTime: String = "06:30", // HH:mm
     val rahuKalamReminderEnabled: Boolean = true,
     val festivalReminderEnabled: Boolean = true,
+    val dailyHoroscopeNotificationEnabled: Boolean = true,
+    val dailyHoroscopeNotificationTime: String = "07:00", // HH:mm
+    val dailyNewsDigestEnabled: Boolean = true,
+    val dailyNewsDigestTime: String = "08:00", // HH:mm
+    val cricketMatchDayEnabled: Boolean = true,
+    val cricketPreMatchEnabled: Boolean = true,
+    val cricketMatchStartEnabled: Boolean = false,
+    val cricketMatchResultEnabled: Boolean = false,
     val bookmarkedNewsIds: Set<String> = emptySet(),
     val favoriteChannelIds: Set<String> = emptySet(),
     val cardsShared: Int = 0,
@@ -89,6 +97,14 @@ class UserPreferencesRepository(context: Context) {
         val morningTime = prefs.getString("morning_notification_time", "06:30") ?: "06:30"
         val rahuReminder = prefs.getBoolean("rahu_kalam_reminder_enabled", true)
         val festivalReminder = prefs.getBoolean("festival_reminder_enabled", true)
+        val horoscopeEnabled = prefs.getBoolean("daily_horoscope_notification_enabled", true)
+        val horoscopeTime = prefs.getString("daily_horoscope_notification_time", "07:00") ?: "07:00"
+        val newsDigestEnabled = prefs.getBoolean("daily_news_digest_enabled", true)
+        val newsDigestTime = prefs.getString("daily_news_digest_time", "08:00") ?: "08:00"
+        val cricketMatchDay = prefs.getBoolean("cricket_match_day_enabled", true)
+        val cricketPreMatch = prefs.getBoolean("cricket_pre_match_enabled", true)
+        val cricketMatchStart = prefs.getBoolean("cricket_match_start_enabled", false)
+        val cricketMatchResult = prefs.getBoolean("cricket_match_result_enabled", false)
         val bookmarks = prefs.getStringSet("bookmarked_news", emptySet()) ?: emptySet()
         val favorites = prefs.getStringSet("favorite_channels", emptySet()) ?: emptySet()
         val cardsShared = prefs.getInt("cards_shared", 0)
@@ -106,6 +122,14 @@ class UserPreferencesRepository(context: Context) {
             morningNotificationTime = morningTime,
             rahuKalamReminderEnabled = rahuReminder,
             festivalReminderEnabled = festivalReminder,
+            dailyHoroscopeNotificationEnabled = horoscopeEnabled,
+            dailyHoroscopeNotificationTime = horoscopeTime,
+            dailyNewsDigestEnabled = newsDigestEnabled,
+            dailyNewsDigestTime = newsDigestTime,
+            cricketMatchDayEnabled = cricketMatchDay,
+            cricketPreMatchEnabled = cricketPreMatch,
+            cricketMatchStartEnabled = cricketMatchStart,
+            cricketMatchResultEnabled = cricketMatchResult,
             bookmarkedNewsIds = bookmarks,
             favoriteChannelIds = favorites,
             cardsShared = cardsShared,
@@ -305,6 +329,46 @@ class UserPreferencesRepository(context: Context) {
     fun setFestivalReminderEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("festival_reminder_enabled", enabled).apply()
         _userPreferences.value = _userPreferences.value.copy(festivalReminderEnabled = enabled)
+    }
+
+    fun setDailyHoroscopeNotificationEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("daily_horoscope_notification_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(dailyHoroscopeNotificationEnabled = enabled)
+    }
+
+    fun setDailyHoroscopeNotificationTime(time: String) {
+        prefs.edit().putString("daily_horoscope_notification_time", time).apply()
+        _userPreferences.value = _userPreferences.value.copy(dailyHoroscopeNotificationTime = time)
+    }
+
+    fun setDailyNewsDigestEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("daily_news_digest_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(dailyNewsDigestEnabled = enabled)
+    }
+
+    fun setDailyNewsDigestTime(time: String) {
+        prefs.edit().putString("daily_news_digest_time", time).apply()
+        _userPreferences.value = _userPreferences.value.copy(dailyNewsDigestTime = time)
+    }
+
+    fun setCricketMatchDayEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("cricket_match_day_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(cricketMatchDayEnabled = enabled)
+    }
+
+    fun setCricketPreMatchEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("cricket_pre_match_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(cricketPreMatchEnabled = enabled)
+    }
+
+    fun setCricketMatchStartEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("cricket_match_start_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(cricketMatchStartEnabled = enabled)
+    }
+
+    fun setCricketMatchResultEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("cricket_match_result_enabled", enabled).apply()
+        _userPreferences.value = _userPreferences.value.copy(cricketMatchResultEnabled = enabled)
     }
 
     fun toggleBookmark(newsId: String) {

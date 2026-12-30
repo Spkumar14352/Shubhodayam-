@@ -55,6 +55,25 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
                 timeStr = prefs.morningNotificationTime,
                 forceReplace = true
             )
+            DailyHoroscopeReminderScheduler.syncSchedule(
+                context = appContext,
+                notificationsEnabled = prefs.notificationsEnabled,
+                horoscopeEnabled = prefs.dailyHoroscopeNotificationEnabled,
+                timeStr = prefs.dailyHoroscopeNotificationTime,
+                forceReplace = true
+            )
+            DailyNewsDigestScheduler.syncSchedule(
+                context = appContext,
+                notificationsEnabled = prefs.notificationsEnabled,
+                newsDigestEnabled = prefs.dailyNewsDigestEnabled,
+                timeStr = prefs.dailyNewsDigestTime,
+                forceReplace = true
+            )
+            IndiaCricketReminderScheduler.syncSchedule(
+                context = appContext,
+                prefs = prefs,
+                forceReplace = true
+            )
             RahuKalamReminderScheduler.syncSchedule(
                 context = appContext,
                 notificationsEnabled = prefs.notificationsEnabled,

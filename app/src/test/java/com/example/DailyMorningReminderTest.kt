@@ -115,7 +115,7 @@ class DailyMorningReminderTest {
     }
 
     @Test
-    fun workerPostsDailyPanchangAndHoroscopeNotificationWhenEnabled() = runTest {
+    fun workerPostsDailyPanchangNotificationWithoutDuplicateHoroscopeWhenEnabled() = runTest {
         val repo = UserPreferencesRepository(context)
         repo.setLanguage(Language.ENGLISH)
         repo.setNotificationsEnabled(true)
@@ -134,8 +134,8 @@ class DailyMorningReminderTest {
         val posted = shadowNm.allNotifications.first()
         val title = posted.extras.getCharSequence("android.title")?.toString().orEmpty()
         assertTrue(title.contains("Panchangam"))
-        assertTrue(title.contains("Horoscope"))
-        assertEquals(2, posted.actions.size)
+        assertTrue("Morning Panchangam notification must not duplicate daily Horoscope alert", !title.contains("Horoscope"))
+        assertEquals(1, posted.actions.size)
     }
 
     @Test

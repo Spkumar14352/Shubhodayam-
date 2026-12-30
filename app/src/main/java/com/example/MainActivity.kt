@@ -90,6 +90,18 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val NOTIFICATION_PERMISSION_REQUEST = 41
+        val PROTECTED_MORE_DESTINATIONS = setOf(
+            MoreDestination.DEVOTIONAL,
+            MoreDestination.POOJA,
+            MoreDestination.VRATHAMS,
+            MoreDestination.MY_FAMILY,
+            MoreDestination.BIRTH_PROFILES,
+            MoreDestination.JANMA_KUNDALI,
+            MoreDestination.MARRIAGE_COMPATIBILITY,
+            MoreDestination.REMINDERS,
+            MoreDestination.TEMPLES,
+            MoreDestination.PILGRIMAGE_PLANNER
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -538,13 +550,15 @@ class MainActivity : ComponentActivity() {
         uiState: MainUiState,
         viewModel: MainViewModel
     ) {
+        val actions = androidx.compose.runtime.remember(viewModel) { MoreTabActions(viewModel) }
+        val prefs = uiState.userPreferences
         MoreScreen(
             currentDestination = uiState.moreDestination,
-            language = uiState.userPreferences.language,
-            selectedCity = uiState.userPreferences.selectedCity,
-            selectedRasi = uiState.userPreferences.selectedRasi,
-            themeMode = uiState.userPreferences.themeMode,
-            notificationsEnabled = uiState.userPreferences.notificationsEnabled,
+            language = prefs.language,
+            selectedCity = prefs.selectedCity,
+            selectedRasi = prefs.selectedRasi,
+            themeMode = prefs.themeMode,
+            notificationsEnabled = prefs.notificationsEnabled,
             selectedRadioCategory = uiState.selectedRadioCategory,
             radioStations = uiState.radioStations,
             isRadioLoadingStations = uiState.isRadioLoadingStations,
@@ -553,23 +567,12 @@ class MainActivity : ComponentActivity() {
             isCricketLoading = uiState.isCricketLoading,
             cricketMinutesAgo = uiState.cricketMinutesAgo,
             cricketMessage = uiState.cricketMessage,
-            onRefreshCricket = { viewModel.loadCricketMatches(forceRefresh = true) },
+            onRefreshCricket = actions.onRefreshCricket,
             aiPanditMessages = uiState.aiPanditMessages,
             isPanditThinking = uiState.isPanditThinking,
-            onNavigate = { dest -> viewModel.navigateToMoreDestination(dest) },
+            onNavigate = actions.onNavigate,
             onBack = {
-                val wasProtected = uiState.moreDestination in setOf(
-                    MoreDestination.DEVOTIONAL,
-                    MoreDestination.POOJA,
-                    MoreDestination.VRATHAMS,
-                    MoreDestination.MY_FAMILY,
-                    MoreDestination.BIRTH_PROFILES,
-                    MoreDestination.JANMA_KUNDALI,
-                    MoreDestination.MARRIAGE_COMPATIBILITY,
-                    MoreDestination.REMINDERS,
-                    MoreDestination.TEMPLES,
-                    MoreDestination.PILGRIMAGE_PLANNER
-                )
+                val wasProtected = uiState.moreDestination in PROTECTED_MORE_DESTINATIONS
                 val hasActiveGuidedSession = uiState.poojaCompanionState.activeSession != null
                 viewModel.navigateBackFromMore()
                 if (!wasProtected && !hasActiveGuidedSession && !uiState.radioPlayerState.isPlaying) {
@@ -579,106 +582,120 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             },
-            onLanguageChange = { viewModel.setLanguage(it) },
-            onCityChange = { viewModel.setCity(it) },
-            onRasiChange = { viewModel.setRasi(it) },
-            onThemeModeChange = { viewModel.setThemeMode(it) },
-            onNotificationsToggle = { viewModel.setNotificationsEnabled(it) },
-            morningNotifEnabled = uiState.userPreferences.morningNotificationEnabled,
-            morningNotifTime = uiState.userPreferences.morningNotificationTime,
-            rahuReminderEnabled = uiState.userPreferences.rahuKalamReminderEnabled,
-            festivalReminderEnabled = uiState.userPreferences.festivalReminderEnabled,
-            onMorningNotifToggle = { viewModel.setMorningNotificationEnabled(it) },
-            onMorningTimeChange = { viewModel.setMorningNotificationTime(it) },
-            onRahuReminderToggle = { viewModel.setRahuKalamReminderEnabled(it) },
-            onFestivalReminderToggle = { viewModel.setFestivalReminderEnabled(it) },
-            onTestNotification = { viewModel.triggerTestNotification(it) },
-            onSelectRadioCategory = { viewModel.selectRadioCategory(it) },
-            onSelectRadioStation = { viewModel.playRadioStation(it) },
-            onToggleRadioPlay = { viewModel.toggleRadioPlay() },
-            onStopRadio = { viewModel.stopRadio() },
-            onClearRadioError = { viewModel.clearRadioError() },
-            onSendPanditMessage = { viewModel.askAiPandit(it) },
-            onRetryPanditMessage = { viewModel.retryAiPanditMessage(it) },
-            onRegeneratePanditMessage = { viewModel.regenerateAiPanditMessage(it) },
-            onClearPanditConversation = { viewModel.clearAiPanditConversation() },
-            onCancelPanditRequest = { viewModel.cancelAiPanditRequest() },
+            onLanguageChange = actions.onLanguageChange,
+            onCityChange = actions.onCityChange,
+            onRasiChange = actions.onRasiChange,
+            onThemeModeChange = actions.onThemeModeChange,
+            onNotificationsToggle = actions.onNotificationsToggle,
+            morningNotifEnabled = prefs.morningNotificationEnabled,
+            morningNotifTime = prefs.morningNotificationTime,
+            rahuReminderEnabled = prefs.rahuKalamReminderEnabled,
+            festivalReminderEnabled = prefs.festivalReminderEnabled,
+            horoscopeNotifEnabled = prefs.dailyHoroscopeNotificationEnabled,
+            horoscopeNotifTime = prefs.dailyHoroscopeNotificationTime,
+            newsDigestEnabled = prefs.dailyNewsDigestEnabled,
+            newsDigestTime = prefs.dailyNewsDigestTime,
+            cricketMatchDayEnabled = prefs.cricketMatchDayEnabled,
+            cricketPreMatchEnabled = prefs.cricketPreMatchEnabled,
+            cricketMatchStartEnabled = prefs.cricketMatchStartEnabled,
+            cricketMatchResultEnabled = prefs.cricketMatchResultEnabled,
+            onMorningNotifToggle = actions.onMorningNotifToggle,
+            onMorningTimeChange = actions.onMorningTimeChange,
+            onRahuReminderToggle = actions.onRahuReminderToggle,
+            onFestivalReminderToggle = actions.onFestivalReminderToggle,
+            onHoroscopeNotifToggle = actions.onHoroscopeNotifToggle,
+            onHoroscopeTimeChange = actions.onHoroscopeTimeChange,
+            onNewsDigestToggle = actions.onNewsDigestToggle,
+            onNewsDigestTimeChange = actions.onNewsDigestTimeChange,
+            onCricketMatchDayToggle = actions.onCricketMatchDayToggle,
+            onCricketPreMatchToggle = actions.onCricketPreMatchToggle,
+            onCricketMatchStartToggle = actions.onCricketMatchStartToggle,
+            onCricketMatchResultToggle = actions.onCricketMatchResultToggle,
+            onTestNotification = actions.onTestNotification,
+            onSelectRadioCategory = actions.onSelectRadioCategory,
+            onSelectRadioStation = actions.onSelectRadioStation,
+            onToggleRadioPlay = actions.onToggleRadioPlay,
+            onStopRadio = actions.onStopRadio,
+            onClearRadioError = actions.onClearRadioError,
+            onSendPanditMessage = actions.onSendPanditMessage,
+            onRetryPanditMessage = actions.onRetryPanditMessage,
+            onRegeneratePanditMessage = actions.onRegeneratePanditMessage,
+            onClearPanditConversation = actions.onClearPanditConversation,
+            onCancelPanditRequest = actions.onCancelPanditRequest,
             panditContextLabel = com.example.services.PanchangPromptContext.from(
                 panchang = uiState.panchangData,
-                city = uiState.userPreferences.selectedCity,
-                language = uiState.userPreferences.language
-            ).displayLabel(uiState.userPreferences.language),
+                city = prefs.selectedCity,
+                language = prefs.language
+            ).displayLabel(prefs.language),
             panditMode = uiState.panditMode,
             panditSelectedProfileId = uiState.panditSelectedProfileId,
             panditSelectedCategory = uiState.panditSelectedCategory,
             panditAstrologySummaryLine = uiState.panditAstrologySummaryLine,
             panditConsentGranted = uiState.panditConsentGranted,
             panditConsentPreviewLines = uiState.panditConsentPreviewLines,
-            onSelectPanditMode = { viewModel.setPanditMode(it) },
-            onSelectPanditProfile = { viewModel.selectPanditProfile(it) },
-            onSelectCategoryAndSendPandit = { cat, q -> viewModel.askAiPandit(q, cat) },
-            onRequestPanditConsentPreview = { viewModel.refreshPanditAstrologyContext() },
-            onGrantPanditConsent = { viewModel.grantPersonalizedPanditConsent(it) },
-            onRevokePanditConsent = { viewModel.revokePersonalizedPanditConsent() },
-            savedGreetingName = uiState.userPreferences.lastGreetingName,
-            savedCreations = uiState.userPreferences.savedCreations,
-            onSaveGreetingName = { viewModel.saveGreetingName(it) },
-            onSaveCreation = { viewModel.addSavedCreation(it) },
-            onDeleteCreation = { viewModel.deleteSavedCreation(it) },
-            onShowMessage = { viewModel.showMessage(it) },
-            babyNameShortlist = uiState.userPreferences.babyNameShortlist,
-            onToggleBabyNameShortlist = { viewModel.toggleBabyNameShortlist(it) },
-            onBabyNamesCardShared = { viewModel.onCardShared() },
-            numerologyProfiles = uiState.userPreferences.numerologyProfiles,
-            selectedNumerologyProfileId = uiState.userPreferences.selectedNumerologyProfileId,
-            onSaveNumerologyProfile = { viewModel.saveNumerologyProfile(it) },
-            onDeleteNumerologyProfile = { viewModel.deleteNumerologyProfile(it) },
-            onSelectNumerologyProfile = { viewModel.selectNumerologyProfile(it) },
-            onNumerologyCardShared = { viewModel.onCardShared() },
+            onSelectPanditMode = actions.onSelectPanditMode,
+            onSelectPanditProfile = actions.onSelectPanditProfile,
+            onSelectCategoryAndSendPandit = actions.onSelectCategoryAndSendPandit,
+            onRequestPanditConsentPreview = actions.onRequestPanditConsentPreview,
+            onGrantPanditConsent = actions.onGrantPanditConsent,
+            onRevokePanditConsent = actions.onRevokePanditConsent,
+            savedGreetingName = prefs.lastGreetingName,
+            savedCreations = prefs.savedCreations,
+            onSaveGreetingName = actions.onSaveGreetingName,
+            onSaveCreation = actions.onSaveCreation,
+            onDeleteCreation = actions.onDeleteCreation,
+            onShowMessage = actions.onShowMessage,
+            babyNameShortlist = prefs.babyNameShortlist,
+            onToggleBabyNameShortlist = actions.onToggleBabyNameShortlist,
+            onBabyNamesCardShared = actions.onBabyNamesCardShared,
+            numerologyProfiles = prefs.numerologyProfiles,
+            selectedNumerologyProfileId = prefs.selectedNumerologyProfileId,
+            onSaveNumerologyProfile = actions.onSaveNumerologyProfile,
+            onDeleteNumerologyProfile = actions.onDeleteNumerologyProfile,
+            onSelectNumerologyProfile = actions.onSelectNumerologyProfile,
+            onNumerologyCardShared = actions.onNumerologyCardShared,
             eclipses = uiState.eclipses,
-            onOpenLiveTv = { viewModel.selectTab(TabItem.LIVE_TV) },
+            onOpenLiveTv = actions.onOpenLiveTv,
             devotionalUserState = uiState.devotionalUserState,
             selectedDevotionalId = uiState.selectedDevotionalId,
-            onSelectDevotionalEntry = { id -> viewModel.openDevotionalEntry(id) },
-            onCloseDevotionalEntry = { viewModel.closeDevotionalEntry() },
-            onToggleDevotionalFavorite = { id -> viewModel.toggleDevotionalFavorite(id) },
-            onDevotionalTextSizeChange = { sp -> viewModel.setDevotionalTextSize(sp) },
-            onDevotionalReadingModeChange = { enabled -> viewModel.setDevotionalReadingMode(enabled) },
-            onPlayDevotionalAudio = { track, queue -> viewModel.playDevotionalTrack(track, queue) },
-            onSeekAudioTo = { ms -> viewModel.seekAudioTo(ms) },
-            onNextAudioTrack = { viewModel.nextAudioTrack() },
-            onPreviousAudioTrack = { viewModel.previousAudioTrack() },
-            onSetAudioSleepTimer = { mins -> viewModel.setAudioSleepTimer(mins) },
+            onSelectDevotionalEntry = actions.onSelectDevotionalEntry,
+            onCloseDevotionalEntry = actions.onCloseDevotionalEntry,
+            onToggleDevotionalFavorite = actions.onToggleDevotionalFavorite,
+            onDevotionalTextSizeChange = actions.onDevotionalTextSizeChange,
+            onDevotionalReadingModeChange = actions.onDevotionalReadingModeChange,
+            onPlayDevotionalAudio = actions.onPlayDevotionalAudio,
+            onSeekAudioTo = actions.onSeekAudioTo,
+            onNextAudioTrack = actions.onNextAudioTrack,
+            onPreviousAudioTrack = actions.onPreviousAudioTrack,
+            onSetAudioSleepTimer = actions.onSetAudioSleepTimer,
             poojaCompanionState = uiState.poojaCompanionState,
             selectedPoojaId = uiState.selectedPoojaId,
             startPoojaInGuidedMode = uiState.startPoojaInGuidedMode,
-            onSelectPooja = { id, guided -> viewModel.openPoojaEntry(id, guided) },
-            onClosePooja = { viewModel.closePoojaEntry() },
-            onTogglePoojaFavorite = { id -> viewModel.togglePoojaFavorite(id) },
-            onToggleFestivalFavorite = { id -> viewModel.toggleFestivalFavorite(id) },
-            onToggleSamagri = { key, itemId -> viewModel.toggleSamagriItem(key, itemId) },
-            onSetAllSamagri = { key, ids, checked -> viewModel.setAllSamagriChecked(key, ids, checked) },
-            onAddCustomSamagri = { key, name, builtIn -> viewModel.addCustomSamagri(key, name, builtIn) },
-            onRemoveCustomSamagri = { key, itemId -> viewModel.removeCustomSamagri(key, itemId) },
-            onResetChecklist = { key -> viewModel.resetChecklist(key) },
-            onUpdatePoojaSession = { id, idx, completed, awake ->
-                viewModel.updateGuidedPoojaSession(id, idx, completed, awake)
-            },
-            onClearPoojaSession = { viewModel.clearGuidedPoojaSession() },
-            onPoojaTextSizeChange = { sp -> viewModel.setPoojaTextSize(sp) },
-            onPoojaReadingModeChange = { enabled -> viewModel.setPoojaReadingMode(enabled) },
-            onUpdatePhase4BReminders = { rem -> viewModel.updatePhase4BReminders(rem) },
-            userPreferences = uiState.userPreferences,
+            onSelectPooja = actions.onSelectPooja,
+            onClosePooja = actions.onClosePooja,
+            onTogglePoojaFavorite = actions.onTogglePoojaFavorite,
+            onToggleFestivalFavorite = actions.onToggleFestivalFavorite,
+            onToggleSamagri = actions.onToggleSamagri,
+            onSetAllSamagri = actions.onSetAllSamagri,
+            onAddCustomSamagri = actions.onAddCustomSamagri,
+            onRemoveCustomSamagri = actions.onRemoveCustomSamagri,
+            onResetChecklist = actions.onResetChecklist,
+            onUpdatePoojaSession = actions.onUpdatePoojaSession,
+            onClearPoojaSession = actions.onClearPoojaSession,
+            onPoojaTextSizeChange = actions.onPoojaTextSizeChange,
+            onPoojaReadingModeChange = actions.onPoojaReadingModeChange,
+            onUpdatePhase4BReminders = actions.onUpdatePhase4BReminders,
+            userPreferences = prefs,
             familyAndEventsState = uiState.familyAndEventsState,
             reminderCenterState = uiState.reminderCenterState,
-            onSelectActiveFamilyProfile = { viewModel.selectActiveFamilyProfile(it) },
-            onSaveFamilyProfile = { viewModel.saveFamilyProfile(it) },
-            onDeleteFamilyProfile = { viewModel.deleteFamilyProfile(it) },
-            onImportFamilyFromNumerology = { viewModel.importFamilyFromNumerology() },
-            onSavePersonalEvent = { viewModel.savePersonalEvent(it) },
-            onDeletePersonalEvent = { viewModel.deletePersonalEvent(it) },
-            onTogglePersonalEventEnabled = { viewModel.togglePersonalEventEnabled(it) },
-            onClearAllLocalFamilyData = { viewModel.clearAllLocalFamilyData() },
+            onSelectActiveFamilyProfile = actions.onSelectActiveFamilyProfile,
+            onSaveFamilyProfile = actions.onSaveFamilyProfile,
+            onDeleteFamilyProfile = actions.onDeleteFamilyProfile,
+            onImportFamilyFromNumerology = actions.onImportFamilyFromNumerology,
+            onSavePersonalEvent = actions.onSavePersonalEvent,
+            onDeletePersonalEvent = actions.onDeletePersonalEvent,
+            onTogglePersonalEventEnabled = actions.onTogglePersonalEventEnabled,
+            onClearAllLocalFamilyData = actions.onClearAllLocalFamilyData,
             birthProfilesState = uiState.birthProfilesState,
             kundaliUiState = uiState.kundaliUiState,
             dashaUiState = uiState.dashaUiState,
@@ -686,70 +703,200 @@ class MainActivity : ComponentActivity() {
             transitReferenceDate = uiState.transitReferenceDate,
             transitUiState = uiState.transitUiState,
             transitEventsUiState = uiState.transitEventsUiState,
-            onSelectDashaYearConvention = { viewModel.setDashaYearConvention(it) },
-            onRetryDasha = { viewModel.retryActiveDasha() },
-            onSelectTransitDate = { viewModel.setTransitReferenceDate(it) },
-            onSearchTransitEvents = { viewModel.searchTransitEvents(it) },
-            onCancelTransitEventSearch = { viewModel.cancelTransitEventSearch() },
+            onSelectDashaYearConvention = actions.onSelectDashaYearConvention,
+            onRetryDasha = actions.onRetryDasha,
+            onSelectTransitDate = actions.onSelectTransitDate,
+            onSearchTransitEvents = actions.onSearchTransitEvents,
+            onCancelTransitEventSearch = actions.onCancelTransitEventSearch,
             compatibilityUiState = uiState.compatibilityUiState,
             compatibilityPersonAId = uiState.compatibilityPersonAId,
             compatibilityPersonBId = uiState.compatibilityPersonBId,
             compatibilityRoleMode = uiState.compatibilityRoleMode,
             compatibilityIncludeRegional = uiState.compatibilityIncludeRegional,
             compatibilityIncludeKuja = uiState.compatibilityIncludeKuja,
-            onSelectCompatibilityA = { viewModel.selectCompatibilityProfileA(it) },
-            onSelectCompatibilityB = { viewModel.selectCompatibilityProfileB(it) },
-            onSelectCompatibilityRoleMode = { viewModel.setCompatibilityRoleMode(it) },
-            onToggleCompatibilityRegional = { viewModel.setCompatibilityIncludeRegional(it) },
-            onToggleCompatibilityKuja = { viewModel.setCompatibilityIncludeKuja(it) },
-            onSwapCompatibility = { viewModel.swapCompatibilityProfiles() },
-            onCompareCompatibility = { viewModel.compareCompatibilityProfiles() },
-            onClearCompatibility = { viewModel.clearCompatibility() },
-            onSelectActiveBirthProfile = { viewModel.selectActiveBirthProfile(it) },
-            onSaveBirthProfile = { profile, cb -> viewModel.saveBirthProfile(profile, cb) },
-            onDeleteBirthProfile = { id, cb -> viewModel.deleteBirthProfile(id, cb) },
-            onClearAllBirthProfiles = { cb -> viewModel.clearAllBirthProfiles(cb) },
-            onRetryLoadBirthProfiles = { viewModel.retryLoadBirthProfiles() },
-            onResetLockedBirthProfileStorage = { confirmed, cb ->
-                viewModel.resetLockedBirthProfileStorage(confirmed, cb)
-            },
-            onViewKundaliForProfile = { id -> viewModel.openKundaliForProfile(id) },
-            onDismissBirthProfileError = { viewModel.clearBirthProfileErrorBanner() },
-            onToggleFestivalSubscription = { viewModel.toggleFestivalSubscription(it) },
-            onSetPersonalEventRemindersEnabled = { viewModel.setPersonalEventRemindersEnabled(it) },
-            onSetShowUpcomingEventOnWidget = { viewModel.setShowUpcomingEventOnWidget(it) },
-            onClearReminderHistory = { viewModel.clearReminderHistory() },
-            onTriggerTestNotificationWithResult = { viewModel.triggerTestNotification(it) },
+            onSelectCompatibilityA = actions.onSelectCompatibilityA,
+            onSelectCompatibilityB = actions.onSelectCompatibilityB,
+            onSelectCompatibilityRoleMode = actions.onSelectCompatibilityRoleMode,
+            onToggleCompatibilityRegional = actions.onToggleCompatibilityRegional,
+            onToggleCompatibilityKuja = actions.onToggleCompatibilityKuja,
+            onSwapCompatibility = actions.onSwapCompatibility,
+            onCompareCompatibility = actions.onCompareCompatibility,
+            onClearCompatibility = actions.onClearCompatibility,
+            onSelectActiveBirthProfile = actions.onSelectActiveBirthProfile,
+            onSaveBirthProfile = actions.onSaveBirthProfile,
+            onDeleteBirthProfile = actions.onDeleteBirthProfile,
+            onClearAllBirthProfiles = actions.onClearAllBirthProfiles,
+            onRetryLoadBirthProfiles = actions.onRetryLoadBirthProfiles,
+            onResetLockedBirthProfileStorage = actions.onResetLockedBirthProfileStorage,
+            onViewKundaliForProfile = actions.onViewKundaliForProfile,
+            onDismissBirthProfileError = actions.onDismissBirthProfileError,
+            onToggleFestivalSubscription = actions.onToggleFestivalSubscription,
+            onSetPersonalEventRemindersEnabled = actions.onSetPersonalEventRemindersEnabled,
+            onSetShowUpcomingEventOnWidget = actions.onSetShowUpcomingEventOnWidget,
+            onClearReminderHistory = actions.onClearReminderHistory,
+            onTriggerTestNotificationWithResult = actions.onTriggerTestNotificationWithResult,
             templeUserState = uiState.templeUserState,
             pilgrimagePlannerState = uiState.pilgrimagePlannerState,
             selectedTempleId = uiState.selectedTempleId,
-            onSelectTemple = { viewModel.openTemple(it) },
-            onToggleTempleFavorite = { viewModel.toggleTempleFavorite(it) },
-            onToggleTempleVisited = { viewModel.toggleTempleVisited(it) },
-            onSaveTempleNote = { id, note -> viewModel.saveTempleNote(id, note) },
-            onCreatePilgrimagePlan = { title, date, notes -> viewModel.createPilgrimagePlan(title, date, notes) },
-            onCreatePlanWithTemple = { title, tId -> viewModel.createPlanWithTemple(title, tId) },
-            onDeletePilgrimagePlan = { viewModel.deletePilgrimagePlan(it) },
-            onSelectActivePilgrimagePlan = { viewModel.selectActivePilgrimagePlan(it) },
-            onAddTempleToPlan = { pId, tId -> viewModel.addTempleToPlan(pId, tId) },
-            onRemoveStopFromPlan = { pId, tId -> viewModel.removeStopFromPlan(pId, tId) },
-            onMovePlanStopUp = { pId, tId -> viewModel.movePlanStopUp(pId, tId) },
-            onMovePlanStopDown = { pId, tId -> viewModel.movePlanStopDown(pId, tId) },
-            onTogglePlanStopVisited = { pId, tId -> viewModel.togglePlanStopVisited(pId, tId) },
-            onOptimizePlanOrder = { pId, lat, lon -> viewModel.optimizePlanOrder(pId, lat, lon) },
-            onClearTempleHistory = { viewModel.clearTempleHistory() },
-            onAddPilgrimagePlanReminder = { viewModel.addPilgrimagePlanReminder(it) },
-            onFormatPlanShareText = { plan, includeNotes -> viewModel.formatPlanShareText(plan, includeNotes) },
+            onSelectTemple = actions.onSelectTemple,
+            onToggleTempleFavorite = actions.onToggleTempleFavorite,
+            onToggleTempleVisited = actions.onToggleTempleVisited,
+            onSaveTempleNote = actions.onSaveTempleNote,
+            onCreatePilgrimagePlan = actions.onCreatePilgrimagePlan,
+            onCreatePlanWithTemple = actions.onCreatePlanWithTemple,
+            onDeletePilgrimagePlan = actions.onDeletePilgrimagePlan,
+            onSelectActivePilgrimagePlan = actions.onSelectActivePilgrimagePlan,
+            onAddTempleToPlan = actions.onAddTempleToPlan,
+            onRemoveStopFromPlan = actions.onRemoveStopFromPlan,
+            onMovePlanStopUp = actions.onMovePlanStopUp,
+            onMovePlanStopDown = actions.onMovePlanStopDown,
+            onTogglePlanStopVisited = actions.onTogglePlanStopVisited,
+            onOptimizePlanOrder = actions.onOptimizePlanOrder,
+            onClearTempleHistory = actions.onClearTempleHistory,
+            onAddPilgrimagePlanReminder = actions.onAddPilgrimagePlanReminder,
+            onFormatPlanShareText = actions.onFormatPlanShareText,
             templeOrigin = uiState.templeOrigin,
             isFetchingTempleLocation = uiState.isFetchingTempleLocation,
             templeLocationError = uiState.templeLocationError,
-            onRequestCurrentLocation = { mode -> viewModel.requestCurrentDeviceLocation(mode) },
-            onRefreshTempleLocation = { viewModel.refreshTempleLocation() },
-            onCancelTempleLocationFetch = { viewModel.cancelTempleLocationFetch() },
-            onTempleLocationPermissionDenied = { viewModel.onTempleLocationPermissionDenied(it) },
-            onSelectTempleManualCity = { viewModel.selectTempleManualCity(it) },
-            onClearTempleLocationPreference = { viewModel.clearTempleLocationPreference() },
-            onApplyTempleCityToPanchangam = { viewModel.applyTempleCityToPanchangam(it) }
+            onRequestCurrentLocation = actions.onRequestCurrentLocation,
+            onRefreshTempleLocation = actions.onRefreshTempleLocation,
+            onCancelTempleLocationFetch = actions.onCancelTempleLocationFetch,
+            onTempleLocationPermissionDenied = actions.onTempleLocationPermissionDenied,
+            onSelectTempleManualCity = actions.onSelectTempleManualCity,
+            onClearTempleLocationPreference = actions.onClearTempleLocationPreference,
+            onApplyTempleCityToPanchangam = actions.onApplyTempleCityToPanchangam
         )
+    }
+
+    private class MoreTabActions(viewModel: MainViewModel) {
+        val onRefreshCricket: () -> Unit = { viewModel.loadCricketMatches(forceRefresh = true) }
+        val onNavigate: (MoreDestination) -> Unit = { viewModel.navigateToMoreDestination(it) }
+        val onLanguageChange: (com.example.data.model.Language) -> Unit = { viewModel.setLanguage(it) }
+        val onCityChange: (com.example.data.model.City) -> Unit = { viewModel.setCity(it) }
+        val onRasiChange: (com.example.data.model.Rasi) -> Unit = { viewModel.setRasi(it) }
+        val onThemeModeChange: (com.example.data.model.ThemeMode) -> Unit = { viewModel.setThemeMode(it) }
+        val onNotificationsToggle: (Boolean) -> Unit = { viewModel.setNotificationsEnabled(it) }
+        val onMorningNotifToggle: (Boolean) -> Unit = { viewModel.setMorningNotificationEnabled(it) }
+        val onMorningTimeChange: (String) -> Unit = { viewModel.setMorningNotificationTime(it) }
+        val onRahuReminderToggle: (Boolean) -> Unit = { viewModel.setRahuKalamReminderEnabled(it) }
+        val onFestivalReminderToggle: (Boolean) -> Unit = { viewModel.setFestivalReminderEnabled(it) }
+        val onHoroscopeNotifToggle: (Boolean) -> Unit = { viewModel.setDailyHoroscopeNotificationEnabled(it) }
+        val onHoroscopeTimeChange: (String) -> Unit = { viewModel.setDailyHoroscopeNotificationTime(it) }
+        val onNewsDigestToggle: (Boolean) -> Unit = { viewModel.setDailyNewsDigestEnabled(it) }
+        val onNewsDigestTimeChange: (String) -> Unit = { viewModel.setDailyNewsDigestTime(it) }
+        val onCricketMatchDayToggle: (Boolean) -> Unit = { viewModel.setCricketMatchDayEnabled(it) }
+        val onCricketPreMatchToggle: (Boolean) -> Unit = { viewModel.setCricketPreMatchEnabled(it) }
+        val onCricketMatchStartToggle: (Boolean) -> Unit = { viewModel.setCricketMatchStartEnabled(it) }
+        val onCricketMatchResultToggle: (Boolean) -> Unit = { viewModel.setCricketMatchResultEnabled(it) }
+        val onTestNotification: (String) -> Unit = { viewModel.triggerTestNotification(it) }
+        val onSelectRadioCategory: (String) -> Unit = { viewModel.selectRadioCategory(it) }
+        val onSelectRadioStation: (com.example.data.model.RadioBrowserStation) -> Unit = { viewModel.playRadioStation(it) }
+        val onToggleRadioPlay: () -> Unit = { viewModel.toggleRadioPlay() }
+        val onStopRadio: () -> Unit = { viewModel.stopRadio() }
+        val onClearRadioError: () -> Unit = { viewModel.clearRadioError() }
+        val onSendPanditMessage: (String) -> Unit = { viewModel.askAiPandit(it) }
+        val onRetryPanditMessage: (String) -> Unit = { viewModel.retryAiPanditMessage(it) }
+        val onRegeneratePanditMessage: (String) -> Unit = { viewModel.regenerateAiPanditMessage(it) }
+        val onClearPanditConversation: () -> Unit = { viewModel.clearAiPanditConversation() }
+        val onCancelPanditRequest: () -> Unit = { viewModel.cancelAiPanditRequest() }
+        val onSelectPanditMode: (com.example.services.PanditMode) -> Unit = { viewModel.setPanditMode(it) }
+        val onSelectPanditProfile: (String) -> Unit = { viewModel.selectPanditProfile(it) }
+        val onSelectCategoryAndSendPandit: (com.example.services.PanditQuestionCategory, String) -> Unit = { cat, q -> viewModel.askAiPandit(q, cat) }
+        val onRequestPanditConsentPreview: () -> Unit = { viewModel.refreshPanditAstrologyContext() }
+        val onGrantPanditConsent: (com.example.services.PanditMode) -> Unit = { viewModel.grantPersonalizedPanditConsent(it) }
+        val onRevokePanditConsent: () -> Unit = { viewModel.revokePersonalizedPanditConsent() }
+        val onSaveGreetingName: (String) -> Unit = { viewModel.saveGreetingName(it) }
+        val onSaveCreation: (com.example.data.model.SavedGreeting) -> Unit = { viewModel.addSavedCreation(it) }
+        val onDeleteCreation: (String) -> Unit = { viewModel.deleteSavedCreation(it) }
+        val onShowMessage: (String) -> Unit = { viewModel.showMessage(it) }
+        val onToggleBabyNameShortlist: (com.example.data.model.ShortlistedName) -> Unit = { viewModel.toggleBabyNameShortlist(it) }
+        val onBabyNamesCardShared: () -> Unit = { viewModel.onCardShared() }
+        val onSaveNumerologyProfile: (com.example.data.model.NumerologyProfile) -> Unit = { viewModel.saveNumerologyProfile(it) }
+        val onDeleteNumerologyProfile: (String) -> Unit = { viewModel.deleteNumerologyProfile(it) }
+        val onSelectNumerologyProfile: (String) -> Unit = { viewModel.selectNumerologyProfile(it) }
+        val onNumerologyCardShared: () -> Unit = { viewModel.onCardShared() }
+        val onOpenLiveTv: () -> Unit = { viewModel.selectTab(TabItem.LIVE_TV) }
+        val onSelectDevotionalEntry: (String) -> Unit = { viewModel.openDevotionalEntry(it) }
+        val onCloseDevotionalEntry: () -> Unit = { viewModel.closeDevotionalEntry() }
+        val onToggleDevotionalFavorite: (String) -> Unit = { viewModel.toggleDevotionalFavorite(it) }
+        val onDevotionalTextSizeChange: (Float) -> Unit = { viewModel.setDevotionalTextSize(it) }
+        val onDevotionalReadingModeChange: (Boolean) -> Unit = { viewModel.setDevotionalReadingMode(it) }
+        val onPlayDevotionalAudio: (com.example.services.AudioTrackItem, List<com.example.services.AudioTrackItem>) -> Unit = { track, queue -> viewModel.playDevotionalTrack(track, queue) }
+        val onSeekAudioTo: (Long) -> Unit = { viewModel.seekAudioTo(it) }
+        val onNextAudioTrack: () -> Unit = { viewModel.nextAudioTrack() }
+        val onPreviousAudioTrack: () -> Unit = { viewModel.previousAudioTrack() }
+        val onSetAudioSleepTimer: (Int?) -> Unit = { viewModel.setAudioSleepTimer(it) }
+        val onSelectPooja: (String, Boolean) -> Unit = { id, guided -> viewModel.openPoojaEntry(id, guided) }
+        val onClosePooja: () -> Unit = { viewModel.closePoojaEntry() }
+        val onTogglePoojaFavorite: (String) -> Unit = { viewModel.togglePoojaFavorite(it) }
+        val onToggleFestivalFavorite: (String) -> Unit = { viewModel.toggleFestivalFavorite(it) }
+        val onToggleSamagri: (String, String) -> Unit = { key, itemId -> viewModel.toggleSamagriItem(key, itemId) }
+        val onSetAllSamagri: (String, List<String>, Boolean) -> Unit = { key, ids, checked -> viewModel.setAllSamagriChecked(key, ids, checked) }
+        val onAddCustomSamagri: (String, String, List<com.example.data.pooja.SamagriItem>) -> Boolean = { key, name, builtIn -> viewModel.addCustomSamagri(key, name, builtIn) }
+        val onRemoveCustomSamagri: (String, String) -> Unit = { key, itemId -> viewModel.removeCustomSamagri(key, itemId) }
+        val onResetChecklist: (String) -> Unit = { viewModel.resetChecklist(it) }
+        val onUpdatePoojaSession: (String, Int, Set<Int>, Boolean) -> Unit = { id, idx, completed, awake -> viewModel.updateGuidedPoojaSession(id, idx, completed, awake) }
+        val onClearPoojaSession: () -> Unit = { viewModel.clearGuidedPoojaSession() }
+        val onPoojaTextSizeChange: (Float) -> Unit = { viewModel.setPoojaTextSize(it) }
+        val onPoojaReadingModeChange: (Boolean) -> Unit = { viewModel.setPoojaReadingMode(it) }
+        val onUpdatePhase4BReminders: (com.example.data.repository.Phase4BReminderPreferences) -> Unit = { viewModel.updatePhase4BReminders(it) }
+        val onSelectActiveFamilyProfile: (String) -> Unit = { viewModel.selectActiveFamilyProfile(it) }
+        val onSaveFamilyProfile: (com.example.data.phase4c.FamilyProfile) -> Unit = { viewModel.saveFamilyProfile(it) }
+        val onDeleteFamilyProfile: (String) -> Unit = { viewModel.deleteFamilyProfile(it) }
+        val onImportFamilyFromNumerology: () -> Int = { viewModel.importFamilyFromNumerology() }
+        val onSavePersonalEvent: (com.example.data.phase4c.PersonalEvent) -> Unit = { viewModel.savePersonalEvent(it) }
+        val onDeletePersonalEvent: (String) -> Unit = { viewModel.deletePersonalEvent(it) }
+        val onTogglePersonalEventEnabled: (String) -> Unit = { viewModel.togglePersonalEventEnabled(it) }
+        val onClearAllLocalFamilyData: () -> Unit = { viewModel.clearAllLocalFamilyData() }
+        val onSelectDashaYearConvention: (com.example.astrology.dasha.DashaYearConvention) -> Unit = { viewModel.setDashaYearConvention(it) }
+        val onRetryDasha: () -> Unit = { viewModel.retryActiveDasha() }
+        val onSelectTransitDate: (java.time.LocalDate) -> Unit = { viewModel.setTransitReferenceDate(it) }
+        val onSearchTransitEvents: (Int) -> Unit = { viewModel.searchTransitEvents(it) }
+        val onCancelTransitEventSearch: () -> Unit = { viewModel.cancelTransitEventSearch() }
+        val onSelectCompatibilityA: (String?) -> Unit = { viewModel.selectCompatibilityProfileA(it) }
+        val onSelectCompatibilityB: (String?) -> Unit = { viewModel.selectCompatibilityProfileB(it) }
+        val onSelectCompatibilityRoleMode: (com.example.astrology.compatibility.CompatibilityRoleMode) -> Unit = { viewModel.setCompatibilityRoleMode(it) }
+        val onToggleCompatibilityRegional: (Boolean) -> Unit = { viewModel.setCompatibilityIncludeRegional(it) }
+        val onToggleCompatibilityKuja: (Boolean) -> Unit = { viewModel.setCompatibilityIncludeKuja(it) }
+        val onSwapCompatibility: () -> Unit = { viewModel.swapCompatibilityProfiles() }
+        val onCompareCompatibility: () -> Unit = { viewModel.compareCompatibilityProfiles() }
+        val onClearCompatibility: () -> Unit = { viewModel.clearCompatibility() }
+        val onSelectActiveBirthProfile: (String) -> Unit = { viewModel.selectActiveBirthProfile(it) }
+        val onSaveBirthProfile: (com.example.astrology.birthprofile.BirthProfile, (com.example.astrology.birthprofile.SaveBirthProfileResult) -> Unit) -> Unit = { profile, cb -> viewModel.saveBirthProfile(profile, cb) }
+        val onDeleteBirthProfile: (String, (Boolean) -> Unit) -> Unit = { id, cb -> viewModel.deleteBirthProfile(id, cb) }
+        val onClearAllBirthProfiles: ((Boolean) -> Unit) -> Unit = { cb -> viewModel.clearAllBirthProfiles(cb) }
+        val onRetryLoadBirthProfiles: () -> Unit = { viewModel.retryLoadBirthProfiles() }
+        val onResetLockedBirthProfileStorage: (Boolean, (Boolean) -> Unit) -> Unit = { confirmed, cb -> viewModel.resetLockedBirthProfileStorage(confirmed, cb) }
+        val onViewKundaliForProfile: (String) -> Unit = { viewModel.openKundaliForProfile(it) }
+        val onDismissBirthProfileError: () -> Unit = { viewModel.clearBirthProfileErrorBanner() }
+        val onToggleFestivalSubscription: (String) -> Unit = { viewModel.toggleFestivalSubscription(it) }
+        val onSetPersonalEventRemindersEnabled: (Boolean) -> Unit = { viewModel.setPersonalEventRemindersEnabled(it) }
+        val onSetShowUpcomingEventOnWidget: (Boolean) -> Unit = { viewModel.setShowUpcomingEventOnWidget(it) }
+        val onClearReminderHistory: () -> Unit = { viewModel.clearReminderHistory() }
+        val onTriggerTestNotificationWithResult: (String) -> Boolean = { viewModel.triggerTestNotification(it) }
+        val onSelectTemple: (String?) -> Unit = { viewModel.openTemple(it) }
+        val onToggleTempleFavorite: (String) -> Unit = { viewModel.toggleTempleFavorite(it) }
+        val onToggleTempleVisited: (String) -> Unit = { viewModel.toggleTempleVisited(it) }
+        val onSaveTempleNote: (String, String) -> Unit = { id, note -> viewModel.saveTempleNote(id, note) }
+        val onCreatePilgrimagePlan: (String, String?, String) -> Unit = { title, date, notes -> viewModel.createPilgrimagePlan(title, date, notes) }
+        val onCreatePlanWithTemple: (String, String) -> Unit = { title, tId -> viewModel.createPlanWithTemple(title, tId) }
+        val onDeletePilgrimagePlan: (String) -> Unit = { viewModel.deletePilgrimagePlan(it) }
+        val onSelectActivePilgrimagePlan: (String) -> Unit = { viewModel.selectActivePilgrimagePlan(it) }
+        val onAddTempleToPlan: (String, String) -> Unit = { pId, tId -> viewModel.addTempleToPlan(pId, tId) }
+        val onRemoveStopFromPlan: (String, String) -> Unit = { pId, tId -> viewModel.removeStopFromPlan(pId, tId) }
+        val onMovePlanStopUp: (String, String) -> Unit = { pId, tId -> viewModel.movePlanStopUp(pId, tId) }
+        val onMovePlanStopDown: (String, String) -> Unit = { pId, tId -> viewModel.movePlanStopDown(pId, tId) }
+        val onTogglePlanStopVisited: (String, String) -> Unit = { pId, tId -> viewModel.togglePlanStopVisited(pId, tId) }
+        val onOptimizePlanOrder: (String, Double, Double) -> Unit = { pId, lat, lon -> viewModel.optimizePlanOrder(pId, lat, lon) }
+        val onClearTempleHistory: () -> Unit = { viewModel.clearTempleHistory() }
+        val onAddPilgrimagePlanReminder: (String) -> Unit = { viewModel.addPilgrimagePlanReminder(it) }
+        val onFormatPlanShareText: (com.example.data.temple.PilgrimagePlan, Boolean) -> String = { plan, includeNotes -> viewModel.formatPlanShareText(plan, includeNotes) }
+        val onRequestCurrentLocation: (com.example.location.LocationRequestMode) -> Unit = { viewModel.requestCurrentDeviceLocation(it) }
+        val onRefreshTempleLocation: () -> Unit = { viewModel.refreshTempleLocation() }
+        val onCancelTempleLocationFetch: () -> Unit = { viewModel.cancelTempleLocationFetch() }
+        val onTempleLocationPermissionDenied: (Boolean) -> Unit = { viewModel.onTempleLocationPermissionDenied(it) }
+        val onSelectTempleManualCity: (com.example.data.model.City) -> Unit = { viewModel.selectTempleManualCity(it) }
+        val onClearTempleLocationPreference: () -> Unit = { viewModel.clearTempleLocationPreference() }
+        val onApplyTempleCityToPanchangam: (com.example.data.model.City) -> Unit = { viewModel.applyTempleCityToPanchangam(it) }
     }
 }

@@ -232,4 +232,57 @@ object ReminderScheduleCoordinator {
     internal fun clearInFlightForTest() = synchronized(ledgerLock) {
         inFlightClaims.clear()
     }
+
+    // ==================== Event Delivery Ledger (Horoscope / News / Cricket) ====================
+
+    internal const val EVENT_LEDGER_PREFS_NAME = "shubhodaya_event_delivery_ledger"
+    private const val KEY_DELIVERED_EVENT_KEYS = "delivered_event_keys"
+
+    fun isEventDelivered(context: Context, eventKey: String): Boolean = synchronized(ledgerLock) {
+        val prefs = context.applicationContext.getSharedPreferences(EVENT_LEDGER_PREFS_NAME, Context.MODE_PRIVATE)
+        eventKey in prefs.getStringSet(KEY_DELIVERED_EVENT_KEYS, emptySet()).orEmpty()
+    }
+
+    fun tryClaimEventDelivery(context: Context, eventKey: String): Boolean = synchronized(ledgerLock) {
+        if (eventKey in inFlightClaims) return false
+        val prefs = context.applicationContext.getSharedPreferences(EVENT_LEDGER_PREFS_NAME, Context.MODE_PRIVATE)
+        val delivered = prefs.getStringSet(KEY_DELIVERED_EVENT_KEYS, emptySet()).orEmpty()
+        if (eventKey in delivered) return false
+        inFlightClaims.add(eventKey)
+        true
+    }
+
+    fun markEventDelivered(
+        context: Context,
+        eventKey: String,
+        today: LocalDate = LocalDate.now()
+    ) = synchronized(ledgerLock) {
+        inFlightClaims.remove(eventKey)
+        val prefs = context.applicationContext.getSharedPreferences(EVENT_LEDGER_PREFS_NAME, Context.MODE_PRIVATE)
+        val pruneBefore = today.minusDays(14).toString()
+        val updated = prefs.getStringSet(KEY_DELIVERED_EVENT_KEYS, emptySet()).orEmpty()
+            .filterTo(mutableSetOf()) { entry ->
+                val datePart = extractDateFromKey(entry)
+                datePart == null || datePart >= pruneBefore
+            }
+        updated.add(eventKey)
+        // Bound non-dated entries (e.g. cricket match IDs) to keep prefs compact.
+        val bounded = if (updated.size > 200) {
+            updated.toList().takeLast(200).toMutableSet()
+        } else {
+            updated
+        }
+        prefs.edit(commit = true) { putStringSet(KEY_DELIVERED_EVENT_KEYS, bounded) }
+    }
+
+    fun releaseEventClaim(eventKey: String) = synchronized(ledgerLock) {
+        inFlightClaims.remove(eventKey)
+    }
+
+    fun dailyHoroscopeEventKey(date: LocalDate): String = "horoscope_daily|$date"
+
+    fun dailyNewsDigestEventKey(date: LocalDate): String = "news_digest_daily|$date"
+
+    fun cricketAlertEventKey(matchId: String, eventType: String): String =
+        "cricket|${matchId.trim()}|${eventType.trim().uppercase()}"
 }

@@ -246,6 +246,21 @@ class CricketRepository(
         return live + upcoming + recent + others
     }
 
+    fun getLastFetchTimeMillis(): Long = prefs.getLong("last_fetch_time", 0L)
+
+    /**
+     * Returns verified cached matches alongside the epoch ms when they were fetched,
+     * or null when no real feed data has been cached. Never returns sample/demo matches.
+     */
+    fun getCachedMatchesSnapshot(): Pair<List<LiveCricketMatch>, Long>? {
+        val cachedJson = prefs.getString("matches_json", null) ?: return null
+        val fetchTime = prefs.getLong("last_fetch_time", 0L)
+        if (fetchTime <= 0L) return null
+        val parsed = parseMatchesJson(cachedJson)
+        if (parsed.isEmpty()) return null
+        return orderMatches(parsed) to fetchTime
+    }
+
     private fun parseMatchesJson(jsonString: String): List<LiveCricketMatch> {
         val list = mutableListOf<LiveCricketMatch>()
         try {

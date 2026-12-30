@@ -1577,6 +1577,14 @@ fun SettingsSubScreen(
     morningNotifTime: String = "06:30",
     rahuReminderEnabled: Boolean = true,
     festivalReminderEnabled: Boolean = true,
+    horoscopeNotifEnabled: Boolean = true,
+    horoscopeNotifTime: String = "07:00",
+    newsDigestEnabled: Boolean = true,
+    newsDigestTime: String = "08:00",
+    cricketMatchDayEnabled: Boolean = true,
+    cricketPreMatchEnabled: Boolean = true,
+    cricketMatchStartEnabled: Boolean = false,
+    cricketMatchResultEnabled: Boolean = false,
     onLanguageChange: (Language) -> Unit,
     onCityChange: (City) -> Unit,
     onRasiChange: (Rasi) -> Unit,
@@ -1586,6 +1594,14 @@ fun SettingsSubScreen(
     onMorningTimeChange: (String) -> Unit = {},
     onRahuReminderToggle: (Boolean) -> Unit = {},
     onFestivalReminderToggle: (Boolean) -> Unit = {},
+    onHoroscopeNotifToggle: (Boolean) -> Unit = {},
+    onHoroscopeTimeChange: (String) -> Unit = {},
+    onNewsDigestToggle: (Boolean) -> Unit = {},
+    onNewsDigestTimeChange: (String) -> Unit = {},
+    onCricketMatchDayToggle: (Boolean) -> Unit = {},
+    onCricketPreMatchToggle: (Boolean) -> Unit = {},
+    onCricketMatchStartToggle: (Boolean) -> Unit = {},
+    onCricketMatchResultToggle: (Boolean) -> Unit = {},
     onTestNotification: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -1616,7 +1632,7 @@ fun SettingsSubScreen(
     var showRasiDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    var activeTimePickerTarget by remember { mutableStateOf<String?>(null) }
     var showWidgetDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
@@ -1941,15 +1957,15 @@ fun SettingsSubScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (isTelugu) "ఉదయం పంచాంగం & రాశి ఫలాలు" else "Daily Panchangam & Horoscope",
+                                        text = if (isTelugu) "ఉదయం పంచాంగం" else "Daily Panchangam",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = if (morningNotifEnabled) {
-                                            if (isTelugu) "ప్రతిరోజూ $displayMorningTime కి రిమైండర్ షెడ్యూల్ చేయబడింది"
-                                            else "Scheduled daily at $displayMorningTime"
+                                            if (isTelugu) "ప్రతిరోజూ సుమారు $displayMorningTime కి షెడ్యూల్ చేయబడింది"
+                                            else "Scheduled daily around $displayMorningTime"
                                         } else {
                                             Translations.tr("setting_morning_notif_desc", language)
                                         },
@@ -1964,8 +1980,9 @@ fun SettingsSubScreen(
                                         border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f)),
                                         modifier = Modifier
                                             .padding(end = 8.dp)
+                                            .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable { showTimePicker = true }
+                                            .clickable { activeTimePickerTarget = "MORNING" }
                                             .testTag("setting_morning_time_chip")
                                     ) {
                                         Text(
@@ -2062,35 +2079,275 @@ fun SettingsSubScreen(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            // Test Notification Buttons
+                            // Independent Daily Horoscope Reminder (default 7:00 AM)
+                            val displayHoroscopeTime = remember(horoscopeNotifTime) {
+                                com.example.services.DailyHoroscopeReminderScheduler.formatDisplayTime(horoscopeNotifTime)
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf(
-                                    Pair("MORNING", if (isTelugu) "టెస్ట్ ఉదయం" else "Test Morning"),
-                                    Pair("RAHU", if (isTelugu) "టెస్ట్ రాహు" else "Test Rahu"),
-                                    Pair("FESTIVAL", if (isTelugu) "టెస్ట్ పండుగ" else "Test Festival")
-                                ).forEach { (type, label) ->
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = Translations.tr("setting_horoscope_notif", language),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (horoscopeNotifEnabled) {
+                                            if (isTelugu) "ప్రతిరోజూ సుమారు $displayHoroscopeTime కి షెడ్యూల్ చేయబడింది"
+                                            else "Scheduled daily around $displayHoroscopeTime"
+                                        } else {
+                                            Translations.tr("setting_horoscope_notif_desc", language)
+                                        },
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (horoscopeNotifEnabled) {
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = muhurtham.goldSoftBg,
+                                        border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f)),
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onTestNotification(type) }
+                                            .padding(end = 8.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { activeTimePickerTarget = "HOROSCOPE" }
+                                            .testTag("setting_horoscope_time_chip")
                                     ) {
                                         Text(
-                                            text = label,
-                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                            text = displayHoroscopeTime,
+                                            fontFamily = RobotoFontFamily,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = muhurtham.goldAccent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                                         )
+                                    }
+                                }
+                                Switch(
+                                    checked = horoscopeNotifEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        onHoroscopeNotifToggle(enabled)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    modifier = Modifier.testTag("setting_horoscope_notif_switch")
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Daily News Digest Reminder (default 8:00 AM)
+                            val displayNewsTime = remember(newsDigestTime) {
+                                com.example.services.DailyNewsDigestScheduler.formatDisplayTime(newsDigestTime)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = Translations.tr("setting_news_notif", language),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (newsDigestEnabled) {
+                                            if (isTelugu) "ప్రతిరోజూ సుమారు $displayNewsTime • ధృవీకరించిన వార్తలు మాత్రమే"
+                                            else "Scheduled daily around $displayNewsTime • Verified only"
+                                        } else {
+                                            Translations.tr("setting_news_notif_desc", language)
+                                        },
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (newsDigestEnabled) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = muhurtham.goldSoftBg,
+                                        border = BorderStroke(1.dp, muhurtham.goldAccent.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .padding(end = 8.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { activeTimePickerTarget = "NEWS" }
+                                            .testTag("setting_news_time_chip")
+                                    ) {
+                                        Text(
+                                            text = displayNewsTime,
+                                            fontFamily = RobotoFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = muhurtham.goldAccent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = newsDigestEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        onNewsDigestToggle(enabled)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    modifier = Modifier.testTag("setting_news_notif_switch")
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // India National Cricket Alerts Section
+                            Text(
+                                text = Translations.tr("setting_cricket_section", language),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = Translations.tr("setting_cricket_section_desc", language),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            listOf(
+                                Triple(
+                                    "setting_cricket_match_day",
+                                    cricketMatchDayEnabled,
+                                    onCricketMatchDayToggle
+                                ) to "setting_cricket_match_day_switch",
+                                Triple(
+                                    "setting_cricket_pre_match",
+                                    cricketPreMatchEnabled,
+                                    onCricketPreMatchToggle
+                                ) to "setting_cricket_pre_match_switch",
+                                Triple(
+                                    "setting_cricket_match_start",
+                                    cricketMatchStartEnabled,
+                                    onCricketMatchStartToggle
+                                ) to "setting_cricket_match_start_switch",
+                                Triple(
+                                    "setting_cricket_match_result",
+                                    cricketMatchResultEnabled,
+                                    onCricketMatchResultToggle
+                                ) to "setting_cricket_match_result_switch"
+                            ).forEach { (item, tag) ->
+                                val (key, checked, callback) = item
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = Translations.tr(key, language),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = Translations.tr("${key}_desc", language),
+                                            fontSize = 10.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = checked,
+                                        onCheckedChange = { enabled ->
+                                            if (enabled) ensureNotificationPermission()
+                                            callback(enabled)
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                                        ),
+                                        modifier = Modifier.testTag(tag)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = Translations.tr("setting_notif_timing_note", language),
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            // Debug-only immediate Test Notifications (excluded from release builds)
+                            if (com.example.BuildConfig.DEBUG) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = if (isTelugu) "డీబగ్ టెస్ట్ నోటిఫికేషన్లు" else "Debug Test Notifications",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val testRows = listOf(
+                                    listOf(
+                                        Pair("MORNING", if (isTelugu) "పంచాంగం" else "Panchangam"),
+                                        Pair("HOROSCOPE", if (isTelugu) "రాశి ఫలాలు" else "Horoscope"),
+                                        Pair("NEWS", if (isTelugu) "వార్తలు" else "News")
+                                    ),
+                                    listOf(
+                                        Pair("CRICKET", if (isTelugu) "క్రికెట్" else "Cricket"),
+                                        Pair("RAHU", if (isTelugu) "రాహుకాలం" else "Rahu Kalam"),
+                                        Pair("FESTIVAL", if (isTelugu) "పండుగ" else "Festival")
+                                    )
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    testRows.forEach { rowItems ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            rowItems.forEach { (type, label) ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 48.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            ensureNotificationPermission()
+                                                            onTestNotification(type)
+                                                        }
+                                                        .testTag("debug_test_notif_${type.lowercase()}")
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = label,
+                                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            textAlign = TextAlign.Center,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2496,15 +2753,32 @@ fun SettingsSubScreen(
         )
     }
 
-    // Morning Notification Time Picker Dialog
-    if (showTimePicker) {
-        val times = listOf("05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00")
+    // Daily Notification Time Picker Dialog (Morning Panchangam / Horoscope / News Digest)
+    activeTimePickerTarget?.let { target ->
+        val (dialogTitle, currentTime, onTimeSelected) = when (target) {
+            "HOROSCOPE" -> Triple(
+                Translations.tr("setting_horoscope_notif", language),
+                horoscopeNotifTime,
+                onHoroscopeTimeChange
+            )
+            "NEWS" -> Triple(
+                Translations.tr("setting_news_notif", language),
+                newsDigestTime,
+                onNewsDigestTimeChange
+            )
+            else -> Triple(
+                Translations.tr("setting_morning_time", language),
+                morningNotifTime,
+                onMorningTimeChange
+            )
+        }
+        val times = listOf("05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "10:00")
         AlertDialog(
-            onDismissRequest = { showTimePicker = false },
+            onDismissRequest = { activeTimePickerTarget = null },
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = Translations.tr("setting_morning_time", language),
+                    text = dialogTitle,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -2515,14 +2789,15 @@ fun SettingsSubScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(times) { t ->
-                        val isSelected = morningNotifTime == t
+                        val isSelected = currentTime == t
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    onMorningTimeChange(t)
-                                    showTimePicker = false
+                                    onTimeSelected(t)
+                                    activeTimePickerTarget = null
                                 }
                                 .padding(vertical = 10.dp, horizontal = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2544,13 +2819,13 @@ fun SettingsSubScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedButton(
                             onClick = {
-                                showTimePicker = false
-                                val parsed = com.example.services.DailyMorningReminderScheduler.parseMorningTime(morningNotifTime)
+                                activeTimePickerTarget = null
+                                val parsed = com.example.services.DailyMorningReminderScheduler.parseMorningTime(currentTime)
                                 TimePickerDialog(
                                     context,
                                     { _, hourOfDay, minute ->
                                         val formatted = com.example.services.DailyMorningReminderScheduler.toStorageTime(hourOfDay, minute)
-                                        onMorningTimeChange(formatted)
+                                        onTimeSelected(formatted)
                                     },
                                     parsed.hour,
                                     parsed.minute,
@@ -2561,6 +2836,7 @@ fun SettingsSubScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("setting_morning_custom_time_btn")
                         ) {
                             Text(
@@ -2573,7 +2849,7 @@ fun SettingsSubScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showTimePicker = false }) {
+                TextButton(onClick = { activeTimePickerTarget = null }) {
                     Text(Translations.tr("close", language), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }

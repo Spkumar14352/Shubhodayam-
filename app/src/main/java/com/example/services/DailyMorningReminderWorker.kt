@@ -57,10 +57,13 @@ class DailyMorningReminderWorker(
             if (schedulerPrefs.getString(KEY_LAST_POSTED_MORNING_DATE, null) != todayKey) {
                 val panchang = PanchangProvider.getPanchangForDate(today, prefs.selectedCity)
                 val scheduler = LocalNotificationScheduler(applicationContext)
+                // Horoscope alerts are scheduled independently via DailyHoroscopeReminderWorker
+                // to prevent duplicate horoscope notifications and respect the horoscope toggle.
                 val posted = scheduler.showMorningPanchangNotification(
                     panchang = panchang,
                     language = prefs.language,
-                    rasi = prefs.selectedRasi
+                    rasi = prefs.selectedRasi,
+                    includeHoroscopeSummary = false
                 )
                 if (posted) {
                     schedulerPrefs.edit { putString(KEY_LAST_POSTED_MORNING_DATE, todayKey) }
